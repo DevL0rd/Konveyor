@@ -335,11 +335,13 @@ void WindowApplier::applyGeometry(KWin::Window *window, const QRectF &frame, con
 
 void WindowApplier::applyBorderRadius(KWin::Window *window, const Layout::WindowState &state)
 {
-    const Config::CornerRadius radius = state.cornerRadius.value_or(Config::CornerRadius());
-    const KWin::BorderRadius wanted = state.clipToGeometry
-        ? KWin::BorderRadius(radius.topLeft, radius.topRight, radius.bottomRight, radius.bottomLeft)
-        : window->isDecorated() ? KWin::BorderRadius::from(window->decoration()->borderRadius())
-                                : KWin::BorderRadius();
+    KWin::BorderRadius wanted;
+    if (window->isDecorated()) {
+        wanted = KWin::BorderRadius::from(window->decoration()->borderRadius());
+    } else if (state.clipToGeometry) {
+        const Config::CornerRadius radius = state.cornerRadius.value_or(Config::CornerRadius());
+        wanted = KWin::BorderRadius(radius.topLeft, radius.topRight, radius.bottomRight, radius.bottomLeft);
+    }
     if (window->borderRadius() != wanted) {
         window->setBorderRadius(wanted);
     }
