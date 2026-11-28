@@ -58,7 +58,7 @@ void Engine::setMaxWorkspaces(int count)
 
 bool Engine::Private::usesWorkspaceMotion(const Monitor &monitor) const
 {
-    return !nativeDesktopPresentation || monitor.isWorkspaceGesture();
+    return !nativeDesktopPresentation || monitor.isWorkspaceTransitioning();
 }
 
 std::vector<double> Engine::Private::workspaceRenderOffsets(const Monitor &monitor) const
@@ -224,7 +224,7 @@ void Engine::focusWorkspace(const QString &output, int index)
     if (!idx || index < 1) {
         return;
     }
-    d->monitors[*idx].switchWorkspace(static_cast<std::size_t>(index - 1));
+    d->monitors[*idx].activateWorkspaceInstant(static_cast<std::size_t>(index - 1));
     d->activeMonitorIndex = *idx;
     d->refresh();
 }
@@ -239,6 +239,11 @@ bool Engine::activateWorkspaceInstant(const QString &output, int index)
     d->activeMonitorIndex = *idx;
     d->refresh();
     return true;
+}
+
+bool Engine::isWorkspaceTransitioning() const
+{
+    return std::ranges::any_of(d->monitors, &Monitor::isWorkspaceTransitioning);
 }
 
 bool Engine::isOverviewOpen() const
@@ -257,6 +262,9 @@ void Engine::setOverviewOpen(bool open)
 void Engine::setOverviewShown(bool shown)
 {
     d->setOverviewState(shown);
+    for (Monitor &monitor : d->monitors) {
+        monitor.overviewShown = shown;
+    }
 }
 
 void Engine::Private::requestOverview(OverviewRequest request)

@@ -1,4 +1,5 @@
 #include "helpers.h"
+#include "zoomrecorder.h"
 
 #include "layout/gestures/gesturerouter.h"
 
@@ -26,6 +27,7 @@ struct Rig
         , router(fixture.engine())
     {
         router.setConfig(config.gestures);
+        router.setZoomSink(&zoom);
     }
 
     Layout::WindowId threeColumnsFocusedFirst()
@@ -77,6 +79,7 @@ struct Rig
         return {top, bottom};
     }
 
+    ZoomRecorder zoom;
     Fixture fixture;
     Layout::GestureRouter router;
     QHash<qint32, QPointF> positions;
@@ -263,22 +266,40 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(rig.fixture);
     }
 
-    void touchpadPinchTogglesTheOverview()
+    void touchpadPinchFeedsTheZoomContinuously()
     {
         Rig rig;
         rig.fixture.add();
         QVERIFY(!rig.router.touchpadPinchBegin(3));
+        QVERIFY(rig.zoom.begins.isEmpty());
         QVERIFY(rig.router.touchpadPinchBegin(4));
-        rig.router.touchpadPinchUpdate(0.9);
-        QVERIFY(!rig.fixture.engine().isOverviewOpen());
-        rig.router.touchpadPinchUpdate(0.7);
-        QVERIFY(rig.fixture.engine().isOverviewOpen());
-        rig.router.touchpadPinchUpdate(1.5);
-        QVERIFY(rig.fixture.engine().isOverviewOpen());
+        QCOMPARE(rig.zoom.begins.size(), 1);
+        QCOMPARE(rig.zoom.begins.first().device, Layout::GestureDevice::Touchpad);
+        QVERIFY(!rig.zoom.begins.first().focus);
+        QVERIFY(rig.router.touchpadPinchUpdate(0.9));
+        QVERIFY(rig.router.touchpadPinchUpdate(0.7));
+        QVERIFY(rig.router.touchpadPinchUpdate(1.5));
+        QCOMPARE(rig.zoom.scales, QList<double>({0.9, 0.7, 1.5}));
+        QVERIFY(rig.zoom.active);
         QVERIFY(rig.router.touchpadPinchEnd());
-        QVERIFY(rig.router.touchpadPinchBegin(4));
-        rig.router.touchpadPinchUpdate(1.4);
+        QCOMPARE(rig.zoom.ends, 1);
         QVERIFY(!rig.fixture.engine().isOverviewOpen());
+    }
+
+    void touchpadPinchOffIsNotTaken()
+    {
+        Config::Config config = wideColumns();
+        config.gestures.touchpad.pinch = Config::PinchAction::Off;
+        Rig rig(config);
+        QVERIFY(!rig.router.touchpadPinchBegin(4));
+        QVERIFY(rig.zoom.begins.isEmpty());
+    }
+
+    void touchpadSwipesDecideOnTheirOwnFingerCounts()
+    {
+        Rig rig;
+        QVERIFY(rig.router.takesTouchpadSwipe(rig.router.config().touchpad.swipeFingers));
+        QVERIFY(!rig.router.takesTouchpadSwipe(1));
     }
 
     void touchscreenThreeFingerSwipeScrollsTheRow()
@@ -325,7 +346,39 @@ private Q_SLOTS:
         QCOMPARE(rig.router.lastTouchPosition(), std::optional(QPointF(300, 100)));
     }
 
-    void touchscreenFourFingerPinchOpensTheOverview()
+    void touchscreenFourFingerPinchFeedsTheZoomFromItsOwnStart()
+    {
+        Rig rig;
+        rig.fixture.add();
+        const QList<QPointF> start {QPointF(400, 400), QPointF(600, 400), QPointF(400, 600), QPointF(600, 600)};
+        for (qint32 id = 0; id < 4; ++id) {
+            rig.router.touchDown(id, start[id], 0, Output);
+        }
+        const QPointF center(500, 500);
+        auto spreadTo = [&](double factor, qint64 time) {
+            for (qint32 id = 0; id < 4; ++id) {
+                rig.router.touchMotion(id, center + (start[id] - center) * factor, time);
+            }
+        };
+        spreadTo(0.95, 10);
+        QVERIFY(rig.zoom.begins.isEmpty());
+        spreadTo(0.5, 20);
+        QCOMPARE(rig.zoom.begins.size(), 1);
+        QCOMPARE(rig.zoom.begins.first().device, Layout::GestureDevice::Touchscreen);
+        QCOMPARE(rig.zoom.begins.first().output, Output);
+        QVERIFY(!rig.zoom.scales.isEmpty());
+        const double middle = rig.zoom.scales.last();
+        QVERIFY(middle < 1.0);
+        spreadTo(0.25, 30);
+        QVERIFY(qAbs(rig.zoom.scales.last() - middle * 0.5) < 1e-6);
+        QCOMPARE(*rig.zoom.lastFocus, center);
+        QVERIFY(!rig.fixture.engine().isOverviewOpen());
+        rig.router.touchCancel();
+        QCOMPARE(rig.zoom.ends, 1);
+        QVERIFY(!rig.router.isTouchGestureActive());
+    }
+
+    void touchscreenPinchKeepsItsScaleWhenAFingerLands()
     {
         Rig rig;
         rig.fixture.add();
@@ -335,11 +388,18 @@ private Q_SLOTS:
         }
         const QPointF center(500, 500);
         for (qint32 id = 0; id < 4; ++id) {
-            rig.router.touchMotion(id, center + (start[id] - center) * 0.5, 10);
+            rig.router.touchMotion(id, center + (start[id] - center) * 0.6, 10);
         }
-        QVERIFY(rig.fixture.engine().isOverviewOpen());
+        for (qint32 id = 0; id < 4; ++id) {
+            rig.router.touchMotion(id, center + (start[id] - center) * 0.3, 20);
+        }
+        const double before = rig.zoom.scales.last();
+        rig.router.touchDown(4, center, 30, Output);
+        for (qint32 id = 0; id < 4; ++id) {
+            rig.router.touchMotion(id, center + (start[id] - center) * 0.3, 40);
+        }
+        QVERIFY(qAbs(rig.zoom.scales.last() - before) < 1e-6);
         rig.router.touchCancel();
-        QVERIFY(!rig.router.isTouchGestureActive());
     }
 
     void longPressNeedsTheFingerHeldStillFirst()

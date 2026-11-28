@@ -175,19 +175,13 @@ ActionResult setUrgency(Engine::Private &d, const Config::Action &action, std::o
 void registerOverviewActions(ActionTable &table)
 {
     addEngineAction(table, "toggle-overview", [](Engine::Private &d, const Config::Action &, std::optional<WindowId>) {
-        d.setOverviewState(!d.overviewOpen);
-        if (d.hooks.toggleOverview) {
-            d.hooks.toggleOverview();
-        }
+        d.requestOverview(OverviewRequest::Toggle);
         return ActionResult();
     });
     for (const bool open : {true, false}) {
         const char *name = open ? "open-overview" : "close-overview";
         addEngineAction(table, name, [open](Engine::Private &d, const Config::Action &, std::optional<WindowId>) {
-            d.setOverviewState(open);
-            if (d.hooks.setOverviewOpen) {
-                d.hooks.setOverviewOpen(open);
-            }
+            d.requestOverview(open ? OverviewRequest::Open : OverviewRequest::Close);
             return ActionResult();
         });
     }

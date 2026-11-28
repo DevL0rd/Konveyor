@@ -36,6 +36,7 @@ struct ShownBorder
     double width = 0.0;
     double outerReach = 0.0;
     double innerReach = 0.0;
+    double opacity = 1.0;
     Config::CornerRadius radius;
     bool paintedLive = false;
     bool sleeping = false;
@@ -64,6 +65,7 @@ public:
         double inset = 0.0;
         double width = 0.0;
         Config::CornerRadius radius;
+        double opacity = 1.0;
     };
 
     struct PaintRequest

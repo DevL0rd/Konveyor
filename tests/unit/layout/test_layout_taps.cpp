@@ -1,4 +1,5 @@
 #include "helpers.h"
+#include "zoomrecorder.h"
 
 #include "layout/gestures/gesturerouter.h"
 
@@ -17,6 +18,7 @@ struct Rig
         , router(fixture.engine())
     {
         router.setConfig(config.gestures);
+        router.setZoomSink(&zoom);
     }
 
     Layout::Hooks hooks()
@@ -59,6 +61,7 @@ struct Rig
     }
 
     QStringList spawned;
+    ZoomRecorder zoom;
     Fixture fixture;
     Layout::GestureRouter router;
 };

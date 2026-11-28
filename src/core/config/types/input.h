@@ -63,7 +63,7 @@ enum class VerticalSwipe
 
 enum class PinchAction
 {
-    ToggleOverview,
+    Zoom,
     Off
 };
 
@@ -95,7 +95,7 @@ struct MultiTouch
     bool naturalSwipe = true;
     HorizontalSwipe horizontalSwipe = HorizontalSwipe::ScrollView;
     VerticalSwipe verticalSwipe = VerticalSwipe::SwitchWorkspace;
-    PinchAction pinch = PinchAction::ToggleOverview;
+    PinchAction pinch = PinchAction::Zoom;
     int windowSwipeFingers = 4;
     WindowHorizontalSwipe windowHorizontalSwipe = WindowHorizontalSwipe::ConsumeOrExpel;
     WindowVerticalSwipe windowVerticalSwipe = WindowVerticalSwipe::MoveWindow;

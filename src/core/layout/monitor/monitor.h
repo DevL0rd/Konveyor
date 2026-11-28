@@ -121,6 +121,8 @@ public:
     std::vector<double> workspaceRenderOffsets() const;
     double transitionProgress() const;
     bool isWorkspaceGesture() const { return m_transition && m_transition->isGesture(); }
+    bool isWorkspaceTransitioning() const { return m_transition && m_transition->isRunning(); }
+    std::optional<std::size_t> previousWorkspaceIndex() const;
 
     void beginWorkspaceSwipe(bool isTouchpad, bool continueMotion = true);
     std::optional<bool> updateWorkspaceSwipe(double deltaY, Anim::Duration timestamp, bool isTouchpad);
@@ -138,6 +140,7 @@ public:
 
     std::optional<DropHint> dropHint;
     bool overviewOpen = false;
+    bool overviewShown = false;
 
 private:
     friend struct ConsistencyCheck;
@@ -147,7 +150,6 @@ private:
     void shiftForInsertion(std::size_t idx);
     void ownWorkspace(std::size_t idx);
     void addEmptyWorkspacesAround(std::size_t &workspaceIndex);
-    std::optional<std::size_t> previousWorkspaceIndex() const;
     std::size_t workspaceAbove() const;
     std::size_t workspaceBelow() const;
     bool wrapsWorkspaces() const;

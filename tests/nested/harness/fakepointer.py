@@ -38,6 +38,10 @@ def touch(fingers, x, y, dx=0, dy=0, radius=0, end_radius=None, hold_ms=0, steps
     fake("touch", fingers, x, y, dx, dy, radius, end, hold_ms, steps, settle=1.0 if settle else 0)
 
 
+def wheel(dx=0, dy=0, modifiers=(), settle=True):
+    fake("wheel", dx, dy, *modifiers, settle=0.3 if settle else 0)
+
+
 def press(x, y):
     fake("press", x, y)
 

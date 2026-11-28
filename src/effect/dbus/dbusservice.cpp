@@ -101,6 +101,16 @@ QString DBusService::OverviewState() const
     return compact(QJsonDocument(QJsonObject {{QStringLiteral("is_open"), m_handlers.overviewOpen()}}));
 }
 
+QString DBusService::OverviewStatus() const
+{
+    return compact(m_handlers.overviewStatus());
+}
+
+QString DBusService::ZoomTrace() const
+{
+    return compact(m_handlers.zoomTrace());
+}
+
 QString DBusService::Action(const QString &json)
 {
     return m_handlers.action(json);

@@ -46,6 +46,7 @@ void insertAnimations(QVariantMap &values, const Config::Animations &animations)
         {QStringLiteral("horizontal-view-movement"), &animations.horizontalViewMovement},
         {QStringLiteral("window-movement"), &animations.windowMovement},
         {QStringLiteral("window-resize"), &animations.windowResize},
+        {QStringLiteral("overview-zoom"), &animations.overviewZoom},
     };
     for (const auto &[name, params] : entries) {
         values.insert(QStringLiteral("animations/") + name, animationValue(*params));
@@ -70,8 +71,7 @@ QVariantMap multiTouchValue(const Config::MultiTouch &touch)
             touch.horizontalSwipe == Config::HorizontalSwipe::ScrollView ? QStringLiteral("scroll-view") : QStringLiteral("off")},
         {QStringLiteral("vertical-swipe"),
             touch.verticalSwipe == Config::VerticalSwipe::SwitchWorkspace ? QStringLiteral("switch-workspace") : QStringLiteral("off")},
-        {QStringLiteral("pinch"),
-            touch.pinch == Config::PinchAction::ToggleOverview ? QStringLiteral("toggle-overview") : QStringLiteral("off")},
+        {QStringLiteral("pinch"), touch.pinch == Config::PinchAction::Zoom ? QStringLiteral("zoom") : QStringLiteral("off")},
         {QStringLiteral("window-swipe-fingers"), touch.windowSwipeFingers},
         {QStringLiteral("window-horizontal-swipe"),
             touch.windowHorizontalSwipe == Config::WindowHorizontalSwipe::ConsumeOrExpel ? QStringLiteral("consume-or-expel")
@@ -83,6 +83,29 @@ QVariantMap multiTouchValue(const Config::MultiTouch &touch)
         {QStringLiteral("three-finger-tap"), tapValue(touch.threeFingerTap)},
         {QStringLiteral("four-finger-tap"), tapValue(touch.fourFingerTap)},
         {QStringLiteral("five-finger-tap"), tapValue(touch.fiveFingerTap)},
+    };
+}
+
+QVariantMap overviewValue(const Config::Overview &overview)
+{
+    return {
+        {QStringLiteral("enabled"), overview.enabled},
+        {QStringLiteral("zoom"), overview.zoom},
+        {QStringLiteral("card-gap"), overview.cardGap},
+        {QStringLiteral("card-radius"), overview.cardRadius},
+        {QStringLiteral("backdrop-dim"), overview.backdropDim},
+        {QStringLiteral("offscreen-indicators"), overview.offscreenIndicators},
+    };
+}
+
+QVariantMap minimapValue(const Config::Minimap &minimap)
+{
+    return {
+        {QStringLiteral("enabled"), minimap.enabled},
+        {QStringLiteral("delay-ms"), minimap.delayMs},
+        {QStringLiteral("size"), minimap.size},
+        {QStringLiteral("windows"), minimap.windows == Config::MinimapWindows::Live ? QStringLiteral("live") : QStringLiteral("outlines")},
+        {QStringLiteral("shortcut-hint"), minimap.shortcutHint},
     };
 }
 
@@ -102,6 +125,11 @@ QVariantMap globalValues(const Config::Config &config)
         {QStringLiteral("experiments/peek-desktop"),
             QVariantMap {{QStringLiteral("enabled"), config.experiments.peekDesktop.enabled},
                 {QStringLiteral("delay-ms"), config.experiments.peekDesktop.delayMs}}},
+        {QStringLiteral("overview"), overviewValue(config.overview)},
+        {QStringLiteral("minimap"), minimapValue(config.minimap)},
+        {QStringLiteral("zoom"),
+            QVariantMap {
+                {QStringLiteral("magnifier"), config.zoom.magnifier}, {QStringLiteral("touchpad-speed"), config.zoom.touchpadSpeed}}},
         {QStringLiteral("config-notification/disable-failed"), config.configNotificationDisableFailed},
         {QStringLiteral("input/focus-follows-mouse"), input.focusFollowsMouse},
         {QStringLiteral("input/warp-mouse-to-focus"), input.warpMouseToFocus},

@@ -145,6 +145,9 @@ Layout mergedLayout(Layout base, const LayoutPart &part)
     if (part.backgroundColor) {
         base.backgroundColor = *part.backgroundColor;
     }
+    if (part.focusRingTransition) {
+        base.focusRingTransition = *part.focusRingTransition;
+    }
     if (part.focusRing) {
         mergeBorder(base.focusRing, *part.focusRing);
     }

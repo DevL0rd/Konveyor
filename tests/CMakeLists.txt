@@ -196,6 +196,11 @@ target_include_directories(tagged_overlay_client PRIVATE ${CMAKE_CURRENT_BINARY_
 target_link_libraries(tagged_overlay_client PRIVATE PkgConfig::WAYLAND_CLIENT)
 target_compile_options(tagged_overlay_client PRIVATE -Wall -Wextra)
 
+add_executable(delayed_ack_client nested/clients/delayed_ack_client.cpp ${XDG_SHELL_HEADER} ${XDG_SHELL_CODE})
+target_include_directories(delayed_ack_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(delayed_ack_client PRIVATE PkgConfig::WAYLAND_CLIENT)
+target_compile_options(delayed_ack_client PRIVATE -Wall -Wextra)
+
 add_executable(drag_source_client nested/clients/drag_source_client.cpp ${XDG_SHELL_HEADER} ${XDG_SHELL_CODE})
 target_include_directories(drag_source_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(drag_source_client PRIVATE PkgConfig::WAYLAND_CLIENT)

@@ -100,6 +100,11 @@ InputFilter::~InputFilter()
     QObject::disconnect(m_lockWatch);
 }
 
+void InputFilter::setOverviewKeys(OverviewKeyHandler handler)
+{
+    m_overviewKeys = std::move(handler);
+}
+
 DragMotionFilter::DragMotionFilter(std::function<void(const QPointF &, qint64)> moved)
     : KWin::InputEventFilter(KWin::InputFilterOrder::DragAndDrop)
     , m_moved(std::move(moved))
@@ -184,16 +189,24 @@ bool InputFilter::keyboardKey(KWin::KeyboardKeyEvent *event)
         event->key = Qt::Key_unknown;
     }
     if (event->state == KWin::KeyboardKeyState::Released) {
-        return m_swallowedKeys.remove(event->nativeScanCode);
+        return m_swallowedKeys.remove(event->nativeScanCode) || overviewTakesKey(event);
     }
     if (triggersBind(event)) {
         m_swallowedKeys.insert(event->nativeScanCode);
+        return true;
+    }
+    if (overviewTakesKey(event)) {
         return true;
     }
     if (event->state == KWin::KeyboardKeyState::Pressed && event->key == Qt::Key_Escape) {
         m_handlers.escapePressed();
     }
     return false;
+}
+
+bool InputFilter::overviewTakesKey(KWin::KeyboardKeyEvent *event)
+{
+    return m_overviewKeys && m_overviewKeys(event);
 }
 
 bool InputFilter::triggersBind(const KWin::KeyboardKeyEvent *event)

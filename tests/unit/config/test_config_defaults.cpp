@@ -147,7 +147,7 @@ void TestConfigDefaults::defaultTouchValues()
         QCOMPARE(touch.naturalSwipe, true);
         QCOMPARE(touch.horizontalSwipe, HorizontalSwipe::ScrollView);
         QCOMPARE(touch.verticalSwipe, VerticalSwipe::SwitchWorkspace);
-        QCOMPARE(touch.pinch, PinchAction::ToggleOverview);
+        QCOMPARE(touch.pinch, PinchAction::Zoom);
         QCOMPARE(touch.windowHorizontalSwipe, WindowHorizontalSwipe::ConsumeOrExpel);
         QCOMPARE(touch.windowVerticalSwipe, WindowVerticalSwipe::MoveWindow);
         QCOMPARE(touch.threeFingerTap, TapAction::CycleWidth);

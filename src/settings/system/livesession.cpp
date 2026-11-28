@@ -9,6 +9,7 @@
 #include <QDBusReply>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 
 #include <algorithm>
 
@@ -20,13 +21,18 @@ namespace
 
 constexpr int CallTimeoutMs = 2000;
 
-std::optional<QVariantList> callJson(QDBusInterface &interface, const QString &method)
+std::optional<QJsonDocument> callJson(QDBusInterface &interface, const QString &method)
 {
     const QDBusReply<QString> reply = interface.call(method);
     if (!reply.isValid()) {
         return std::nullopt;
     }
-    return QJsonDocument::fromJson(reply.value().toUtf8()).array().toVariantList();
+    return QJsonDocument::fromJson(reply.value().toUtf8());
+}
+
+QVariantList listOf(const std::optional<QJsonDocument> &document)
+{
+    return document ? document->array().toVariantList() : QVariantList();
 }
 
 KService::Ptr serviceFor(const QString &appId)
@@ -65,6 +71,11 @@ QVariantList LiveSession::workspaces() const
     return m_workspaces;
 }
 
+QVariantMap LiveSession::overview() const
+{
+    return m_overview;
+}
+
 QVariantList LiveSession::applications() const
 {
     if (!m_applications.isEmpty()) {
@@ -90,10 +101,12 @@ void LiveSession::refresh()
     const auto windows = callJson(interface, QStringLiteral("Windows"));
     const auto outputs = callJson(interface, QStringLiteral("Outputs"));
     const auto workspaces = callJson(interface, QStringLiteral("Workspaces"));
-    m_running = windows && outputs && workspaces;
-    m_windows = windows.value_or(QVariantList());
-    m_outputs = outputs.value_or(QVariantList());
-    m_workspaces = workspaces.value_or(QVariantList());
+    const auto overview = callJson(interface, QStringLiteral("OverviewStatus"));
+    m_running = windows && outputs && workspaces && overview;
+    m_windows = listOf(windows);
+    m_outputs = listOf(outputs);
+    m_workspaces = listOf(workspaces);
+    m_overview = overview ? overview->object().toVariantMap() : QVariantMap();
     Q_EMIT changed();
 }
 

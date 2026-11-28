@@ -44,7 +44,8 @@ static void touch_frame(struct wl_display *display)
     usleep(frameDelay);
 }
 
-static void touch_gesture(struct wl_display *display, int fingers, double x, double y, double dx, double dy, double r0, double r1, int holdMs, int steps)
+static void touch_gesture(
+    struct wl_display *display, int fingers, double x, double y, double dx, double dy, double r0, double r1, int holdMs, int steps)
 {
     double xs[10];
     double ys[10];
@@ -66,6 +67,32 @@ static void touch_gesture(struct wl_display *display, int fingers, double x, dou
         org_kde_kwin_fake_input_touch_up(fake, i);
     }
     touch_frame(display);
+}
+
+static void wheel_gesture(struct wl_display *display, double dx, double dy, int modifier_count, char **modifiers)
+{
+    for (int i = 0; i < modifier_count; ++i) {
+        org_kde_kwin_fake_input_keyboard_key(fake, (uint32_t)atoi(modifiers[i]), 1);
+    }
+    wl_display_roundtrip(display);
+    const double notch = 15.0;
+    const int vertical = (int)ceil(fabs(dy) / notch);
+    const int horizontal = (int)ceil(fabs(dx) / notch);
+    const int steps = vertical > horizontal ? vertical : horizontal;
+    for (int step = 0; step < steps; ++step) {
+        if (step < vertical) {
+            org_kde_kwin_fake_input_axis(fake, 0, wl_fixed_from_double(dy < 0 ? -notch : notch));
+        }
+        if (step < horizontal) {
+            org_kde_kwin_fake_input_axis(fake, 1, wl_fixed_from_double(dx < 0 ? -notch : notch));
+        }
+        wl_display_roundtrip(display);
+        usleep(frameDelay);
+    }
+    for (int i = modifier_count - 1; i >= 0; --i) {
+        org_kde_kwin_fake_input_keyboard_key(fake, (uint32_t)atoi(modifiers[i]), 0);
+    }
+    wl_display_roundtrip(display);
 }
 
 static int send_event(struct wl_display *display, const char *token)
@@ -94,8 +121,9 @@ static int send_event(struct wl_display *display, const char *token)
     } else if (sscanf(token, "%u:%u", &code, &state) == 2) {
         org_kde_kwin_fake_input_keyboard_key(fake, code, state);
     } else {
-        fprintf(stderr, "fakepointer: events are CODE:STATE, button:CODE:STATE, axis:AXIS:VALUE, move:X:Y, touchdown:ID:X:Y, "
-                        "touchmotion:ID:X:Y, touchup:ID or touchcancel\n");
+        fprintf(stderr,
+            "fakepointer: events are CODE:STATE, button:CODE:STATE, axis:AXIS:VALUE, move:X:Y, touchdown:ID:X:Y, "
+            "touchmotion:ID:X:Y, touchup:ID or touchcancel\n");
         return 0;
     }
     wl_display_roundtrip(display);
@@ -105,7 +133,9 @@ static int send_event(struct wl_display *display, const char *token)
 int main(int argc, char **argv)
 {
     if (argc < 2 || (argc < 3 && strcmp(argv[1], "stdin") != 0)) {
-        fprintf(stderr, "usage: fakepointer move|click|press|release X Y | keys EVENT... | stdin | touch FINGERS X Y DX DY R0 R1 HOLD_MS STEPS\n");
+        fprintf(stderr,
+            "usage: fakepointer move|click|press|release X Y | keys EVENT... | wheel DX DY [MODIFIER...] | stdin | touch FINGERS X Y DX DY "
+            "R0 R1 HOLD_MS STEPS\n");
         return 2;
     }
     const int touch = strcmp(argv[1], "touch") == 0;
@@ -148,13 +178,23 @@ int main(int argc, char **argv)
         wl_display_disconnect(display);
         return 0;
     }
+    if (strcmp(argv[1], "wheel") == 0) {
+        if (argc < 4) {
+            fprintf(stderr, "usage: fakepointer wheel DX DY [MODIFIER_KEYCODE...]\n");
+            return 2;
+        }
+        wheel_gesture(display, atof(argv[2]), atof(argv[3]), argc - 4, argv + 4);
+        wl_display_disconnect(display);
+        return 0;
+    }
     if (touch) {
         const int fingers = atoi(argv[2]);
         if (fingers < 1 || fingers > 10) {
             fprintf(stderr, "fakepointer: 1 to 10 fingers\n");
             return 2;
         }
-        touch_gesture(display, fingers, atof(argv[3]), atof(argv[4]), atof(argv[5]), atof(argv[6]), atof(argv[7]), atof(argv[8]), atoi(argv[9]), atoi(argv[10]));
+        touch_gesture(display, fingers, atof(argv[3]), atof(argv[4]), atof(argv[5]), atof(argv[6]), atof(argv[7]), atof(argv[8]),
+            atoi(argv[9]), atoi(argv[10]));
         wl_display_disconnect(display);
         return 0;
     }

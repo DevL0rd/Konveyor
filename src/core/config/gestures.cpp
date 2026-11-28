@@ -103,8 +103,7 @@ void decodeMultiTouch(const Kdl::Node &node, MultiTouch &touch, bool isTouchscre
             : VerticalSwipe::Off;
     });
     table.insert(QStringLiteral("pinch"), [&touch](const Kdl::Node &child) {
-        touch.pinch = keywordArgument(child, {QStringLiteral("toggle-overview"), QStringLiteral("off")}) == 0 ? PinchAction::ToggleOverview
-                                                                                                              : PinchAction::Off;
+        touch.pinch = keywordArgument(child, {QStringLiteral("zoom"), QStringLiteral("off")}) == 0 ? PinchAction::Zoom : PinchAction::Off;
     });
     table.insert(QStringLiteral("window-swipe-fingers"),
         [&touch](const Kdl::Node &child) { touch.windowSwipeFingers = static_cast<int>(integerArgument(child, Range {2, 5})); });
@@ -172,15 +171,17 @@ void decodeInput(const Kdl::Node &node, Input &input)
     decodeChildren(node, table);
 }
 
-void decodePeekDesktop(const Kdl::Node &node, PeekDesktop &peek)
+void decodePeekDesktop(LoadContext &context, const Kdl::Node &node, PeekDesktop &peek)
 {
     expectOnlyChildren(node);
     bool on = false;
     bool off = false;
     NodeTable table;
     addToggleHandlers(table, on, off);
-    table.insert(QStringLiteral("delay-ms"),
-        [&peek](const Kdl::Node &child) { peek.delayMs = static_cast<int>(integerArgument(child, Range {0, 65535})); });
+    table.insert(QStringLiteral("delay-ms"), [&peek, &context](const Kdl::Node &child) {
+        peek.delayMs = static_cast<int>(integerArgument(child, Range {0, 65535}));
+        context.peekDelayAt = child.location;
+    });
     decodeChildren(node, table);
     peek.enabled = decodeToggle(node, on, off).value_or(true);
 }

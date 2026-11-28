@@ -40,6 +40,19 @@ output "DP-2" {
 }
 ```
 
+## Window corners
+
+`geometry-corner-radius` in a `window-rule` sets how round a window's corners are, and `clip-to-geometry true` cuts what the app draws to that shape. Fullscreen windows always stay square.
+
+```kdl
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+```
+
+Windows with a KWin title bar (a server-side decoration) always keep the corners of their decoration: KWin draws the title bar, outline and shadow itself, and the radius cannot differ from theirs without leaving a see-through wedge at the corners. The focus ring and border follow that shape. To change those corners, set the corner radius in the decoration's own settings (Darkly and Klassy have one, Breeze does not). The rule applies to windows without a KWin title bar, including apps that draw their own.
+
 ## Animated borders
 
 `focus-ring` and `border` can use a named `border-style` instead of a flat color. A style is a stack of layers drawn bottom to top, so you can mix any of them and add or remove them freely. The file's top level holds the styles.
@@ -277,6 +290,48 @@ monitor-profile "portrait" {
 }
 ```
 
+## Overview and minimap
+
+`overview` shows every workspace of every monitor stacked in place, with live windows, like niri's overview. It is one continuous zoom: opening it with <kbd>Meta</kbd>+<kbd>W</kbd> (the shipped `Mod+W { toggle-overview; }` bind), a hot corner, a tap, KDE's own Overview screen edge or touchpad swipe, or the Overview action of a Plasma widget zooms the workspaces out smoothly, and closing it zooms back into the workspace you pick. While `overview` is on, those KDE entries open this overview instead of KDE's; `off` hands them back. The Meta+G grid of every desktop stays KDE's.
+
+```kdl
+overview {
+    on
+    zoom 0.5
+    card-gap 48
+    card-radius 12
+    backdrop-dim 0.4
+    offscreen-indicators true
+}
+```
+
+`zoom` is the size of the workspaces at rest, from 0.1 to 0.9. `card-gap` is the extra space between workspaces in logical pixels at full zoom, `card-radius` rounds their corners, `backdrop-dim` darkens the wallpaper around them (0 to 1) and `offscreen-indicators` marks windows scrolled out of a card's view.
+
+`minimap` shows the workspaces small in the bottom right of every screen while you hold <kbd>Meta</kbd> on its own for `delay-ms` (200 by default). Clicking it expands it into the overview in one motion. A tap of <kbd>Meta</kbd> still opens the launcher; a longer hold that showed the minimap does not. Another key before the delay, such as <kbd>Meta</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, cancels it, and it never shows over a fullscreen window. While `peek-desktop` is on, `delay-ms` must not exceed its `delay-ms`, because both start from the same <kbd>Meta</kbd> hold.
+
+```kdl
+minimap {
+    on
+    delay-ms 200
+    size 0.2
+    windows "live"
+    shortcut-hint true
+}
+```
+
+`size` is the fraction of the screen height (0.05 to 0.5). `windows "outlines"` draws flat rectangles instead of live windows, which costs less on battery. `shortcut-hint` shows the overview shortcut under the minimap, taken from the first `toggle-overview` or `open-overview` bind.
+
+```kdl
+zoom {
+    magnifier true
+    touchpad-speed 0.004
+}
+```
+
+`zoom` sets what Meta+Ctrl scrolling does past the workspace. With `magnifier true`, zooming in beyond the workspace drives KDE's own Zoom effect, which must be enabled, in KDE Zoom's own steps; the step factor and its duration are read from KDE Zoom each time you start, so Konveyor matches what you set there. `magnifier false` keeps Konveyor at the workspace and below. `touchpad-speed` is how far the zoom moves per logical pixel of Meta+Ctrl two-finger scroll, from 0.0005 to 0.05. The wheel modifiers are fixed to Meta+Ctrl, KDE Zoom's default.
+
+The zoom settles with a spring that `animations { overview-zoom { spring damping-ratio=1.0 stiffness=700 epsilon=0.0001; }; }` tunes. `layout { focus-ring-transition "ride"; }` chooses how the focus ring follows a workspace change: `"ride"` moves it with the workspaces, `"crossfade"` fades one ring out and the other in, `"delayed"` keeps it on the old window until the move ends.
+
 ## Touch and gestures
 
 Konveyor drives the scrolling row from touchpads and touchscreens:
@@ -287,11 +342,13 @@ Konveyor drives the scrolling row from touchpads and touchscreens:
 | 3-finger vertical swipe | Switch workspace | `vertical-swipe "switch-workspace"` or `"off"` |
 | 4-finger swipe left or right | Merge the focused window into the neighbouring column, or pop it back out | `window-horizontal-swipe "consume-or-expel"` or `"off"` |
 | 4-finger swipe up or down | Move the window up or down through its column like Mod+Ctrl+Up/Down, then to the workspace above or below once it reaches the end (the focused window on a touchpad, the window under your fingers on a touchscreen) | `window-vertical-swipe "move-window"` or `"off"` (`"move-to-workspace"` is still accepted) |
-| 4-finger pinch | Open or close KDE's Overview | `pinch "toggle-overview"` or `"off"` |
+| 4-finger pinch | Zoom between the workspace and the overview, following your fingers | `pinch "zoom"` or `"off"` |
 | 3-finger tap | Cycle the column's width through `preset-column-widths`, like `switch-preset-column-width` | `three-finger-tap "cycle-width"` |
 | 4-finger tap | Open the Kontrol Panel, or close it if it is open | `four-finger-tap "kontrol-panel"` |
 | 5-finger tap | Nothing | `five-finger-tap "off"` |
 | Touchscreen long press on a title bar, then drag | Move the window | `long-press-to-move`, `long-press-ms 500` |
+
+KDE's Zoom effect has its own 3-finger pinch. With `pinch-fingers 3`, Konveyor takes the pinch before KDE Zoom sees it, so KDE Zoom's pinch stops working; the default of 4 does not collide.
 
 ```kdl
 gestures {
@@ -316,7 +373,7 @@ Each tap option takes `"cycle-width"`, `"kontrol-panel"`, `"toggle-overview"` or
 
 KDE and libinput have no multi-finger tap gesture, so Konveyor reads the touchpad's finger contacts from its `/dev/input/event*` node. Your user needs read access to it (membership in the `input` group); without it Konveyor logs `touchpad taps are unavailable` to the KWin journal and touchpad taps do nothing. libinput's tap-to-click turns a 3-finger tap into a middle click (a right click with the left-middle-right button map). While `three-finger-tap` is not `"off"`, Konveyor takes that click after a 3-finger touch, so apps no longer get a middle click from it; set `three-finger-tap "off"` to get the middle click back. Konveyor never changes libinput's own touchpad settings.
 
-The finger counts Konveyor uses take over the KDE gestures with the same count: by default the 3- and 4-finger swipes that switch virtual desktops and KDE's 4-finger swipe up for Overview. The pinch opens KDE's own Overview, as do Konveyor's hot corners and the `toggle-overview` action. Set a window or row swipe to `"off"` to give that gesture back to KDE. One-finger touch is left to apps: tapping focuses, and dragging a title bar scrolls the row or moves the window like the mouse does.
+The finger counts Konveyor uses take over the KDE gestures with the same count: by default the 3- and 4-finger swipes that switch virtual desktops and KDE's 4-finger swipe up for Overview. The pinch, Konveyor's hot corners and the `toggle-overview` action open Konveyor's overview. Set a window or row swipe to `"off"` to give that gesture back to KDE. One-finger touch is left to apps: tapping focuses, and dragging a title bar scrolls the row or moves the window like the mouse does.
 
 If a config file has a mistake, Konveyor keeps running with the last good one and tells you what is wrong.
 

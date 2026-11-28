@@ -31,6 +31,8 @@ public:
     double valueAt(Duration at) const;
     double value() const;
     double valueWithoutOvershoot() const;
+    double velocityAt(Duration at) const;
+    double velocity() const;
 
     double to() const;
 

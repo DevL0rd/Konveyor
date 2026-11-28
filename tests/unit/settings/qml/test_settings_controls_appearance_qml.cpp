@@ -97,7 +97,8 @@ void TestSettingsControlsAppearanceQml::controls_data()
     addControl("no clipping",
         {"AppearancePage", "Cut app content to the rounded shape", "switched", "[false]", "window-rule/clip-to-geometry",
             R"({"args":[false]})"});
-    addControl("animations off", {"MotionPage", "Animate windows", "switched", "[false]", "animations", R"({"children":["off"]})"});
+    addControl("animations off",
+        {"MotionPage", "Animate windows", "switched", "[false]", "animations", R"({"children":["overview-zoom","off"]})"});
     addControl("slowdown", {"MotionPage", "Animation speed", "edited", "[2.46]", "animations/slowdown", R"({"args":[2.5]})"});
     addControl("open instantly", {"MotionPage", "Opening windows", "toggle;toggled", "[]", "animations/window-open/off", R"({"args":[]})"});
     addControl("open animated",
@@ -147,6 +148,9 @@ void TestSettingsControlsAppearanceQml::controls_data()
             R"({"args":["off"]})"});
     addControl("pinch fingers", {"TouchPage", "Pinch with", "chosen", "[5]", "gestures/touchpad/pinch-fingers", R"({"args":[5]})"});
     addControl("pinch", {"TouchPage", "Pinch", "chosen", R"(["off"])", "gestures/touchscreen/pinch", R"({"args":["off"]})", nullptr, 1});
+    addControl("pinch zoom",
+        {"TouchPage", "Pinch", "chosen", R"(["zoom"])", "gestures/touchpad/pinch", R"({"args":["zoom"]})",
+            "gestures { touchpad { pinch \"off\"; }; }\n"});
     addControl("long press",
         {"TouchPage", "Hold a title bar to move the window", "switched", "[false]", "gestures/touchscreen/long-press-to-move",
             R"({"args":[false]})", nullptr, 1});

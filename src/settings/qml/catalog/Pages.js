@@ -7,6 +7,8 @@ const pages = [
       description: "Focus ring, borders, animated styles, tabs and corners" },
     { id: "motion", title: "Motion", icon: "preferences-desktop-effects", file: "pages/MotionPage.qml",
       description: "Animation springs, curves and speed" },
+    { id: "overview", title: "Overview", icon: "view-app-grid", file: "pages/OverviewPage.qml",
+      description: "Zooming out to every workspace, the minimap and the magnifier" },
     { id: "mouse", title: "Mouse", icon: "input-mouse", file: "pages/MousePage.qml",
       description: "Focus follows mouse, hot corners and edge scrolling" },
     { id: "touch", title: "Touch & Gestures", icon: "input-touchpad", file: "pages/TouchPage.qml",

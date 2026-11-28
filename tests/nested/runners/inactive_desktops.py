@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
@@ -19,6 +20,12 @@ def on_screen(title):
     return placed is not None and intersects(placed, screen())
 
 
+def settled(title, seconds=0.5):
+    before = frame(title)
+    time.sleep(seconds)
+    return before is not None and frame(title) == before
+
+
 def overview_open():
     return json.loads(konveyor("OverviewState"))["is_open"]
 
@@ -29,7 +36,8 @@ def inactive_windows(checks):
     konveyor_action("focus-workspace", "2")
     open_client("Inactive B")
     konveyor_action("focus-workspace", "1")
-    checks.expect(wait_for(lambda: on_screen("Inactive B")), "a window on an inactive desktop stays on screen")
+    checks.expect(wait_for(lambda: settled("Inactive B")), "the workspace switch comes to rest")
+    checks.expect(on_screen("Inactive B"), "a window on an inactive desktop stays on screen")
     home = frame("Inactive B")
     checks.equal(konveyor_action("open-overview"), "", "open the overview")
     checks.expect(wait_for(overview_open), "the overview is open")

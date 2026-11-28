@@ -21,6 +21,16 @@ enum class GestureDevice
     Touchscreen
 };
 
+class ZoomSink
+{
+public:
+    virtual ~ZoomSink() = default;
+    virtual bool zoomEnabled() const = 0;
+    virtual void zoomBegin(GestureDevice device, const QString &output, std::optional<QPointF> focus) = 0;
+    virtual void zoomUpdate(double scale, std::optional<QPointF> focus) = 0;
+    virtual void zoomEnd() = 0;
+};
+
 class GestureRouter
 {
 public:
@@ -28,6 +38,8 @@ public:
 
     void setConfig(const Config::Gestures &gestures);
     const Config::Gestures &config() const { return m_config; }
+    void setZoomSink(ZoomSink *sink);
+    bool takesTouchpadSwipe(int fingers) const;
 
     bool touchpadSwipeBegin(int fingers, const QString &output);
     bool touchpadSwipeUpdate(QPointF delta, qint64 timestampMs);
@@ -77,8 +89,10 @@ private:
         bool allowsPinch = false;
         bool allowsWindowSwipe = false;
         double travel = 0.0;
-        bool pinchTriggered = false;
         double startSpread = 0.0;
+        double pinchBase = 0.0;
+        double pinchCarry = 1.0;
+        double pinchScale = 1.0;
     };
 
     const Config::MultiTouch &settingsFor(GestureDevice device) const;
@@ -96,7 +110,10 @@ private:
     void focusWindowUnderFingers(const Swipe &gesture);
     void feedWindowSwipe(Swipe &gesture, double delta);
     void feedTranslation(Swipe &gesture, QPointF delta, qint64 timestampMs);
-    void feedPinch(Swipe &gesture, double scale);
+    bool zoomAvailable();
+    void beginPinch(Swipe &gesture, std::optional<QPointF> focus);
+    void feedPinch(Swipe &gesture, double scale, std::optional<QPointF> focus);
+    void feedTouchPinch();
     bool finishGesture(Swipe &gesture);
     QPointF centroid() const;
     double spread() const;
@@ -104,6 +121,8 @@ private:
 
     Engine &m_engine;
     Config::Gestures m_config;
+    ZoomSink *m_zoom = nullptr;
+    bool m_warnedNoZoom = false;
     Swipe m_touchpad;
     Swipe m_touch;
     TapTracker m_touchpadTaps;

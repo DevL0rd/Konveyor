@@ -47,7 +47,7 @@ private:
 void TestSettingsValues::globalDefaults()
 {
     const QVariantMap values = globalValues(Config::Config());
-    QCOMPARE(values.size(), 30);
+    QCOMPARE(values.size(), 34);
     for (const QString &key : flagKeys()) {
         QVERIFY2(values.value(key).typeId() == QMetaType::Bool && !values.value(key).toBool(), qPrintable(key));
     }
@@ -172,16 +172,15 @@ animations {
 void TestSettingsValues::layoutDefaults()
 {
     const QVariantMap values = layoutValues(Config::Layout());
-    QCOMPARE(values.size(), 27);
+    QCOMPARE(values.size(), 28);
     QCOMPARE(values.value(QStringLiteral("center-focused-column")).toString(), QStringLiteral("never"));
     QCOMPARE(values.value(QStringLiteral("new-column-position")).toString(), QStringLiteral("right"));
-    QCOMPARE(values.value(QStringLiteral("always-expand-single-column")).toBool(), false);
-    QCOMPARE(values.value(QStringLiteral("always-center-single-column")).toBool(), false);
-    QCOMPARE(values.value(QStringLiteral("wrap-columns")).toBool(), false);
-    QCOMPARE(values.value(QStringLiteral("float-child-windows")).toBool(), false);
-    QCOMPARE(values.value(QStringLiteral("remember-window-sizes")).toBool(), false);
-    QCOMPARE(values.value(QStringLiteral("remember-window-positions")).toBool(), false);
+    for (const char *key : {"always-expand-single-column", "always-center-single-column", "wrap-columns", "float-child-windows",
+             "remember-window-sizes", "remember-window-positions"}) {
+        QCOMPARE(values.value(QString::fromLatin1(key)).toBool(), false);
+    }
     QCOMPARE(values.value(QStringLiteral("empty-workspace-above-first")).toBool(), false);
+    QCOMPARE(values.value(QStringLiteral("focus-ring-transition")).toString(), QStringLiteral("ride"));
     QCOMPARE(values.value(QStringLiteral("fixed-workspace-count")).toInt(), 0);
     QCOMPARE(values.value(QStringLiteral("horizontal-desktops")).toBool(), false);
     QCOMPARE(values.value(QStringLiteral("wrap-workspaces")).toBool(), false);

@@ -26,48 +26,54 @@ GestureFilter::GestureFilter(GestureHandlers handlers)
 
 GestureFilter::~GestureFilter() = default;
 
+void GestureFilter::setObserver(GestureObserver *observer)
+{
+    m_observer = observer;
+}
+
 bool GestureFilter::swipeGestureBegin(KWin::PointerSwipeGestureBeginEvent *event)
 {
-    return m_handlers.swipeBegin(event->fingerCount);
+    return (m_observer && m_observer->swipeBegin(event->fingerCount)) || m_handlers.swipeBegin(event->fingerCount);
 }
 
 bool GestureFilter::swipeGestureUpdate(KWin::PointerSwipeGestureUpdateEvent *event)
 {
-    return m_handlers.swipeUpdate(event->delta, millisecondsOf(event->time));
+    const qint64 timestamp = millisecondsOf(event->time);
+    return (m_observer && m_observer->swipeUpdate(event->delta, timestamp)) || m_handlers.swipeUpdate(event->delta, timestamp);
 }
 
 bool GestureFilter::swipeGestureEnd(KWin::PointerSwipeGestureEndEvent *event)
 {
     Q_UNUSED(event)
-    return m_handlers.swipeEnd();
+    return (m_observer && m_observer->swipeEnd()) || m_handlers.swipeEnd();
 }
 
 bool GestureFilter::swipeGestureCancelled(KWin::PointerSwipeGestureCancelEvent *event)
 {
     Q_UNUSED(event)
-    return m_handlers.swipeEnd();
+    return (m_observer && m_observer->swipeEnd()) || m_handlers.swipeEnd();
 }
 
 bool GestureFilter::pinchGestureBegin(KWin::PointerPinchGestureBeginEvent *event)
 {
-    return m_handlers.pinchBegin(event->fingerCount);
+    return (m_observer && m_observer->pinchBegin(event->fingerCount)) || m_handlers.pinchBegin(event->fingerCount);
 }
 
 bool GestureFilter::pinchGestureUpdate(KWin::PointerPinchGestureUpdateEvent *event)
 {
-    return m_handlers.pinchUpdate(event->scale);
+    return (m_observer && m_observer->pinchUpdate(event->scale)) || m_handlers.pinchUpdate(event->scale);
 }
 
 bool GestureFilter::pinchGestureEnd(KWin::PointerPinchGestureEndEvent *event)
 {
     Q_UNUSED(event)
-    return m_handlers.pinchEnd();
+    return (m_observer && m_observer->pinchEnd()) || m_handlers.pinchEnd();
 }
 
 bool GestureFilter::pinchGestureCancelled(KWin::PointerPinchGestureCancelEvent *event)
 {
     Q_UNUSED(event)
-    return m_handlers.pinchEnd();
+    return (m_observer && m_observer->pinchEnd()) || m_handlers.pinchEnd();
 }
 
 bool GestureFilter::touchDown(KWin::TouchDownEvent *event)
@@ -79,7 +85,9 @@ bool GestureFilter::touchDown(KWin::TouchDownEvent *event)
     if (KWin::input()->touch()->touchPointCount() == 2 && m_handlers.multiTouchChanged) {
         m_handlers.multiTouchChanged(true);
     }
-    const bool consumed = m_handlers.touchDown(event->id, event->pos, millisecondsOf(event->time));
+    const qint64 timestamp = millisecondsOf(event->time);
+    const bool consumed
+        = (m_observer && m_observer->touchDown(event->id, event->pos, timestamp)) || m_handlers.touchDown(event->id, event->pos, timestamp);
     if (consumed && !m_touchGestureTaken) {
         m_touchGestureTaken = true;
         m_syntheticCancel = true;
@@ -91,12 +99,15 @@ bool GestureFilter::touchDown(KWin::TouchDownEvent *event)
 
 bool GestureFilter::touchMotion(KWin::TouchMotionEvent *event)
 {
-    return m_handlers.touchMotion(event->id, event->pos, millisecondsOf(event->time));
+    const qint64 timestamp = millisecondsOf(event->time);
+    return (m_observer && m_observer->touchMotion(event->id, event->pos, timestamp))
+        || m_handlers.touchMotion(event->id, event->pos, timestamp);
 }
 
 bool GestureFilter::touchUp(KWin::TouchUpEvent *event)
 {
-    const bool consumed = m_handlers.touchUp(event->id, millisecondsOf(event->time));
+    const qint64 timestamp = millisecondsOf(event->time);
+    const bool consumed = (m_observer && m_observer->touchUp(event->id, timestamp)) || m_handlers.touchUp(event->id, timestamp);
     if (KWin::input()->touch()->touchPointCount() == 0) {
         m_touchGestureTaken = false;
         if (m_handlers.multiTouchChanged) {
@@ -112,11 +123,19 @@ bool GestureFilter::touchCancel()
         return false;
     }
     m_touchGestureTaken = false;
+    if (m_observer) {
+        m_observer->touchCancel();
+    }
     m_handlers.touchCancel();
     if (m_handlers.multiTouchChanged) {
         m_handlers.multiTouchChanged(false);
     }
     return false;
+}
+
+bool GestureFilter::pointerAxis(KWin::PointerAxisEvent *event)
+{
+    return m_observer && m_observer->axis(event);
 }
 
 bool GestureFilter::pointerButton(KWin::PointerButtonEvent *event)

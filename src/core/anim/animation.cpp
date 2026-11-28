@@ -174,6 +174,22 @@ double Animation::value() const
     return valueAt(m_clock.now());
 }
 
+double Animation::velocityAt(Duration at) const
+{
+    constexpr Duration step = std::chrono::microseconds(500);
+    if (m_instant || m_clock.skipsAnimations() || at < m_startTime || saturatingAdd(m_startTime, m_duration) <= at) {
+        return 0.0;
+    }
+    const Duration before = std::max(m_startTime, at - step);
+    const Duration after = at + step;
+    return (valueAt(after) - valueAt(before)) / toSeconds(after - before) * m_clock.rate();
+}
+
+double Animation::velocity() const
+{
+    return velocityAt(m_clock.now());
+}
+
 double Animation::valueWithoutOvershoot() const
 {
     if (hasReachedTarget()) {

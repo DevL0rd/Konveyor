@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE / "harness"))
 def main():
     from nested import run_runner
 
-    return run_runner(HERE / "runners" / "touchpad.py", timeout=300, global_shortcuts=True, extra_kwinrc="konveyor_test_touchpadEnabled=true")
+    return run_runner(HERE / "runners" / "touchpad.py", timeout=300, global_shortcuts=True, extra_kwinrc="zoomEnabled=true\noverviewEnabled=true\nkonveyor_test_touchpadEnabled=true\n")
 
 
 if __name__ == "__main__":

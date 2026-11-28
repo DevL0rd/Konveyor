@@ -105,33 +105,6 @@ void Engine::Private::beginInteractiveMoving(const QString &output)
     }
 }
 
-void Engine::Private::updateDropHint()
-{
-    for (Monitor &monitor : monitors) {
-        monitor.dropHint.reset();
-    }
-    if (!windowDrag || !windowDrag->moving) {
-        return;
-    }
-    Monitor *monitor = monitorByName(windowDrag->output);
-    if (!monitor) {
-        return;
-    }
-    const QPointF local = windowDrag->pointerPos;
-    const Monitor::InsertTarget insertTarget = monitor->insertTargetAt(local, usesWorkspaceMotion(*monitor));
-    DropHint hint;
-    hint.workspace = insertTarget.workspace;
-    if (windowDrag->isFloating) {
-        hint.position = {DropSlot::Kind::Floating, 0, 0};
-    } else if (insertTarget.workspace.existing) {
-        const auto idx = monitor->indexOfWorkspace(insertTarget.workspace.id);
-        hint.position = idx ? monitor->workspaces()[*idx].tiledDropSlotAt(
-                                  local - QPointF(0.0, insertTarget.workspaceY), windowDrag->tile->window().rules().columnPosition)
-                            : DropSlot();
-    }
-    monitor->dropHint = hint;
-}
-
 void Engine::updateWindowDrag(const QPointF &pointer, const QString &output)
 {
     if (!d->windowDrag) {
@@ -313,7 +286,7 @@ void Engine::Private::interactiveMoveFinish()
         activeMonitorIndex = *idx;
     }
     if (Monitor *monitor = activeMonitor()) {
-        dropInteractiveTile(*monitor, monitor->insertTargetAt(windowDrag->pointerPos, usesWorkspaceMotion(*monitor)));
+        dropInteractiveTile(*monitor, dragInsertTarget(*monitor));
     }
     windowDrag.reset();
 }

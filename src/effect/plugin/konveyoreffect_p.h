@@ -18,6 +18,7 @@
 #include "kwin/outputregistry.h"
 #include "kwin/windowapplier.h"
 #include "kwin/windowregistry.h"
+#include "overview/overviewsystem.h"
 #include "plasma/kontrolpanelstacking.h"
 #include "plasma/plasmashellsync.h"
 #include "plugin/configmanager.h"
@@ -151,6 +152,7 @@ struct KonveyorEffect::Private
     std::unique_ptr<GestureFilter> gestureInput;
     std::unique_ptr<TouchpadContactReader> touchpadContacts;
     std::unique_ptr<DBusService> dbus;
+    std::unique_ptr<OverviewSystem> overview;
     QList<Layout::WorkspaceState> announcedWorkspaces;
     QTimer flushTimer;
     QTimer animationTimer;
@@ -159,8 +161,8 @@ struct KonveyorEffect::Private
     QTimer pointerFocusTimer;
     QTimer edgeHoverTimer;
     Layout::EdgeHoverTracker edgeHover;
-    QTimer peekTimer;
-    Layout::PeekKey peekKey;
+    QTimer metaHoldTimer;
+    Layout::MetaHold metaHold;
     std::optional<DesktopPeek> peek;
     QPointer<KWin::Window> pointerFocusCandidate;
     WindowMemoryStore memoryStore;

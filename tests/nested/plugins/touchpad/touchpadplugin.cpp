@@ -3,13 +3,18 @@
 #include <plugin.h>
 
 #include <QDBusConnection>
+#include <QDBusContext>
+#include <QDBusMessage>
 #include <QPointF>
+#include <QTimer>
 
 #include <chrono>
 #include <memory>
 
 namespace
 {
+
+constexpr int PinchStepMilliseconds = 8;
 
 std::chrono::microseconds now()
 {
@@ -42,7 +47,7 @@ private:
     QString m_sysPath;
 };
 
-class TouchpadPlugin : public KWin::Plugin
+class TouchpadPlugin : public KWin::Plugin, protected QDBusContext
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.kde.KonveyorTest.Touchpad")
@@ -88,15 +93,32 @@ public Q_SLOTS:
 
     void Pinch(int fingers, double scale, int steps, bool cancel)
     {
+        setDelayedReply(true);
+        const QDBusMessage call = message();
         Q_EMIT m_device->pinchGestureBegin(fingers, now(), m_device.get());
-        for (int step = 1; step <= steps; ++step) {
+        auto *timer = new QTimer(this);
+        timer->setInterval(PinchStepMilliseconds);
+        connect(timer, &QTimer::timeout, this, [this, timer, call, scale, steps, cancel, step = 0] mutable {
+            if (!m_device) {
+                timer->deleteLater();
+                QDBusConnection::sessionBus().send(
+                    call.createErrorReply(QDBusError::Failed, QStringLiteral("the touchpad was removed during the pinch")));
+                return;
+            }
+            step += 1;
             Q_EMIT m_device->pinchGestureUpdate(1.0 + (scale - 1.0) * step / steps, 0.0, QPointF(), now(), m_device.get());
-        }
-        if (cancel) {
-            Q_EMIT m_device->pinchGestureCancelled(now(), m_device.get());
-        } else {
-            Q_EMIT m_device->pinchGestureEnd(now(), m_device.get());
-        }
+            if (step < steps) {
+                return;
+            }
+            if (cancel) {
+                Q_EMIT m_device->pinchGestureCancelled(now(), m_device.get());
+            } else {
+                Q_EMIT m_device->pinchGestureEnd(now(), m_device.get());
+            }
+            timer->deleteLater();
+            QDBusConnection::sessionBus().send(call.createReply());
+        });
+        timer->start();
     }
 
     void Scroll(bool horizontal, double delta)

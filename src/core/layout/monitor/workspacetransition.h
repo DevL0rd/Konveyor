@@ -34,6 +34,7 @@ public:
     double targetIndex() const;
     void offset(int delta);
     bool isAnimating() const;
+    bool isRunning() const;
     bool isGesture() const { return m_isGesture; }
     WorkspaceSwipe *swipe() { return m_swipe ? &*m_swipe : nullptr; }
     Anim::Animation *animation() { return m_animation ? &*m_animation : nullptr; }

@@ -146,6 +146,7 @@ void StyledBorders::updateReach(ShownBorder &shown, const Placement &placement)
     shown.inset = placement.inset;
     shown.width = placement.width;
     shown.radius = placement.radius;
+    shown.opacity = placement.opacity;
     shown.outerReach = placement.inset;
     for (const Config::BorderLayer &layer : std::as_const(placement.style->layers)) {
         shown.outerReach = std::max(shown.outerReach, placement.inset + Render::layerOuterReach(layer, placement.width));
@@ -283,7 +284,7 @@ void StyledBorders::paint(Layout::WindowId id, const PaintRequest &request)
             continue;
         }
         bool live = false;
-        const QList<BorderLayerPainter::Layer> layers = layersFor(id, *shown, frame, opacity, live);
+        const QList<BorderLayerPainter::Layer> layers = layersFor(id, *shown, frame, opacity * shown->opacity, live);
         found->second.paintedAt = seconds();
         m_painter.draw(target, {frame, shown->radius, shown->inset, shown->width}, layers);
         shown->paintedLive = live;

@@ -26,11 +26,31 @@ struct GestureHandlers
     std::function<bool()> takesTouchpadTapButton;
 };
 
+class GestureObserver
+{
+public:
+    virtual ~GestureObserver() = default;
+
+    virtual bool pinchBegin(int fingers) = 0;
+    virtual bool pinchUpdate(double scale) = 0;
+    virtual bool pinchEnd() = 0;
+    virtual bool swipeBegin(int fingers) = 0;
+    virtual bool swipeUpdate(const QPointF &delta, qint64 timestampMs) = 0;
+    virtual bool swipeEnd() = 0;
+    virtual bool axis(const KWin::PointerAxisEvent *event) = 0;
+    virtual bool touchDown(qint32 id, const QPointF &position, qint64 timestampMs) = 0;
+    virtual bool touchMotion(qint32 id, const QPointF &position, qint64 timestampMs) = 0;
+    virtual bool touchUp(qint32 id, qint64 timestampMs) = 0;
+    virtual void touchCancel() = 0;
+};
+
 class GestureFilter : public KWin::InputEventFilter
 {
 public:
     explicit GestureFilter(GestureHandlers handlers);
     ~GestureFilter() override;
+
+    void setObserver(GestureObserver *observer);
 
     bool swipeGestureBegin(KWin::PointerSwipeGestureBeginEvent *event) override;
     bool swipeGestureUpdate(KWin::PointerSwipeGestureUpdateEvent *event) override;
@@ -45,9 +65,11 @@ public:
     bool touchUp(KWin::TouchUpEvent *event) override;
     bool touchCancel() override;
     bool pointerButton(KWin::PointerButtonEvent *event) override;
+    bool pointerAxis(KWin::PointerAxisEvent *event) override;
 
 private:
     GestureHandlers m_handlers;
+    GestureObserver *m_observer = nullptr;
     bool m_touchGestureTaken = false;
     bool m_syntheticCancel = false;
     bool m_tapButtonTaken = false;

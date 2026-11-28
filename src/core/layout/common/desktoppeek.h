@@ -14,41 +14,6 @@ enum class PeekSide
     Right
 };
 
-class PeekKey
-{
-public:
-    enum class Step
-    {
-        None,
-        Arm,
-        Disarm,
-        Begin,
-        End
-    };
-
-    Step metaPressed(bool alone);
-    Step otherKeyPressed();
-    Step pointerUsed();
-    Step delayPassed(bool allowed);
-    Step metaReleased(bool dragging);
-    Step dragEnded();
-    Step reset();
-    bool isPeeking() const;
-    bool takePeekedWhileHeld();
-
-private:
-    enum class Phase
-    {
-        Idle,
-        Armed,
-        Peeking,
-        AwaitingDrop
-    };
-
-    Phase m_phase = Phase::Idle;
-    bool m_peekedWhileHeld = false;
-};
-
 class PeekAside
 {
 public:

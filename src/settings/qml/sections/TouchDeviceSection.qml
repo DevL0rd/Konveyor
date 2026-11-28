@@ -171,6 +171,7 @@ ColumnLayout {
 
         SettingRow {
             label: "Pinch"
+            description: !section.touchscreen && section.touch["pinch-fingers"] === 3 && section.touch.pinch === "zoom" ? "A 3-finger pinch is also KDE Zoom's own gesture. Konveyor takes it first, so it drives Konveyor's zoom instead. Pinch with 4 fingers to leave it to KDE Zoom." : ""
             resetPaths: [section.path + "/pinch"]
             wideControl: true
             enabled: section.on
@@ -181,8 +182,8 @@ ColumnLayout {
                 cardHeight: Kirigami.Units.gridUnit * 8
                 currentValue: section.touch.pinch
                 options: [
-                    { value: "toggle-overview", title: "Open the overview", description: "Pinch in to open, out to close", preview: gesturePreview, gesture: "pinch" },
-                    { value: "off", title: "Leave it to KDE", description: "KDE handles this pinch", preview: gesturePreview, gesture: "pinch" }
+                    { value: "zoom", title: "Zoom", description: "Fingers together zoom out to every workspace, apart zoom back in", preview: gesturePreview, gesture: "pinch" },
+                    { value: "off", title: "Off", description: "KDE handles this pinch", preview: gesturePreview, gesture: "pinch" }
                 ]
                 onChosen: value => section.write("pinch", value)
             }

@@ -200,6 +200,10 @@ void Monitor::shiftForInsertion(std::size_t idx)
 
 void Monitor::activateWorkspace(std::size_t idx)
 {
+    if (overviewShown) {
+        activateWorkspaceInstant(idx);
+        return;
+    }
     selectWorkspaceWith(idx, std::nullopt);
 }
 

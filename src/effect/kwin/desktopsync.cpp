@@ -4,6 +4,7 @@
 #include "kwin/windowregistry.h"
 
 #include <core/output.h>
+#include <main.h>
 #include <virtualdesktops.h>
 #include <window.h>
 #include <workspace.h>
@@ -74,7 +75,9 @@ DesktopSync::~DesktopSync()
             desktop->setName(it.value());
         }
     }
-    restoreDesktops();
+    if (!KWin::kwinApp()->isTerminating()) {
+        restoreDesktops();
+    }
     manager()->setPerOutputVirtualDesktops(m_previousPerOutput);
     manager()->setRows(m_previousRows);
 }
@@ -191,6 +194,7 @@ void DesktopSync::applyCurrentDesktops(const QList<Layout::WorkspaceState> &work
         KWin::LogicalOutput *output = m_outputs.outputNamed(workspace.output);
         KWin::VirtualDesktop *desktop = desktopAt(workspace.index);
         if (output && desktop && manager()->currentDesktop(output) != desktop) {
+            Q_EMIT aboutToSwitch(workspace.output);
             manager()->setCurrent(desktop, output);
         }
     }

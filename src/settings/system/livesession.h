@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 namespace Konveyor::Settings
@@ -15,6 +16,7 @@ class LiveSession : public QObject
     Q_PROPERTY(QVariantList windows READ windows NOTIFY changed)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)
     Q_PROPERTY(QVariantList workspaces READ workspaces NOTIFY changed)
+    Q_PROPERTY(QVariantMap overview READ overview NOTIFY changed)
     Q_PROPERTY(QVariantList applications READ applications CONSTANT)
 
 public:
@@ -24,6 +26,7 @@ public:
     QVariantList windows() const;
     QVariantList outputs() const;
     QVariantList workspaces() const;
+    QVariantMap overview() const;
     QVariantList applications() const;
 
     Q_INVOKABLE void refresh();
@@ -37,6 +40,7 @@ private:
     QVariantList m_windows;
     QVariantList m_outputs;
     QVariantList m_workspaces;
+    QVariantMap m_overview;
     mutable QVariantList m_applications;
     bool m_running = false;
 };

@@ -194,7 +194,7 @@ void TestConfigNodes::touchKeywords()
             touchscreen {
                 horizontal-swipe "off"
                 vertical-swipe "switch-workspace"
-                pinch "toggle-overview"
+                pinch "zoom"
                 window-horizontal-swipe "consume-or-expel"
                 window-vertical-swipe "move-window"
             }
@@ -203,7 +203,7 @@ void TestConfigNodes::touchKeywords()
                                  .gestures.touchscreen;
     QCOMPARE(touch.horizontalSwipe, HorizontalSwipe::Off);
     QCOMPARE(touch.verticalSwipe, VerticalSwipe::SwitchWorkspace);
-    QCOMPARE(touch.pinch, PinchAction::ToggleOverview);
+    QCOMPARE(touch.pinch, PinchAction::Zoom);
     QCOMPARE(touch.windowHorizontalSwipe, WindowHorizontalSwipe::ConsumeOrExpel);
     QCOMPARE(touch.windowVerticalSwipe, WindowVerticalSwipe::MoveWindow);
     verifyFailure(QStringLiteral("gestures { touchpad { vertical-swipe »\"scroll-view\"; }; }"),

@@ -9,6 +9,7 @@ Config::Config animatedConfig()
 {
     Config::Config config;
     config.animations.enabled = true;
+    config.overview.enabled = false;
     config.layout.alwaysExpandSingleColumn = false;
     return config;
 }

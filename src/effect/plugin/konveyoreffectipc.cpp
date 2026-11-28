@@ -62,6 +62,8 @@ void KonveyorEffect::startDBusService()
         [this](const QString &json) { return appRulesJson(json); },
         [this](const QString &json) { return setAppRuleJson(json); },
         [this] { return signalsJson(); },
+        [this] { return d->overview->status(); },
+        [this] { return d->overview->zoomTrace(); },
     });
     d->dbus->registerService();
 }
@@ -141,6 +143,9 @@ QString KonveyorEffect::performActionJson(const QString &json)
     }
     if (!document.isObject()) {
         return QStringLiteral("invalid action JSON: expected an object");
+    }
+    if (document.object().contains(QStringLiteral("debug"))) {
+        return d->overview->debugAction(document.object());
     }
     const auto request = Ipc::actionFromJson(document.object());
     if (!request) {

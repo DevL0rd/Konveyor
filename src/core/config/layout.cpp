@@ -38,6 +38,12 @@ const QStringList &columnDisplays()
     return displays;
 }
 
+const QStringList &focusRingTransitions()
+{
+    static const QStringList modes {QStringLiteral("ride"), QStringLiteral("crossfade"), QStringLiteral("delayed")};
+    return modes;
+}
+
 PresetSize decodePresetSize(const Kdl::Node &node)
 {
     if (node.name == QLatin1String("proportion")) {
@@ -101,6 +107,9 @@ void addLayoutAppearanceHandlers(NodeTable &table, LayoutPart &part)
     table.insert(QStringLiteral("tab-indicator"), [&part](const Kdl::Node &node) { part.tabIndicator = decodeTabIndicatorPart(node); });
     table.insert(QStringLiteral("insert-hint"), [&part](const Kdl::Node &node) { part.insertHint = decodeInsertHintPart(node); });
     table.insert(QStringLiteral("background-color"), [&part](const Kdl::Node &node) { part.backgroundColor = decodeColorNode(node); });
+    table.insert(QStringLiteral("focus-ring-transition"), [&part](const Kdl::Node &node) {
+        part.focusRingTransition = static_cast<FocusRingTransition>(keywordArgument(node, focusRingTransitions()));
+    });
 }
 
 }

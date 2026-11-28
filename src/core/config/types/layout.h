@@ -11,6 +11,13 @@
 namespace Konveyor::Config
 {
 
+enum class FocusRingTransition
+{
+    Ride,
+    Crossfade,
+    Delayed
+};
+
 struct Layout
 {
     double gaps = 16;
@@ -40,6 +47,7 @@ struct Layout
     TabIndicator tabIndicator;
     InsertHint insertHint;
     QColor backgroundColor {0x40, 0x40, 0x40};
+    FocusRingTransition focusRingTransition = FocusRingTransition::Ride;
     bool operator==(const Layout &) const = default;
 };
 
@@ -72,6 +80,7 @@ struct LayoutPart
     std::optional<TabIndicatorPart> tabIndicator;
     std::optional<InsertHintPart> insertHint;
     std::optional<QColor> backgroundColor;
+    std::optional<FocusRingTransition> focusRingTransition;
     bool operator==(const LayoutPart &) const = default;
 };
 

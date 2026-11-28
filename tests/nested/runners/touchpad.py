@@ -15,6 +15,12 @@ from touch import active_workspace, columns, kde_active_effects, konveyor, next_
 KEY_ESCAPE = KEY_CODES["Escape"]
 
 
+def settle_overview(open_):
+    reached = wait_for(lambda: overview_open() == open_, 30)
+    settle()
+    return reached
+
+
 def column_size(place):
     return sum(1 for window in konveyor_windows() if window["workspace_id"] == place[0] and window["layout"]["pos_in_scrolling_layout"][0] == place[1][0])
 
@@ -58,15 +64,18 @@ def workspaces_switch(checks):
     settle()
 
 
-def pinch_toggles_overview(checks):
+def pinch_zooms_the_overview(checks):
     touchpad.pinch(4, 0.4)
-    checks.expect(wait_for(lambda: overview_open() and "overview" in kde_active_effects(), 30), "a 4-finger pinch in opens KDE's Overview")
+    checks.expect(settle_overview(True), "a 4-finger pinch in zooms into Konveyor's overview")
+    checks.expect("overview" not in kde_active_effects(), f"and KDE's Overview stays inactive ({kde_active_effects()})")
     touchpad.pinch(4, 2.5)
-    checks.expect(wait_for(lambda: not overview_open() and "overview" not in kde_active_effects(), 30), "a 4-finger pinch out closes it")
+    checks.expect(settle_overview(False), "a 4-finger pinch out returns from it")
     touchpad.pinch(4, 0.4, cancel=True)
-    checks.expect(wait_for(lambda: overview_open(), 30), "a cancelled 4-finger pinch in still opens the Overview")
-    touchpad.pinch(4, 2.5)
-    checks.expect(wait_for(lambda: not overview_open() and "overview" not in kde_active_effects(), 30), "and a pinch out closes it again")
+    settle()
+    checks.expect("overview" not in kde_active_effects(), "a cancelled pinch in never starts KDE's Overview either")
+    if overview_open():
+        touchpad.pinch(4, 2.5)
+    checks.expect(settle_overview(False), "and the overview is closed again afterwards")
     settle()
 
 
@@ -110,9 +119,10 @@ def gestures_off_hand_swipes_to_kwin(checks):
     checks.equal((columns(), active_workspace()), before, "with touchpad gestures off a 3-finger swipe leaves the row alone")
     checks.expect(not overview_open(), "and a 4-finger pinch does not open Konveyor's overview")
     touchpad.swipe(4, dy=-600)
-    checks.expect(wait_for(lambda: "overview" in kde_active_effects(), 30), f"KWin's own 4-finger swipe up opens its Overview ({kde_active_effects()})")
+    checks.expect(wait_for(overview_open, 30), "the 4-finger swipe up opens Konveyor's overview in place of KDE's")
+    checks.expect("overview" not in kde_active_effects(), f"and KDE's Overview stays inactive ({kde_active_effects()})")
     tap([], KEY_ESCAPE)
-    checks.expect(wait_for(lambda: "overview" not in kde_active_effects(), 30), "and Escape closes it")
+    checks.expect(wait_for(lambda: not overview_open(), 30), "and Escape closes it")
     load_config(default_config())
     settle()
     title = active_title()
@@ -148,7 +158,7 @@ def visible_columns():
 def main():
     touchpad.add()
     move(960, 540)
-    Checks().run(row_scrolls, natural_swipe_flips_the_row, workspaces_switch, pinch_toggles_overview, window_swipes,
+    Checks().run(row_scrolls, natural_swipe_flips_the_row, workspaces_switch, pinch_zooms_the_overview, window_swipes,
                  other_finger_counts_pass_through, gestures_off_hand_swipes_to_kwin, touchpad_buttons_reach_windows)
     touchpad.remove()
 

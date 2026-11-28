@@ -22,6 +22,7 @@ AnimationParams fetchParams()
         {"horizontal-view-movement", &Animations::horizontalViewMovement},
         {"window-movement", &Animations::windowMovement},
         {"window-resize", &Animations::windowResize},
+        {"overview-zoom", &Animations::overviewZoom},
     };
     return Konveyor::Config::defaultAnimations().*members.value(member);
 }
@@ -48,6 +49,7 @@ private Q_SLOTS:
         QTest::newRow("horizontal-view-movement") << QByteArray("horizontal-view-movement") << 800.0;
         QTest::newRow("window-movement") << QByteArray("window-movement") << 800.0;
         QTest::newRow("window-resize") << QByteArray("window-resize") << 800.0;
+        QTest::newRow("overview-zoom") << QByteArray("overview-zoom") << 700.0;
     }
 
     void springs()

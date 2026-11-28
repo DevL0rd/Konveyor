@@ -27,6 +27,8 @@ struct DBusHandlers
     std::function<QJsonDocument(const QString &)> appRules;
     std::function<QString(const QString &)> setAppRule;
     std::function<QJsonDocument()> signalFrames;
+    std::function<QJsonDocument()> overviewStatus;
+    std::function<QJsonDocument()> zoomTrace;
 };
 
 class DBusService : public QObject
@@ -49,6 +51,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString FocusedOutput() const;
     Q_SCRIPTABLE QString Binds() const;
     Q_SCRIPTABLE QString OverviewState() const;
+    Q_SCRIPTABLE QString OverviewStatus() const;
+    Q_SCRIPTABLE QString ZoomTrace() const;
     Q_SCRIPTABLE QString Action(const QString &json);
     Q_SCRIPTABLE QString LoadConfigFile(const QString &path);
     Q_SCRIPTABLE QString LastBind() const;

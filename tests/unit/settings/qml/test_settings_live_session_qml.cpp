@@ -46,11 +46,14 @@ private Q_SLOTS:
         QCOMPARE(live->property("windows").toList().first().toMap().value(QStringLiteral("app_id")).toString(), QStringLiteral("term"));
         QCOMPARE(live->property("outputs").toList().first().toMap().value(QStringLiteral("name")).toString(), QStringLiteral("DP-1"));
         QCOMPARE(live->property("workspaces").toList().size(), 1);
+        QCOMPARE(live->property("overview").toMap(),
+            (QVariantMap {{QStringLiteral("kde_zoom"), true}, {QStringLiteral("kde_overview"), false}, {QStringLiteral("opengl"), true}}));
     }
 
     void anUnansweredQuestionMeansTheCompositorIsNotThere()
     {
-        for (const QString &missing : {QStringLiteral("Windows"), QStringLiteral("Outputs"), QStringLiteral("Workspaces")}) {
+        for (const QString &missing :
+            {QStringLiteral("Windows"), QStringLiteral("Outputs"), QStringLiteral("Workspaces"), QStringLiteral("OverviewStatus")}) {
             FakeService service(Konveyor::Ipc::dbusService, Konveyor::Ipc::dbusPath, answering({missing}));
             QVERIFY(service.start(m_bus.address()));
             QQmlEngine engine;
@@ -68,6 +71,7 @@ private Q_SLOTS:
         QCOMPARE(live->property("windows").toList().size(), 0);
         QCOMPARE(live->property("outputs").toList().size(), 0);
         QCOMPARE(live->property("workspaces").toList().size(), 0);
+        QCOMPARE(live->property("overview").toMap(), QVariantMap());
     }
 
     void refreshingAsksAgain()
@@ -126,6 +130,7 @@ private:
                 {QStringLiteral("Windows"), QStringLiteral(R"([{"id":1,"app_id":"term"}])")},
                 {QStringLiteral("Outputs"), QStringLiteral(R"([{"name":"DP-1"}])")},
                 {QStringLiteral("Workspaces"), QStringLiteral(R"([{"id":1,"output":"DP-1"}])")},
+                {QStringLiteral("OverviewStatus"), QStringLiteral(R"({"kde_zoom":true,"kde_overview":false,"opengl":true})")},
             };
             return message.createReply(answers.value(message.member()));
         };

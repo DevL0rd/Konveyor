@@ -94,8 +94,8 @@ void TestSettingsPagesQml::loadsWithoutWarnings()
         QCoreApplication::processEvents();
         window->grabWindow();
     };
-    const QStringList ids {QStringLiteral("layout"), QStringLiteral("appearance"), QStringLiteral("motion"), QStringLiteral("mouse"),
-        QStringLiteral("touch"), QStringLiteral("shortcuts"), QStringLiteral("rules"), QStringLiteral("monitors"),
+    const QStringList ids {QStringLiteral("layout"), QStringLiteral("appearance"), QStringLiteral("motion"), QStringLiteral("overview"),
+        QStringLiteral("mouse"), QStringLiteral("touch"), QStringLiteral("shortcuts"), QStringLiteral("rules"), QStringLiteral("monitors"),
         QStringLiteral("workspaces"), QStringLiteral("taskbar"), QStringLiteral("plasma"), QStringLiteral("experiments")};
     const QString pagesSource = SettingsHome::read(m_home.sourcePath(QStringLiteral("catalog/Pages.js")));
     QCOMPARE(pagesSource.count(QStringLiteral("{ id: \"")), ids.size());

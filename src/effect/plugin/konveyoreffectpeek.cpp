@@ -12,6 +12,11 @@ namespace
 
 constexpr std::chrono::milliseconds peekFadeDuration {120};
 
+bool minimapConfigured(const Config::Config &config)
+{
+    return config.minimap.enabled && config.overview.enabled;
+}
+
 bool isMetaKey(int key)
 {
     return key == Qt::Key_Meta || key == Qt::Key_Super_L || key == Qt::Key_Super_R;
@@ -59,49 +64,83 @@ QPointF slidePosition(const DesktopPeek &peek, const QPointF &target)
 
 }
 
-bool KonveyorEffect::handlePeekKey(int key, bool pressed, Qt::KeyboardModifiers modifiers)
+void KonveyorEffect::startMetaHold()
 {
-    if (!d->config.config().experiments.peekDesktop.enabled) {
-        return false;
+    d->metaHoldTimer.setSingleShot(true);
+    connect(&d->metaHoldTimer, &QTimer::timeout, this, [this] { runMetaHoldStep(d->metaHold.delayPassed(metaHoldStageAllowed())); });
+}
+
+void KonveyorEffect::configureMetaHold(const Config::Config &config)
+{
+    runMetaHoldStep(d->metaHold.reset());
+    Layout::MetaHoldOptions options;
+    if (minimapConfigured(config)) {
+        options.minimapDelay = std::chrono::milliseconds(config.minimap.delayMs);
     }
+    if (config.experiments.peekDesktop.enabled) {
+        options.peekDelay = std::chrono::milliseconds(config.experiments.peekDesktop.delayMs);
+    }
+    d->metaHold.setOptions(options);
+}
+
+bool KonveyorEffect::handleMetaKey(int key, bool pressed, Qt::KeyboardModifiers modifiers)
+{
     if (!isMetaKey(key)) {
         if (pressed) {
-            runPeekStep(d->peekKey.otherKeyPressed());
+            runMetaHoldStep(d->metaHold.otherKeyPressed());
         }
         return false;
     }
     const bool alone = !(modifiers & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier));
-    runPeekStep(pressed ? d->peekKey.metaPressed(alone) : d->peekKey.metaReleased(KWin::waylandServer()->seat()->isDragPointer()));
-    return !pressed && d->peekKey.takePeekedWhileHeld();
+    const Layout::MetaHoldStep step
+        = pressed ? d->metaHold.metaPressed(alone) : d->metaHold.metaReleased(KWin::waylandServer()->seat()->isDragPointer());
+    runMetaHoldStep(step);
+    return !pressed && step.swallowRelease;
 }
 
-bool KonveyorEffect::handlePeekPointer(bool used)
+bool KonveyorEffect::handleMetaPointer(bool used)
 {
     if (used) {
-        runPeekStep(d->peekKey.pointerUsed());
+        runMetaHoldStep(d->metaHold.pointerUsed());
     }
-    return d->peekKey.isPeeking();
+    return d->metaHold.isPeeking();
 }
 
-void KonveyorEffect::runPeekStep(Layout::PeekKey::Step step)
+void KonveyorEffect::minimapClicked()
 {
-    switch (step) {
-    case Layout::PeekKey::Step::Arm:
-        d->peekTimer.start(d->config.config().experiments.peekDesktop.delayMs);
-        break;
-    case Layout::PeekKey::Step::Disarm:
-        d->peekTimer.stop();
-        break;
-    case Layout::PeekKey::Step::Begin:
-        beginPeek();
-        break;
-    case Layout::PeekKey::Step::End:
-        d->peekTimer.stop();
-        endPeek();
-        break;
-    case Layout::PeekKey::Step::None:
-        break;
+    runMetaHoldStep(d->metaHold.otherKeyPressed());
+}
+
+void KonveyorEffect::runMetaHoldStep(const Layout::MetaHoldStep &step)
+{
+    if (step.disarm || step.hideMinimap) {
+        d->metaHoldTimer.stop();
     }
+    if (step.arm || step.showMinimap) {
+        if (const std::optional<Anim::Duration> delay = d->metaHold.nextDelay()) {
+            d->metaHoldTimer.start(std::chrono::ceil<std::chrono::milliseconds>(*delay));
+        }
+    }
+    if (step.showMinimap) {
+        d->overview->minimap().setHeld(true);
+    }
+    if (step.hideMinimap) {
+        d->overview->minimap().setHeld(false);
+    }
+    if (step.beginPeek) {
+        beginPeek();
+    }
+    if (step.endPeek) {
+        endPeek();
+    }
+}
+
+bool KonveyorEffect::metaHoldStageAllowed() const
+{
+    if (!d->metaHold.isMinimapShown() && minimapConfigured(d->config.config())) {
+        return d->overview->minimap().canShow();
+    }
+    return !peekBlocked();
 }
 
 bool KonveyorEffect::peekBlocked() const
@@ -214,10 +253,11 @@ bool KonveyorEffect::stepPeek()
     }
     DesktopPeek &peek = *d->peek;
     const double alpha = peek.fade ? peek.fade->value() : 1.0;
+    const PeekedWindow *minimapLayer = !peek.kept && d->metaHold.isMinimapShown() && !peek.faded.isEmpty() ? &peek.faded.back() : nullptr;
     for (PeekedWindow &faded : peek.faded) {
         setDragFade(faded.window, alpha);
         if (peek.fade && peek.fade->isFinished() && !peek.restoring) {
-            setKeptVisible(faded, false);
+            setKeptVisible(faded, &faded == minimapLayer);
         }
     }
     const bool fading = peek.fade && !peek.fade->isFinished();

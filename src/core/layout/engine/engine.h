@@ -98,6 +98,7 @@ struct DecorationState
     double width = 0;
     ResolvedPaint paint;
     QString style;
+    double opacity = 1.0;
     bool operator==(const DecorationState &) const = default;
 };
 
@@ -302,6 +303,7 @@ public:
 
     bool beginWindowDrag(WindowId id, const QPointF &pointer);
     void updateWindowDrag(const QPointF &pointer, const QString &output);
+    void setWindowDragWorkspace(std::optional<WorkspaceId> workspace);
     bool toggleWindowDragFloating();
     void endWindowDrag();
     void cancelWindowDrag();
@@ -314,6 +316,7 @@ public:
 
     void tickAnimations();
     bool isAnimating() const;
+    bool isWorkspaceTransitioning() const;
 
     QList<WindowState> windowStates() const;
     std::optional<WindowState> windowState(WindowId id) const;

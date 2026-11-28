@@ -45,11 +45,43 @@ ConfigMigration replaceBinds(const QString &id, const QStringList &keys, const Q
             }};
 }
 
+const QStringList &pinchPaths()
+{
+    static const QStringList paths {QStringLiteral("gestures/touchpad/pinch"), QStringLiteral("gestures/touchscreen/pinch")};
+    return paths;
+}
+
+std::expected<QString, QString> migratePinchZoom(const QString &text, const QString &fileName, const QString &)
+{
+    ConfigDocument document(text);
+    for (const QString &path : pinchPaths()) {
+        const Kdl::Node *pinch = document.find(path);
+        if (!pinch || pinch->arguments.size() != 1) {
+            continue;
+        }
+        const auto *action = std::get_if<QString>(&pinch->arguments.first().data);
+        if (!action || *action != QStringLiteral("toggle-overview")) {
+            continue;
+        }
+        QVariantMap node = nodeToVariant(*pinch);
+        node.insert(QStringLiteral("args"), QVariantList {QStringLiteral("zoom")});
+        if (const auto edited = document.setNode(path, node); !edited) {
+            return std::unexpected(edited.error());
+        }
+    }
+    if (const auto loaded = Config::loadString(document.text(), fileName); !loaded) {
+        return std::unexpected(loaded.error().toString());
+    }
+    return document.text();
+}
+
 }
 
 const QList<ConfigMigration> &configMigrations()
 {
     static const QList<ConfigMigration> migrations {
+        {QStringLiteral("pinch-zoom"), pinchPaths(), migratePinchZoom},
+        addBinds(QStringLiteral("overview-bind"), {QStringLiteral("Mod+W")}),
         {QStringLiteral("heat-layers"), {QStringLiteral("border-style")}, migrateHeatLayers},
         addBinds(QStringLiteral("focus-column-binds"), numbered(QStringLiteral("Super+Alt+"))),
         replaceBinds(QStringLiteral("taskbar-item-binds"), numbered(QStringLiteral("Super+Alt+")), QStringLiteral("focus-column")),

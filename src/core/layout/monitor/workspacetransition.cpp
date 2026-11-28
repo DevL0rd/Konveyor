@@ -46,6 +46,11 @@ bool WorkspaceTransition::isAnimating() const
     return m_swipe ? m_swipe->animation.has_value() : m_animation.has_value();
 }
 
+bool WorkspaceTransition::isRunning() const
+{
+    return m_swipe.has_value() || (m_animation && !m_animation->isFinished());
+}
+
 void WorkspaceTransition::offset(int delta)
 {
     if (!m_swipe) {

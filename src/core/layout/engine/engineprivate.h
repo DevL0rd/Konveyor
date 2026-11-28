@@ -36,6 +36,7 @@ struct WindowDrag
     bool fillsWidth = false;
     bool isFloating = false;
     DragOrigin origin;
+    std::optional<WorkspaceId> targetWorkspace;
 
     QPointF renderLocation() const;
 };
@@ -189,6 +190,7 @@ struct Engine::Private
     void continueEdgeScroll();
     void moveDragToActiveOutput();
     void updateDropHint();
+    Monitor::InsertTarget dragInsertTarget(const Monitor &monitor) const;
     void setDragFloating(bool floating);
     void placeDragPointerOnFloatingTile();
     void interactiveMoveFinish();

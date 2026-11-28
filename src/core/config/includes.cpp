@@ -67,7 +67,7 @@ void addSimpleHandlers(NodeTable &table, LoadContext &context)
     table.insert(QStringLiteral("disable-minimize"), [&config](const Kdl::Node &node) { config.disableMinimize = flagArgument(node); });
     table.insert(QStringLiteral("audio-beat-threshold"),
         [&config](const Kdl::Node &node) { config.audioBeatThreshold = numberArgument(node, Range {1, 4}); });
-    table.insert(QStringLiteral("experiments"), [&config](const Kdl::Node &node) {
+    table.insert(QStringLiteral("experiments"), [&config, &context](const Kdl::Node &node) {
         expectOnlyChildren(node);
         NodeTable inner;
         inner.insert(QStringLiteral("prevent-fullscreen-minimize"),
@@ -75,9 +75,12 @@ void addSimpleHandlers(NodeTable &table, LoadContext &context)
         inner.insert(QStringLiteral("prevent-fullscreen-exit"),
             [&config](const Kdl::Node &child) { config.experiments.preventFullscreenExit = flagArgument(child); });
         inner.insert(QStringLiteral("peek-desktop"),
-            [&config](const Kdl::Node &child) { decodePeekDesktop(child, config.experiments.peekDesktop); });
+            [&config, &context](const Kdl::Node &child) { decodePeekDesktop(context, child, config.experiments.peekDesktop); });
         decodeChildren(node, inner);
     });
+    table.insert(QStringLiteral("overview"), [&config](const Kdl::Node &node) { decodeOverview(node, config.overview); });
+    table.insert(QStringLiteral("minimap"), [&config, &context](const Kdl::Node &node) { decodeMinimap(context, node, config.minimap); });
+    table.insert(QStringLiteral("zoom"), [&config](const Kdl::Node &node) { decodeZoom(node, config.zoom); });
     table.insert(QStringLiteral("config-notification"), [&config](const Kdl::Node &node) {
         expectOnlyChildren(node);
         NodeTable inner;
@@ -121,6 +124,9 @@ void processDocument(LoadContext &context, const Kdl::Document &document, const 
         }
         seen.insert(node.name);
         processNode(context, node, baseDir, stack);
+    }
+    if (context.recursion == 0) {
+        validateOverview(context);
     }
 }
 

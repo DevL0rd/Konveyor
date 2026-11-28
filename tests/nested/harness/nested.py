@@ -183,7 +183,7 @@ class NestedSession:
         prelude = NOTIFICATIONS_PRELUDE.format(server=HARNESS / "notifications.py", log=self.notifications_log) if self.notifications else ""
         if self.system_bus:
             prelude += SYSTEM_BUS_PRELUDE.format(config=self.root / "bus.conf", path=self.runtime / "system-bus")
-        log = open(self.log_path, "w")
+        log = open(self.log_path, "a")
         command = ["dbus-run-session", f"--config-file={self.root / 'bus.conf'}", "--", "sh", "-c", prelude + 'exec kwin_wayland "$@"', "kwin",
                    *self.kwin_arguments(script)]
         self.proc = subprocess.Popen(command, env=self.env(), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)

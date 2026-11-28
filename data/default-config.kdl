@@ -1,6 +1,6 @@
 // Konveyor configuration.
 // Changes apply as soon as the file is saved.
-// Keyboard shortcuts that KDE already provides (Alt+F4, Meta+L, screenshots, Meta+V, Meta+W, ...) are left untouched.
+// Keyboard shortcuts that KDE already provides (Alt+F4, Meta+L, screenshots, Meta+V, ...) are left untouched.
 
 input {
     // focus-follows-mouse
@@ -47,6 +47,11 @@ layout {
     // Off globally; window rules turn it on per app (Steam below).
     float-child-windows false
 
+    // How the focus ring follows a workspace change: "ride" moves it with the
+    // workspaces, "crossfade" fades one ring out and the other in, "delayed"
+    // keeps it on the old window until the move has finished.
+    focus-ring-transition "ride"
+
     focus-ring {
         width 2
         // "accent" follows the KDE accent color.
@@ -78,7 +83,7 @@ layout {
 }
 
 gestures {
-    // KDE screen edges already open the overview, so the hot corner is off here.
+    // KDE's own screen edges and shortcuts for its Overview open Konveyor's overview, so the hot corner is off here.
     hot-corners {
         off
     }
@@ -94,7 +99,8 @@ gestures {
 
     // Multi-finger touchpad gestures. 3-finger swipes move the row, 4-finger
     // swipes push the focused window into the next column or to another
-    // workspace, and a 4-finger pinch opens KDE's Overview. The finger counts
+    // workspace, and a 4-finger pinch zooms between the workspace and the
+    // overview, following your fingers. The finger counts
     // used here replace the matching KDE gestures. A quick 3-finger tap cycles
     // the focused column's width like Mod+R and a 4-finger tap opens or closes
     // the Kontrol Panel; while the 3-finger tap is mapped it replaces the
@@ -105,7 +111,7 @@ gestures {
         natural-swipe
         horizontal-swipe "scroll-view"
         vertical-swipe "switch-workspace"
-        pinch "toggle-overview"
+        pinch "zoom"
         window-swipe-fingers 4
         window-horizontal-swipe "consume-or-expel"
         window-vertical-swipe "move-window"
@@ -123,7 +129,7 @@ gestures {
         natural-swipe
         horizontal-swipe "scroll-view"
         vertical-swipe "switch-workspace"
-        pinch "toggle-overview"
+        pinch "zoom"
         window-swipe-fingers 4
         window-horizontal-swipe "consume-or-expel"
         window-vertical-swipe "move-window"
@@ -138,6 +144,45 @@ gestures {
 animations {
     // Draw animated border styles still, without moving parts.
     // reduce-motion
+
+    // How the overview settles after a zoom, a minimap click or its shortcut.
+    overview-zoom { spring damping-ratio=1.0 stiffness=700 epsilon=0.0001; }
+}
+
+// The overview shows every workspace of every monitor in place, with live windows.
+// Zoom is the size of the workspaces at rest (0.1 to 0.9), card-gap the extra space
+// between them in logical pixels. Opening it with Mod+W, KDE's screen edge or the
+// 4-finger pinch is one continuous zoom; the pinch and Meta+Ctrl scrolling out
+// follow your fingers. Turn it off to leave KDE's Overview alone.
+overview {
+    on
+    zoom 0.5
+    card-gap 48
+    card-radius 12
+    backdrop-dim 0.4
+    offscreen-indicators true
+}
+
+// Hold Meta on its own for delay-ms and a minimap of the workspaces shows in the
+// bottom right of each screen; click it to expand it into the overview. It does not
+// show over a fullscreen window. While peek-desktop is on, delay-ms must not exceed its delay-ms
+// below. size is the fraction of the screen height (0.05 to 0.5), windows is "live"
+// or "outlines", and shortcut-hint names the overview shortcut under it.
+minimap {
+    on
+    delay-ms 200
+    size 0.2
+    windows "live"
+    shortcut-hint true
+}
+
+// Meta+Ctrl with the wheel or two-finger scroll drives KDE's Zoom effect. With
+// magnifier true, zooming in past the workspace magnifies the screen through it, in its
+// own steps; off keeps the zoom at 1 and below. touchpad-speed is how far the zoom
+// moves per pixel of Meta+Ctrl two-finger scroll (0.0005 to 0.05).
+zoom {
+    magnifier true
+    touchpad-speed 0.004
 }
 
 // Animated border styles: a stack of layers drawn bottom to top. Point focus-ring
@@ -246,8 +291,9 @@ binds {
     Mod+K hotkey-overlay-title="Show Shortcut Cheatsheet" { show-hotkey-overlay; }
     Mod+Grave hotkey-overlay-title="Toggle Monitor Overlay" { spawn "PATH=\"$HOME/.local/bin:$PATH\" monitor-overlay" "toggle"; }
 
-    // KDE already gives you an overview: Meta+W for the current desktop and Meta+G for every desktop at once,
-    // both with a search field, so no overview bind is shipped here.
+    // Meta+W opens Konveyor's overview instead of KDE's Overview while `overview` is on; Meta+G still opens
+    // KDE's grid of every desktop, with its search field.
+    Mod+W hotkey-overlay-title="Toggle Overview" { toggle-overview; }
     Mod+Return { spawn "konsole"; }
     Mod+Q { close-window; }
 

@@ -1,6 +1,7 @@
 #include "layout/engine/engineprivate.h"
 
 #include "layout/common/geometry.h"
+#include "layout/engine/enginedecoration.h"
 
 #include <algorithm>
 #include <iterator>
@@ -14,27 +15,6 @@ namespace
 
 constexpr int FullscreenStackingIndex = 1000000;
 constexpr int BackgroundFullscreenStackingIndex = -1;
-
-ResolvedPaint paintFor(const Config::Border &border, bool urgent, bool active)
-{
-    const Config::Paint &paint = urgent ? border.urgent : (active ? border.active : border.inactive);
-    return {paint.source, paint.color, paint.gradient};
-}
-
-DecorationState decorationFor(const Config::Border &border, bool enabled, bool urgent, bool active)
-{
-    DecorationState state;
-    state.enabled = enabled && border.enabled;
-    state.width = border.width;
-    state.paint = paintFor(border, urgent, active);
-    state.style = urgent ? border.urgentStyle : (active ? border.activeStyle : border.inactiveStyle);
-    return state;
-}
-
-bool drawsOnInactiveWindows(const Config::Border &ring)
-{
-    return ring.inactive.isSet() || (!ring.inactiveStyle.isEmpty() && ring.inactiveStyle != Config::kBorderStyleNone);
-}
 
 struct TileIndex
 {
@@ -120,8 +100,8 @@ TabBarState tabBarFor(const Column &column, const Workspace &workspace, QPointF 
 namespace
 {
 
-WindowState buildWindowState(
-    const Tile &tile, const Workspace &workspace, const WorkspaceRenderContext &context, QPointF renderPos, QPointF targetPos)
+WindowState buildWindowState(const Tile &tile, const Workspace &workspace, const WorkspaceRenderContext &context, QPointF renderPos,
+    QPointF targetPos, const RingHandover &ring = {})
 {
     const LayoutWindow &window = tile.window();
     WindowState state;
@@ -151,8 +131,7 @@ WindowState buildWindowState(
     state.requestedMinSize = nonZeroSize(window.minSize());
     state.requestedMaxSize = nonZeroSize(window.maxSize());
     const bool coversOutput = state.sizingMode == WindowMode::Fullscreen || state.requestedSizingMode == WindowMode::Fullscreen;
-    const bool ringShown = window.isActivated() || window.isUrgent() || drawsOnInactiveWindows(tile.focusRingConfig());
-    state.focusRing = decorationFor(tile.focusRingConfig(), ringShown && !coversOutput, window.isUrgent(), window.isActivated());
+    state.focusRing = focusRingFor(tile, coversOutput, ring);
     state.border
         = decorationFor(tile.borderConfig(), tile.borderThickness().has_value() && !coversOutput, window.isUrgent(), window.isActivated());
     state.eventEffects = workspace.options()->layout.eventEffects;
@@ -291,9 +270,10 @@ void Engine::Private::appendWorkspaceStates(
         targets.insert(ref.tile->id(), ref.pos);
     }
 
+    const RingHandover ring = ringHandoverFor(*this, context, workspace);
     for (const ConstTileRef &ref : workspace.placedTiles(true)) {
         const Tile &tile = *ref.tile;
-        WindowState state = buildWindowState(tile, workspace, context, ref.pos, targets.value(tile.id(), ref.pos));
+        WindowState state = buildWindowState(tile, workspace, context, ref.pos, targets.value(tile.id(), ref.pos), ring);
         state.visible = context.visible && ref.visible;
         const TileIndex index = indices.value(tile.id());
         state.columnIndex = index.column;

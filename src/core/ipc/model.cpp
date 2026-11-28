@@ -161,9 +161,8 @@ void appendDeviceGestures(QJsonArray &array, const QString &device, const Config
         array.append(gestureToJson(
             device, touch.windowSwipeFingers, QStringLiteral("window-swipe-vertical"), QStringLiteral("move-window"), touch.naturalSwipe));
     }
-    if (touch.pinch == Config::PinchAction::ToggleOverview) {
-        array.append(
-            gestureToJson(device, touch.pinchFingers, QStringLiteral("pinch"), QStringLiteral("toggle-overview"), touch.naturalSwipe));
+    if (touch.pinch == Config::PinchAction::Zoom) {
+        array.append(gestureToJson(device, touch.pinchFingers, QStringLiteral("pinch"), QStringLiteral("zoom"), touch.naturalSwipe));
     }
     static const QHash<Config::TapAction, QString> tapActions {
         {Config::TapAction::CycleWidth, QStringLiteral("cycle-width")},

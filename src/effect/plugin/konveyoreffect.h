@@ -3,6 +3,7 @@
 #include "config/types.h"
 #include "document/apprules.h"
 #include "layout/common/desktoppeek.h"
+#include "layout/common/metahold.h"
 #include "layout/engine/engine.h"
 
 #include <effect/effect.h>
@@ -81,10 +82,14 @@ private:
     bool edgeSwitchBlocked() const;
     void switchColumnAtEdge();
     void resetEdgeHover();
-    bool handlePeekKey(int key, bool pressed, Qt::KeyboardModifiers modifiers);
-    bool handlePeekPointer(bool used);
+    void startMetaHold();
+    void configureMetaHold(const Config::Config &config);
+    bool handleMetaKey(int key, bool pressed, Qt::KeyboardModifiers modifiers);
+    bool handleMetaPointer(bool used);
+    void minimapClicked();
+    void runMetaHoldStep(const Layout::MetaHoldStep &step);
+    bool metaHoldStageAllowed() const;
     void trackPeekPointer(const QPointF &position);
-    void runPeekStep(Layout::PeekKey::Step step);
     bool peekBlocked() const;
     void beginPeek();
     void endPeek();
@@ -100,6 +105,8 @@ private:
     void decidePendingTouchMove(qint64 timestampMs);
     void showKdeOverview(bool open);
     void connectOverviewSync();
+    void startOverview();
+    void connectOverviewLifecycle();
     void followActiveWindow();
     void followActiveWindowAfterClose();
     void onActiveWindowChanged();

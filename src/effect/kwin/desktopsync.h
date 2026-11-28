@@ -34,6 +34,7 @@ public:
 Q_SIGNALS:
     void workspaceActivatedByUser(const QString &output, int index);
     void windowMovedToWorkspaceByUser(Layout::WindowId id, int index);
+    void aboutToSwitch(const QString &output);
 
 private:
     void growDesktops(int count);

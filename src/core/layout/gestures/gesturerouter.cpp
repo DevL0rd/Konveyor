@@ -13,8 +13,6 @@ namespace
 
 constexpr double AxisThreshold = 16.0;
 constexpr double TouchMoveThreshold = 12.0;
-constexpr double PinchInScale = 0.8;
-constexpr double PinchOutScale = 1.25;
 constexpr double PinchSpreadThreshold = 0.2;
 constexpr double TouchpadWindowStep = 160.0;
 constexpr double TouchscreenWindowStep = 320.0;
@@ -151,26 +149,17 @@ void GestureRouter::feedTranslation(Swipe &gesture, QPointF delta, qint64 timest
     }
 }
 
-void GestureRouter::feedPinch(Swipe &gesture, double scale)
-{
-    if (!gesture.allowsPinch || gesture.pinchTriggered || (gesture.axis != Axis::Undecided && gesture.axis != Axis::Pinch)) {
-        return;
-    }
-    if (scale > PinchInScale && scale < PinchOutScale) {
-        return;
-    }
-    gesture.axis = Axis::Pinch;
-    gesture.pinchTriggered = true;
-    m_engine.setOverviewOpen(scale <= PinchInScale);
-}
-
 bool GestureRouter::finishGesture(Swipe &gesture)
 {
     if (!gesture.active) {
         return false;
     }
     const bool touchpad = gesture.device == GestureDevice::Touchpad;
-    if (gesture.axis == Axis::Horizontal) {
+    if (gesture.axis == Axis::Pinch) {
+        if (m_zoom) {
+            m_zoom->zoomEnd();
+        }
+    } else if (gesture.axis == Axis::Horizontal) {
         m_engine.endSwipe(touchpad);
     } else if (gesture.axis == Axis::Vertical) {
         m_engine.endWorkspaceSwipe(touchpad);
@@ -210,19 +199,20 @@ bool GestureRouter::touchpadPinchBegin(int fingers)
 {
     m_touchpadTaps.invalidate();
     const Config::MultiTouch &settings = m_config.touchpad;
-    if (!settings.enabled || fingers != settings.pinchFingers || settings.pinch == Config::PinchAction::Off) {
+    if (!settings.enabled || fingers != settings.pinchFingers || settings.pinch == Config::PinchAction::Off || !zoomAvailable()) {
         return false;
     }
     beginGesture(m_touchpad, GestureDevice::Touchpad, QString(), Allowed {false, true, false});
+    beginPinch(m_touchpad, std::nullopt);
     return true;
 }
 
 bool GestureRouter::touchpadPinchUpdate(double scale)
 {
-    if (!m_touchpad.active || !m_touchpad.allowsPinch) {
+    if (!m_touchpad.active || m_touchpad.axis != Axis::Pinch) {
         return false;
     }
-    feedPinch(m_touchpad, scale);
+    feedPinch(m_touchpad, scale, std::nullopt);
     return true;
 }
 
@@ -231,8 +221,7 @@ bool GestureRouter::touchpadPinchEnd()
     if (!m_touchpad.active || !m_touchpad.allowsPinch) {
         return false;
     }
-    m_touchpad = Swipe {};
-    return true;
+    return finishGesture(m_touchpad);
 }
 
 QPointF GestureRouter::centroid() const
@@ -274,8 +263,16 @@ bool GestureRouter::touchDown(qint32 id, QPointF position, qint64 timestampMs, c
     if (!m_config.touchscreen.enabled) {
         return false;
     }
-    const Allowed allowed = allowedFor(m_config.touchscreen, static_cast<int>(m_points.size()));
+    Allowed allowed = allowedFor(m_config.touchscreen, static_cast<int>(m_points.size()));
+    allowed.pinch = allowed.pinch && zoomAvailable();
     if (m_touch.active) {
+        if (m_touch.axis == Axis::Pinch) {
+            m_gestureIds.insert(id);
+            m_lastCentroid = centroid();
+            m_touch.pinchCarry = m_touch.pinchScale;
+            m_touch.pinchBase = spread();
+            return true;
+        }
         if (m_touch.axis == Axis::Undecided) {
             m_touch.allowsSwipe = allowed.swipe;
             m_touch.allowsPinch = allowed.pinch;
@@ -317,10 +314,14 @@ bool GestureRouter::touchMotion(qint32 id, QPointF position, qint64 timestampMs)
     }
     const QPointF center = centroid();
     const QPointF delta = center - std::exchange(m_lastCentroid, center);
+    if (m_touch.axis == Axis::Pinch) {
+        feedTouchPinch();
+        return true;
+    }
     if (m_touch.allowsPinch && m_touch.startSpread > 0.0 && m_touch.axis == Axis::Undecided) {
-        const double ratio = spread() / m_touch.startSpread;
-        if (std::abs(ratio - 1.0) >= PinchSpreadThreshold) {
-            feedPinch(m_touch, ratio);
+        const double spreadChange = std::abs(spread() - m_touch.startSpread);
+        if (spreadChange / m_touch.startSpread >= PinchSpreadThreshold && spreadChange > lengthOf(m_touch.pending + delta)) {
+            beginPinch(m_touch, centroid());
             m_touchTaps.invalidate();
             return true;
         }

@@ -75,6 +75,7 @@ QVariantMap layoutValues(const Config::Layout &layout)
 {
     static const QStringList centerModes {QStringLiteral("never"), QStringLiteral("always"), QStringLiteral("on-overflow")};
     static const QStringList groupModes {QStringLiteral("off"), QStringLiteral("beside"), QStringLiteral("stack")};
+    static const QStringList ringTransitions {QStringLiteral("ride"), QStringLiteral("crossfade"), QStringLiteral("delayed")};
     return {
         {QStringLiteral("gaps"), layout.gaps},
         {QStringLiteral("center-focused-column"), centerModes.at(static_cast<qsizetype>(layout.centerFocusedColumn))},
@@ -107,6 +108,7 @@ QVariantMap layoutValues(const Config::Layout &layout)
                 {QStringLiteral("bottom"), layout.struts.bottom},
             }},
         {QStringLiteral("focus-ring"), borderValue(layout.focusRing)},
+        {QStringLiteral("focus-ring-transition"), ringTransitions.at(static_cast<qsizetype>(layout.focusRingTransition))},
         {QStringLiteral("border"), borderValue(layout.border)},
         {QStringLiteral("event-effects"), eventEffectsValue(layout.eventEffects)},
         {QStringLiteral("tab-indicator"), tabIndicatorValue(layout.tabIndicator)},

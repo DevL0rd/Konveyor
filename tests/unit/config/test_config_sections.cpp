@@ -51,7 +51,7 @@ void TestConfigSections::peekDesktop()
 
     const Config on = parsed(QStringLiteral("experiments {\n peek-desktop {\n on\n delay-ms 450\n }\n}\n"));
     QCOMPARE(on.experiments.peekDesktop, (PeekDesktop {true, 450}));
-    const Config implied = parsed(QStringLiteral("experiments {\n peek-desktop {\n delay-ms 0\n }\n}\n"));
+    const Config implied = parsed(QStringLiteral("minimap {\n off\n}\nexperiments {\n peek-desktop {\n delay-ms 0\n }\n}\n"));
     QCOMPARE(implied.experiments.peekDesktop, (PeekDesktop {true, 0}));
     const Config off = parsed(QStringLiteral("experiments {\n peek-desktop {\n off\n }\n}\n"));
     QCOMPARE(off.experiments.peekDesktop, (PeekDesktop {false, 300}));
@@ -69,7 +69,6 @@ void TestConfigSections::rejectsUnsupportedSections_data()
     QTest::addColumn<QString>("text");
 
     QTest::newRow("prefer-no-csd") << QStringLiteral("prefer-no-csd\n");
-    QTest::newRow("overview") << QStringLiteral("overview {\n zoom 0.25\n}\n");
     QTest::newRow("hotkey-overlay") << QStringLiteral("hotkey-overlay {\n skip-at-startup\n}\n");
 
     QTest::newRow("layer-rule") << QStringLiteral("layer-rule {\n match namespace=\"^bar$\"\n}\n");

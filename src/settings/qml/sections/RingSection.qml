@@ -59,6 +59,26 @@ ColumnLayout {
             }
         }
 
+        ScopedRow {
+            scope: root
+            key: "focus-ring-transition"
+            inheritedSummary: ({ ride: "rides with the workspaces", crossfade: "crossfades", delayed: "waits for the move to end" })[root.values["focus-ring-transition"]]
+            visible: root.key === "focus-ring" && root.ring.enabled === true && !root.excluded.includes(root.key) && !root.excluded.includes("focus-ring-transition")
+            label: "When switching workspaces"
+            description: "How the ring follows you to another workspace: it rides along with the workspaces, one ring fades into the other, or it stays on the old window until the move ends."
+            iconName: "view-pim-calendar"
+
+            Segmented {
+                currentValue: root.values["focus-ring-transition"]
+                onChosen: value => LayoutKeys.write(SettingsStore, root.scopePath, "focus-ring-transition", value)
+                options: [
+                    { value: "ride", label: "Ride" },
+                    { value: "crossfade", label: "Crossfade" },
+                    { value: "delayed", label: "Delayed" }
+                ]
+            }
+        }
+
         Repeater {
             model: [
                 { state: "active", label: "Focused window", description: "The window you're typing into", icon: "window-new" },
