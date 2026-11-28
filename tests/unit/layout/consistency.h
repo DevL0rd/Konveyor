@@ -194,10 +194,15 @@ struct ConsistencyCheck
         if (monitor.m_activeWorkspaceIndex >= monitor.m_workspaces.size()) {
             return QStringLiteral("monitor: active workspace index out of range");
         }
-        if (monitor.m_options->layout.fixedWorkspaceCount == 0 && monitor.m_workspaces.back().isOccupiedOrNamed()) {
+        const std::optional<int> limit = monitor.m_options->maxWorkspaces;
+        if (limit && monitor.m_workspaces.size() > static_cast<std::size_t>(*limit)) {
+            return QStringLiteral("monitor: more workspaces than the compositor supports");
+        }
+        const bool atLimit = limit && monitor.m_workspaces.size() == static_cast<std::size_t>(*limit);
+        if (monitor.m_options->layout.fixedWorkspaceCount == 0 && !atLimit && monitor.m_workspaces.back().isOccupiedOrNamed()) {
             return QStringLiteral("monitor: the last workspace must be empty");
         }
-        if (monitor.m_options->layout.fixedWorkspaceCount == 0 && monitor.m_options->layout.emptyWorkspaceAboveFirst
+        if (monitor.m_options->layout.fixedWorkspaceCount == 0 && !atLimit && monitor.m_options->layout.emptyWorkspaceAboveFirst
             && monitor.m_workspaces.size() > 1 && monitor.m_workspaces[0].isOccupiedOrNamed()) {
             return QStringLiteral("monitor: the first workspace must be empty");
         }

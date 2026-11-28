@@ -130,6 +130,39 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(fixture);
     }
 
+    void repeatedFocusDownWithAPinnedWindowNeverExceedsTheCompositorLimit()
+    {
+        constexpr int maximum = 6;
+        Fixture fixture(linearAnimationConfig());
+        fixture.engine().setMaxWorkspaces(maximum);
+        const auto pinned = fixture.add(QStringLiteral("player"));
+        setOnAllDesktops(fixture, pinned, QStringLiteral("player"), true);
+        for (int press = 0; press < 5 * maximum; ++press) {
+            QVERIFY(fixture.perform(QStringLiteral("focus-window-or-workspace-down")).ok);
+            fixture.advance(20);
+            QVERIFY(showsOnActiveWorkspace(fixture, pinned));
+            QVERIFY2(workspacesOn(fixture, QStringLiteral("DP-1")).size() <= maximum, qPrintable(QString::number(press)));
+        }
+        fixture.advanceInSteps(1000);
+        QCOMPARE(workspacesOn(fixture, QStringLiteral("DP-1")).size(), 2);
+        QVERIFY(showsOnActiveWorkspace(fixture, pinned));
+        VERIFY_INVARIANTS(fixture);
+    }
+
+    void aWindowDroppedIntoANewWorkspaceAtTheLimitStaysOnAnExistingOne()
+    {
+        constexpr int maximum = 3;
+        Fixture fixture;
+        fixture.engine().setMaxWorkspaces(maximum);
+        for (int step = 0; step < maximum; ++step) {
+            fixture.add(QStringLiteral("window"));
+            QVERIFY(fixture.perform(QStringLiteral("move-window-to-workspace-down")).ok);
+            fixture.advance(1);
+            QVERIFY(workspacesOn(fixture, QStringLiteral("DP-1")).size() <= maximum);
+        }
+        VERIFY_INVARIANTS(fixture);
+    }
+
     void pinnedWindowFollowsAnimatedSwitchesAndSurvivesTheirEnd()
     {
         Fixture fixture(linearAnimationConfig());

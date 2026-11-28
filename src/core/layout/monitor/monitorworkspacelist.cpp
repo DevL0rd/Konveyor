@@ -2,6 +2,8 @@
 
 #include "layout/common/geometry.h"
 
+#include <QDebug>
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -29,8 +31,7 @@ void Monitor::insertWorkspace(Workspace workspace, std::size_t idx, bool activat
     } else if (idx == m_workspaces.size()) {
         idx -= 1;
     }
-    if (m_options->layout.fixedWorkspaceCount == 0 && idx == 0 && m_options->layout.emptyWorkspaceAboveFirst) {
-        prependEmptyWorkspace();
+    if (m_options->layout.fixedWorkspaceCount == 0 && idx == 0 && m_options->layout.emptyWorkspaceAboveFirst && prependEmptyWorkspace()) {
         idx += 1;
     }
     m_workspaces.insert(m_workspaces.begin() + static_cast<std::ptrdiff_t>(idx), std::move(workspace));
@@ -46,23 +47,42 @@ void Monitor::insertWorkspace(Workspace workspace, std::size_t idx, bool activat
     pruneWorkspaces();
 }
 
-void Monitor::insertEmptyWorkspace(std::size_t idx)
+bool Monitor::insertEmptyWorkspace(std::size_t idx)
 {
+    if (m_options->maxWorkspaces && m_workspaces.size() >= static_cast<std::size_t>(*m_options->maxWorkspaces)) {
+        qWarning() << "konveyor: not adding an empty workspace on" << m_area.outputName << "because the compositor supports at most"
+                   << *m_options->maxWorkspaces << "workspaces";
+        return false;
+    }
     m_workspaces.insert(m_workspaces.begin() + static_cast<std::ptrdiff_t>(idx), Workspace(m_area, m_clock, m_options, std::nullopt));
     if (idx <= m_activeWorkspaceIndex) {
         m_activeWorkspaceIndex += 1;
     }
     shiftForInsertion(idx);
+    return true;
 }
 
-void Monitor::prependEmptyWorkspace()
+bool Monitor::prependEmptyWorkspace()
 {
-    insertEmptyWorkspace(0);
+    return insertEmptyWorkspace(0);
 }
 
-void Monitor::appendEmptyWorkspace()
+bool Monitor::appendEmptyWorkspace()
 {
-    insertEmptyWorkspace(m_workspaces.size());
+    return insertEmptyWorkspace(m_workspaces.size());
+}
+
+void Monitor::ensureEdgeEmptyWorkspaces()
+{
+    if (m_options->layout.fixedWorkspaceCount > 0) {
+        return;
+    }
+    if (m_workspaces.back().isOccupiedOrNamed()) {
+        appendEmptyWorkspace();
+    }
+    if (m_options->layout.emptyWorkspaceAboveFirst && m_workspaces.front().isOccupiedOrNamed()) {
+        prependEmptyWorkspace();
+    }
 }
 
 void Monitor::appendWorkspaces(std::vector<Workspace> workspaces)
@@ -108,8 +128,7 @@ void Monitor::addEmptyWorkspacesAround(std::size_t &workspaceIndex)
     if (workspaceIndex == m_workspaces.size() - 1) {
         appendEmptyWorkspace();
     }
-    if (m_options->layout.emptyWorkspaceAboveFirst && workspaceIndex == 0) {
-        prependEmptyWorkspace();
+    if (m_options->layout.emptyWorkspaceAboveFirst && workspaceIndex == 0 && prependEmptyWorkspace()) {
         workspaceIndex += 1;
     }
 }
@@ -239,8 +258,7 @@ Workspace Monitor::detachWorkspaceAt(std::size_t idx)
     if (idx == m_workspaces.size() - 1) {
         appendEmptyWorkspace();
     }
-    if (m_options->layout.emptyWorkspaceAboveFirst && idx == 0) {
-        prependEmptyWorkspace();
+    if (m_options->layout.emptyWorkspaceAboveFirst && idx == 0 && prependEmptyWorkspace()) {
         idx += 1;
     }
 
@@ -281,6 +299,7 @@ void Monitor::pruneWorkspaces()
         m_workspaces.erase(m_workspaces.begin() + 1);
         m_activeWorkspaceIndex = 0;
     }
+    ensureEdgeEmptyWorkspaces();
 }
 
 }

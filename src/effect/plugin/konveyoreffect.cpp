@@ -37,6 +37,7 @@ KonveyorEffect::KonveyorEffect()
         performAction(bind.action);
     });
     d->engine.setNativeDesktopPresentation(true);
+    d->engine.setMaxWorkspaces(DesktopSync::maximum());
     d->flushTimer.setSingleShot(true);
     d->flushTimer.setInterval(0);
     connect(&d->flushTimer, &QTimer::timeout, this, &KonveyorEffect::flush);

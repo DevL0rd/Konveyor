@@ -71,9 +71,9 @@ public:
     std::optional<std::size_t> workspaceOfWindow(WindowId id) const;
     bool hasWindow(WindowId id) const;
 
-    void insertEmptyWorkspace(std::size_t idx);
-    void prependEmptyWorkspace();
-    void appendEmptyWorkspace();
+    bool insertEmptyWorkspace(std::size_t idx);
+    bool prependEmptyWorkspace();
+    bool appendEmptyWorkspace();
     void activateWorkspace(std::size_t idx);
     void selectWorkspaceWith(std::size_t idx, const std::optional<Config::AnimationParams> &config);
     void pruneWorkspaces();
@@ -81,6 +81,7 @@ public:
     void nameWorkspace(std::size_t idx, const QString &name);
     Workspace detachWorkspaceAt(std::size_t idx);
     void insertWorkspace(Workspace workspace, std::size_t idx, bool activate);
+    void ensureEdgeEmptyWorkspaces();
     void appendWorkspaces(std::vector<Workspace> workspaces);
     std::vector<Workspace> takeWorkspacesForOutput(const OutputArea &target);
 
@@ -104,6 +105,7 @@ public:
     void switchWorkspaceUp();
     void switchWorkspaceDown();
     void switchWorkspace(std::size_t idx);
+    void activateWorkspaceInstant(std::size_t idx);
     void goToWorkspaceOrBack(std::size_t idx);
     void switchWorkspacePrevious();
     void moveWorkspaceDown();

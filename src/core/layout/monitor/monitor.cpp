@@ -63,14 +63,7 @@ void Monitor::applyOptions()
         if (previousFixedCount != m_options->layout.fixedWorkspaceCount) {
             m_transition.reset();
         }
-        if (m_options->layout.fixedWorkspaceCount == 0) {
-            if (m_workspaces.back().isOccupiedOrNamed()) {
-                appendEmptyWorkspace();
-            }
-            if (m_options->layout.emptyWorkspaceAboveFirst && m_workspaces.front().isOccupiedOrNamed()) {
-                prependEmptyWorkspace();
-            }
-        }
+        ensureEdgeEmptyWorkspaces();
         pruneWorkspaces();
     } else if (m_options->layout.fixedWorkspaceCount > 0) {
         maintainFixedWorkspaces();

@@ -13,6 +13,7 @@ struct Options
     Config::Layout layout;
     Config::Animations animations;
     Config::Gestures gestures;
+    std::optional<int> maxWorkspaces;
     bool operator==(const Options &) const = default;
 };
 

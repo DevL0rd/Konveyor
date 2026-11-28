@@ -210,6 +210,37 @@ struct ActionResult
     QString error;
 };
 
+enum class OverviewRequest
+{
+    Open,
+    Close,
+    Toggle
+};
+
+struct StackWorkspace
+{
+    WorkspaceId id = 0;
+    int index = 0;
+    QString name;
+    bool isActive = false;
+    bool isEmpty = true;
+    QPointF realOrigin;
+    QList<WindowId> windows;
+    bool operator==(const StackWorkspace &) const = default;
+};
+
+struct WorkspaceStack
+{
+    QString output;
+    QRectF geometry;
+    QRectF workArea;
+    double heightWithGap = 0;
+    double position = 0;
+    int activeIndex = 0;
+    QList<StackWorkspace> workspaces;
+    bool operator==(const WorkspaceStack &) const = default;
+};
+
 struct Hooks
 {
     std::function<void(WindowId)> closeWindow;
@@ -217,6 +248,7 @@ struct Hooks
     std::function<void(const QString &, const QStringList &)> runWidgetTool;
     std::function<void()> toggleOverview;
     std::function<void(bool)> setOverviewOpen;
+    std::function<void(OverviewRequest)> requestOverview;
     std::function<void(const QString &)> compositorAction;
     std::function<void(quint64)> focusTaskbarItem;
     std::function<void(WindowId)> focusWindow;
@@ -233,6 +265,7 @@ public:
 
     void setConfig(const Config::Config &config);
     void setNativeDesktopPresentation(bool enabled);
+    void setMaxWorkspaces(int count);
 
     void addOutput(const OutputInfo &output);
     void updateOutput(const OutputInfo &output);
@@ -286,6 +319,7 @@ public:
     std::optional<WindowState> windowState(WindowId id) const;
     QList<WorkspaceState> workspaceStates() const;
     QList<OutputViewState> outputViewStates() const;
+    QList<WorkspaceStack> workspaceStacks() const;
     QList<OutputState> outputStates() const;
     std::optional<WindowId> focusedWindow() const;
     std::optional<WindowId> movingWindow() const;
@@ -293,12 +327,14 @@ public:
     std::optional<WindowHit> hitAt(const QPointF &globalPos) const;
 
     void focusWorkspace(const QString &output, int index);
+    bool activateWorkspaceInstant(const QString &output, int index);
     void setWindowMemory(const WindowMemory &memory);
     const WindowMemory &windowMemory() const;
     bool isOverviewOpen() const;
     Anim::Duration timeUntilStartupEnds() const;
     void refreshRules();
     void setOverviewOpen(bool open);
+    void setOverviewShown(bool shown);
 
     struct Private;
 

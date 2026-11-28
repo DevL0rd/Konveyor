@@ -79,6 +79,16 @@ void Monitor::switchWorkspace(std::size_t idx)
     activateWorkspace(std::min(idx, m_workspaces.size() - 1));
 }
 
+void Monitor::activateWorkspaceInstant(std::size_t idx)
+{
+    const std::size_t target = std::min(idx, m_workspaces.size() - 1);
+    if (target != m_activeWorkspaceIndex) {
+        m_previousWorkspaceId = m_workspaces[m_activeWorkspaceIndex].id();
+    }
+    m_activeWorkspaceIndex = target;
+    m_transition.reset();
+}
+
 void Monitor::goToWorkspaceOrBack(std::size_t idx)
 {
     const std::size_t target = std::min(idx, m_workspaces.size() - 1);
@@ -234,8 +244,9 @@ void Monitor::moveWorkspaceDown()
         appendEmptyWorkspace();
     }
     if (m_options->layout.fixedWorkspaceCount == 0 && m_options->layout.emptyWorkspaceAboveFirst && m_activeWorkspaceIndex == 0) {
-        prependEmptyWorkspace();
-        newIndex += 1;
+        if (prependEmptyWorkspace()) {
+            newIndex += 1;
+        }
     }
 
     const auto previous = m_previousWorkspaceId;
@@ -256,8 +267,9 @@ void Monitor::moveWorkspaceUp()
         appendEmptyWorkspace();
     }
     if (m_options->layout.fixedWorkspaceCount == 0 && m_options->layout.emptyWorkspaceAboveFirst && newIndex == 0) {
-        prependEmptyWorkspace();
-        newIndex += 1;
+        if (prependEmptyWorkspace()) {
+            newIndex += 1;
+        }
     }
 
     const auto previous = m_previousWorkspaceId;

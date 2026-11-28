@@ -50,6 +50,12 @@ void Engine::setNativeDesktopPresentation(bool enabled)
     d->nativeDesktopPresentation = enabled;
 }
 
+void Engine::setMaxWorkspaces(int count)
+{
+    d->maxWorkspaces = count;
+    d->applyOptions();
+}
+
 bool Engine::Private::usesWorkspaceMotion(const Monitor &monitor) const
 {
     return !nativeDesktopPresentation || monitor.isWorkspaceGesture();
@@ -223,6 +229,18 @@ void Engine::focusWorkspace(const QString &output, int index)
     d->refresh();
 }
 
+bool Engine::activateWorkspaceInstant(const QString &output, int index)
+{
+    const auto idx = d->monitorIndexByName(output);
+    if (!idx || index < 1 || static_cast<std::size_t>(index) > d->monitors[*idx].workspaces().size()) {
+        return false;
+    }
+    d->monitors[*idx].activateWorkspaceInstant(static_cast<std::size_t>(index - 1));
+    d->activeMonitorIndex = *idx;
+    d->refresh();
+    return true;
+}
+
 bool Engine::isOverviewOpen() const
 {
     return d->overviewOpen;
@@ -230,12 +248,38 @@ bool Engine::isOverviewOpen() const
 
 void Engine::setOverviewOpen(bool open)
 {
-    if (d->overviewOpen == open) {
+    if (!d->config.overview.enabled && d->overviewOpen == open) {
         return;
     }
-    d->setOverviewState(open);
-    if (d->hooks.setOverviewOpen) {
-        d->hooks.setOverviewOpen(open);
+    d->requestOverview(open ? OverviewRequest::Open : OverviewRequest::Close);
+}
+
+void Engine::setOverviewShown(bool shown)
+{
+    d->setOverviewState(shown);
+}
+
+void Engine::Private::requestOverview(OverviewRequest request)
+{
+    if (config.overview.enabled) {
+        if (!hooks.requestOverview) {
+            qCWarning(lcKonveyor) << "konveyor: the overview request was dropped: the overview is on but no zoom hook is installed";
+            return;
+        }
+        hooks.requestOverview(request);
+        return;
+    }
+    if (request == OverviewRequest::Toggle) {
+        setOverviewState(!overviewOpen);
+        if (hooks.toggleOverview) {
+            hooks.toggleOverview();
+        }
+        return;
+    }
+    const bool open = request == OverviewRequest::Open;
+    setOverviewState(open);
+    if (hooks.setOverviewOpen) {
+        hooks.setOverviewOpen(open);
     }
 }
 
@@ -276,7 +320,9 @@ QString monitorProfileName(const Config::Config &config, const OutputArea &area)
 
 void Engine::Private::applyOptions()
 {
-    options = makeOptions(optionsFromConfig(config));
+    Options resolved = optionsFromConfig(config);
+    resolved.maxWorkspaces = maxWorkspaces;
+    options = makeOptions(std::move(resolved));
     clock.applyConfig(config.animations);
     for (Monitor &monitor : monitors) {
         monitor.setLayoutOverride(layoutForOutput(config, monitor.outputName(), monitor.area().viewSize));

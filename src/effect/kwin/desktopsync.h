@@ -26,6 +26,8 @@ public:
     DesktopSync(const WindowRegistry &windows, const OutputRegistry &outputs, QObject *parent = nullptr);
     ~DesktopSync() override;
 
+    static int maximum();
+
     void start();
     void apply(const QList<Layout::WorkspaceState> &workspaces, const QList<Layout::WindowState> &windows, bool horizontal);
 
@@ -47,6 +49,7 @@ private:
     const WindowRegistry &m_windows;
     const OutputRegistry &m_outputs;
     bool m_applying = false;
+    int m_reportedShortfall = 0;
     bool m_previousPerOutput = false;
     uint m_previousRows = 1;
     QHash<QString, QString> m_originalNames;

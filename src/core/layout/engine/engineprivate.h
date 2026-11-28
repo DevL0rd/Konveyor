@@ -93,6 +93,7 @@ struct Engine::Private
     std::optional<WindowId> resizeWindow;
     bool overviewOpen = false;
     bool nativeDesktopPresentation = false;
+    std::optional<int> maxWorkspaces;
     Anim::Duration startupTime;
     bool rulesAtStartup = true;
     WindowMemory windowMemory;
@@ -103,6 +104,7 @@ struct Engine::Private
     bool usesWorkspaceMotion(const Monitor &monitor) const;
     std::vector<double> workspaceRenderOffsets(const Monitor &monitor) const;
     void setOverviewState(bool open);
+    void requestOverview(OverviewRequest request);
 
     Monitor *activeMonitor();
     Workspace *activeWorkspace();

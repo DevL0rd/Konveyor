@@ -8,6 +8,7 @@
 #include <window.h>
 #include <workspace.h>
 
+#include <QDebug>
 #include <QMap>
 #include <QScopedValueRollback>
 
@@ -99,6 +100,11 @@ void DesktopSync::restoreDesktops()
     }
 }
 
+int DesktopSync::maximum()
+{
+    return static_cast<int>(KWin::VirtualDesktopManager::maximum());
+}
+
 void DesktopSync::start()
 {
     m_previousPerOutput = manager()->isPerOutputVirtualDesktops();
@@ -131,8 +137,16 @@ void DesktopSync::apply(const QList<Layout::WorkspaceState> &workspaces, const Q
 void DesktopSync::growDesktops(int count)
 {
     while (static_cast<int>(manager()->count()) < count) {
-        manager()->createVirtualDesktop(manager()->count());
+        if (!manager()->createVirtualDesktop(manager()->count())) {
+            if (m_reportedShortfall != count) {
+                m_reportedShortfall = count;
+                qWarning() << "konveyor: the layout wants" << count << "workspaces but KWin could only create" << manager()->count()
+                           << "(its maximum is" << maximum() << ")";
+            }
+            return;
+        }
     }
+    m_reportedShortfall = 0;
 }
 
 void DesktopSync::shrinkDesktops(int count)
