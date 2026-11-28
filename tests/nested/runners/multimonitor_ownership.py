@@ -7,25 +7,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 
 from fakepointer import move
-from kwinsession import active_title, for_window, frames, konveyor, konveyor_action, konveyor_windows, open_client, run_script, wait_for
+from kwinsession import active_title, frames, konveyor, konveyor_action, konveyor_windows, open_client, run_script, wait_for
+from screens import kwin_output, outputs
 from screenshot import capture_workspace, close
 
 GREEN = (0x00, 0xC8, 0x00)
 ROOT = Path(os.environ["KONVEYOR_TEST_ROOT"])
-
-
-def outputs():
-    printed = run_script('for (const o of workspace.screens) { const g = o.geometry; print("MARK|" + o.name + "|" + g.x + "|" + g.width); }')
-    result = {}
-    for line in printed:
-        name, x, width = line.split("|")
-        result[name] = (float(x), float(width))
-    return result
-
-
-def kwin_output(title):
-    printed = run_script(for_window(title, 'print("MARK|" + (w.output ? w.output.name : "none"));'))
-    return printed[0] if printed else None
 
 
 def active_output():

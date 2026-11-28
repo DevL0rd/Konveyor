@@ -163,12 +163,10 @@ bool WindowApplier::keepsTiledState(KWin::Window *window, const Layout::WindowSt
         m_strictUntilSettled.insert(state.id);
         return true;
     }
-    if (m_strictUntilSettled.contains(state.id)) {
-        if (tiled && !isSameSize(window->frameGeometry().size(), frame.size())) {
-            return true;
-        }
-        m_strictUntilSettled.remove(state.id);
+    if (m_strictUntilSettled.contains(state.id) && tiled && !isSameSize(window->frameGeometry().size(), frame.size())) {
+        return true;
     }
+    m_strictUntilSettled.remove(state.id);
     return tiled && window->isResizable();
 }
 
@@ -399,5 +397,4 @@ void WindowApplier::applyStacking(const QList<Layout::WindowState> &states)
         currentGroupTop = std::max(currentGroupTop, KWin::workspace()->stackingOrder().indexOf(window));
     }
 }
-
 }
