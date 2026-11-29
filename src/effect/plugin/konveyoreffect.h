@@ -75,6 +75,7 @@ private:
     std::optional<Settings::AppPlace> appPlace(Layout::WindowId id) const;
     QJsonDocument appRulesJson(const QString &json) const;
     QString setAppRuleJson(const QString &json);
+    QString setConfigJson(const QString &json);
     void applyHotCorners(const Config::Config &config);
     void handlePointerMotion(const QPointF &position, qint64 timestampMs);
     void trackEdgeHover(const QPointF &position);

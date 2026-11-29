@@ -10,6 +10,8 @@ add_library(konveyor_settings_model STATIC
     document/configdocument.cpp
     document/configdocument.h
     document/configdocumenttext.cpp
+    document/configoperations.cpp
+    document/configoperations.h
     document/configmigration.cpp
     document/configmigration.h
     document/nodecodec.cpp
@@ -31,7 +33,7 @@ add_library(konveyor_settings_model STATIC
     values/paintvalues.cpp
 )
 target_include_directories(konveyor_settings_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(konveyor_settings_model PUBLIC konveyor_config konveyor_layout Qt6::Core Qt6::Gui)
+target_link_libraries(konveyor_settings_model PUBLIC konveyor_config konveyor_layout KF6::ConfigCore Qt6::Core Qt6::Gui)
 target_compile_options(konveyor_settings_model PRIVATE -Wall -Wextra -Wpedantic)
 set_target_properties(konveyor_settings_model PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
