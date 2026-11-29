@@ -25,6 +25,7 @@ public:
 
     const Kdl::Node *find(const QString &path) const;
     QVariantList childPaths(const QString &parentPath, const QString &name) const;
+    QVariantList allChildPaths(const QString &parentPath) const;
 
     EditResult setNode(const QString &path, const QVariantMap &node);
     EditResult remove(const QString &path);

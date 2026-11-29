@@ -1,3 +1,4 @@
+#include "configset.h"
 #include "format.h"
 #include "validate.h"
 
@@ -64,6 +65,8 @@ int printUsage()
           << "Commands:\n"
           << "  msg [--json] <request>   Communicate with the running Konveyor instance\n"
           << "  validate [-c <path>]     Validate the config file\n"
+          << "  config set --operations <json> [--file <path>]\n"
+          << "                           Apply a batch of settings operations\n"
           << "  restore-shortcuts        Give back the KDE shortcuts Konveyor took over\n\n"
           << "Requests:\n";
     for (const auto &[name, command] : queryCommands()) {
@@ -235,6 +238,10 @@ int main(int argc, char *argv[])
     }
     if (command == QLatin1String("validate")) {
         return runValidateCommand(positional);
+    }
+    if (command == QLatin1String("config") && !positional.isEmpty() && positional.constFirst() == QLatin1String("set")) {
+        positional.removeFirst();
+        return Konveyor::Cli::runConfigSet(positional, out(), err());
     }
     if (command == QLatin1String("restore-shortcuts")) {
         return runRestoreShortcuts();

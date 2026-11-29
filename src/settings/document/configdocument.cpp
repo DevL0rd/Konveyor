@@ -49,6 +49,26 @@ QVariantList ConfigDocument::childPaths(const QString &parentPath, const QString
     return result;
 }
 
+QVariantList ConfigDocument::allChildPaths(const QString &parentPath) const
+{
+    const auto parent = parsePath(parentPath);
+    if (!parent) {
+        return {};
+    }
+    const Kdl::Node *parentNode = findNode(m_document, *parent);
+    if (!parent->isEmpty() && !parentNode) {
+        return {};
+    }
+    QVariantList result;
+    QHash<QString, qsizetype> counts;
+    for (const Kdl::Node &child : childrenOf(m_document, parentNode)) {
+        NodePath path = *parent;
+        path.append(PathSegment {child.name, counts[child.name]++});
+        result.append(QVariantMap {{QStringLiteral("path"), formatPath(path)}, {QStringLiteral("node"), nodeToVariant(child)}});
+    }
+    return result;
+}
+
 EditResult ConfigDocument::setNode(const QString &path, const QVariantMap &node)
 {
     auto located = locate(path);

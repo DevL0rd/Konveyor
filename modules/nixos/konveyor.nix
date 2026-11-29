@@ -2,6 +2,7 @@
 
 let
   cfg = config.programs.konveyor;
+  settingsSchema = import ../common/settings.nix { inherit lib; };
 in
 {
   options.programs.konveyor = {
@@ -31,6 +32,17 @@ in
       description = ''
         Enable Plasma 6 from this module. Leave this off if your desktop is
         already managed elsewhere.
+      '';
+    };
+
+    settings = lib.mkOption {
+      type = lib.types.submodule { options = settingsSchema.settingsOptions; };
+      default = { };
+      description = ''
+        Declarative Konveyor settings shared with the Home Manager module. The
+        Home Manager module uses these as its default and applies them on
+        activation, so set them here when you want one value for every user on
+        the host. Leaves left as `null` stay under user control.
       '';
     };
   };

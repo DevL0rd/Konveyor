@@ -40,6 +40,9 @@
 
       version = "${cmakeVersion}-unstable-${builtins.substring 0 8 self.lastModifiedDate}-${sourceRevision}";
 
+      settingsSchema = import ./modules/common/settings.nix { lib = nixpkgs.lib; };
+      settingsExample = import ./tests/nix/settings-example.nix;
+
       makeKonveyor = { pkgs, ... }:
         let
           plasmaShared = pkgs.fetchgit {
@@ -94,8 +97,31 @@
         konveyor = homeManagerModule;
       };
 
-      checks = forAllSystems ({ system, ... }: {
+      checks = forAllSystems ({ system, pkgs, ... }: {
         konveyor = self.packages.${system}.konveyor;
+        nixSettings =
+          if import ./tests/nix/settings.nix { lib = nixpkgs.lib; } then
+            pkgs.runCommand "konveyor-nix-settings-test" { } "touch $out"
+          else
+            throw "Konveyor settings schema test failed";
+        nixSettingsConfig =
+          let
+            konveyor = self.packages.${system}.konveyor;
+            operations = builtins.toJSON (settingsSchema.toOperations settingsExample);
+          in
+          pkgs.runCommand "konveyor-nix-settings-config-test" { } ''
+            export HOME="$TMPDIR"
+            export XDG_CONFIG_HOME="$TMPDIR/config"
+            mkdir -p "$XDG_CONFIG_HOME"
+            cp ${konveyor}/share/konveyor/default-config.kdl config.kdl
+            chmod u+w config.kdl
+            cat > operations.json <<'JSON'
+            ${operations}
+            JSON
+            ${konveyor}/bin/konveyor config set --no-dbus --file config.kdl --operations operations.json
+            ${konveyor}/bin/konveyor validate -c config.kdl
+            touch "$out"
+          '';
       });
     };
 }
