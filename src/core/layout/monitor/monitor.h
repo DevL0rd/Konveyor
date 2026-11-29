@@ -127,9 +127,6 @@ public:
     void beginWorkspaceSwipe(bool isTouchpad, bool continueMotion = true);
     std::optional<bool> updateWorkspaceSwipe(double deltaY, Anim::Duration timestamp, bool isTouchpad);
     bool endWorkspaceSwipe(std::optional<bool> isTouchpad);
-    void beginEdgeScroll();
-    bool edgeScrollBy(QPointF pos, double speed);
-    void endEdgeScroll();
 
     struct InsertTarget
     {
@@ -139,8 +136,6 @@ public:
     InsertTarget insertTargetAt(QPointF pos, bool workspaceMotion = true) const;
 
     std::optional<DropHint> dropHint;
-    bool overviewOpen = false;
-    bool overviewShown = false;
 
 private:
     friend struct ConsistencyCheck;

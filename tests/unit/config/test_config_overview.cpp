@@ -62,7 +62,7 @@ void TestConfigOverview::defaults()
     QCOMPARE(config.overview, Overview {});
     QCOMPARE(config.minimap, Minimap {});
     QCOMPARE(config.zoom, Zoom {});
-    QCOMPARE(config.overview.zoom, 0.5);
+    QCOMPARE(config.overview.backdropDim, 0.2);
     QCOMPARE(config.minimap.delayMs, 200);
     QCOMPARE(config.gestures.touchpad.pinch, PinchAction::Zoom);
     QCOMPARE(config.gestures.touchscreen.pinch, PinchAction::Zoom);
@@ -71,19 +71,22 @@ void TestConfigOverview::defaults()
 
 void TestConfigOverview::overviewKeys()
 {
-    const Config config = parsed(QStringLiteral("overview {\n zoom 0.3\n card-gap 20\n card-radius 4\n backdrop-dim 0.7\n"
-                                                " offscreen-indicators false\n}\n"));
-    QCOMPARE(config.overview, (Overview {true, 0.3, 20, 4, 0.7, false}));
+    const Config config = parsed(QStringLiteral("overview {\n backdrop-dim 0.7\n offscreen-indicators false\n}\n"));
+    QCOMPARE(config.overview, (Overview {true, 0.7, false}));
 }
 
 void TestConfigOverview::overviewToggle()
 {
     QVERIFY(!parsed(QStringLiteral("overview { off; }\n")).overview.enabled);
     QVERIFY(parsed(QStringLiteral("overview { on; }\n")).overview.enabled);
-    QVERIFY(parsed(QStringLiteral("overview { zoom 0.4; }\n")).overview.enabled);
+    QVERIFY(parsed(QStringLiteral("overview { backdrop-dim 0.4; }\n")).overview.enabled);
     QVERIFY(mustFail(QStringLiteral("overview {\n on\n off\n}\n")).message.contains(QStringLiteral("cannot use both")));
     QVERIFY(mustFail(QStringLiteral("overview 1\n")).message.length() > 0);
     QVERIFY(mustFail(QStringLiteral("overview {\n unknown 1\n}\n")).message.contains(QStringLiteral("unknown")));
+    for (const char *removed : {"zoom 0.5", "card-gap 48", "card-radius 12"}) {
+        QVERIFY(mustFail(QStringLiteral("overview {\n %1\n}\n").arg(QLatin1String(removed)))
+                .message.contains(QStringLiteral("unexpected node")));
+    }
 }
 
 void TestConfigOverview::overviewRanges_data()
@@ -91,16 +94,6 @@ void TestConfigOverview::overviewRanges_data()
     QTest::addColumn<QString>("key");
     QTest::addColumn<QString>("value");
     QTest::addColumn<bool>("valid");
-    QTest::newRow("zoom low edge") << "zoom" << "0.1" << true;
-    QTest::newRow("zoom high edge") << "zoom" << "0.9" << true;
-    QTest::newRow("zoom below") << "zoom" << "0.05" << false;
-    QTest::newRow("zoom above") << "zoom" << "1" << false;
-    QTest::newRow("zoom text") << "zoom" << "\"half\"" << false;
-    QTest::newRow("gap zero") << "card-gap" << "0" << true;
-    QTest::newRow("gap negative") << "card-gap" << "-1" << false;
-    QTest::newRow("gap high") << "card-gap" << "65536" << false;
-    QTest::newRow("radius zero") << "card-radius" << "0" << true;
-    QTest::newRow("radius negative") << "card-radius" << "-1" << false;
     QTest::newRow("dim zero") << "backdrop-dim" << "0" << true;
     QTest::newRow("dim one") << "backdrop-dim" << "1" << true;
     QTest::newRow("dim above") << "backdrop-dim" << "1.1" << false;

@@ -53,7 +53,7 @@ void KonveyorEffect::decidePendingTouchMove(qint64 timestampMs)
 
 bool KonveyorEffect::handleTouchDown(qint32 id, const QPointF &position, qint64 timestampMs)
 {
-    if (!routeGesture(d->gestures.touchDown(id, position, timestampMs, outputNameAt(position)))) {
+    if (!routeGesture(d->gestures.touchDown(id, position, timestampMs, outputNameAt(position), Layout::TouchScope::All))) {
         return false;
     }
     cancelTouchMoveResize();

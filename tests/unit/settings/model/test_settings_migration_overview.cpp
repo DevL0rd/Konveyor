@@ -83,7 +83,50 @@ private Q_SLOTS:
         QCOMPARE(loaded->config.binds.first().action.name, QStringLiteral("close-window"));
     }
 
-    void thePinchMigrationRunsBeforeTheOthers() { QCOMPARE(configMigrations().first().id, QStringLiteral("pinch-zoom")); }
+    void theCanvasMigrationRunsFirstAndPinchSecond()
+    {
+        QCOMPARE(configMigrations().at(0).id, QStringLiteral("overview-canvas"));
+        QCOMPARE(configMigrations().at(1).id, QStringLiteral("pinch-zoom"));
+    }
+
+    void theCardKeysAreRemovedAndTheOldDimIsReplaced()
+    {
+        const QString text = QStringLiteral("overview {\n    // mine\n    on\n    zoom 0.3\n    card-gap 20\n    card-radius 4\n"
+                                            "    backdrop-dim 0.4\n    offscreen-indicators false\n}\n");
+        const QString result = applied(QStringLiteral("overview-canvas"), text);
+        const auto loaded = Konveyor::Config::loadString(result, fileName);
+        QVERIFY2(loaded.has_value(), qPrintable(result));
+        QCOMPARE(loaded->config.overview, (Konveyor::Config::Overview {true, 0.2, false}));
+        QVERIFY(result.contains(QStringLiteral("// mine")));
+        QVERIFY(!result.contains(QStringLiteral("card-")));
+        QVERIFY(!result.contains(QStringLiteral("zoom")));
+    }
+
+    void aChosenDimIsKept()
+    {
+        const QString result
+            = applied(QStringLiteral("overview-canvas"), QStringLiteral("overview {\n    zoom 0.5\n    backdrop-dim 0.6\n}\n"));
+        const auto loaded = Konveyor::Config::loadString(result, fileName);
+        QVERIFY2(loaded.has_value(), qPrintable(result));
+        QCOMPARE(loaded->config.overview.backdropDim, 0.6);
+    }
+
+    void cardKeysOnOneLineAreRemoved()
+    {
+        const QString result = applied(
+            QStringLiteral("overview-canvas"), QStringLiteral("overview { zoom 0.5; card-gap 20; card-radius 4; backdrop-dim 0.4; }\n"));
+        const auto loaded = Konveyor::Config::loadString(result, fileName);
+        QVERIFY2(loaded.has_value(), qPrintable(result));
+        QCOMPARE(loaded->config.overview.backdropDim, 0.2);
+        QVERIFY(!result.contains(QStringLiteral("card-")));
+        QVERIFY(!result.contains(QStringLiteral("zoom")));
+    }
+
+    void aConfigWithoutAnOverviewIsReturnedAsIs()
+    {
+        const QString text = QStringLiteral("layout {\n    gaps 8\n}\n");
+        QCOMPARE(applied(QStringLiteral("overview-canvas"), text), text);
+    }
 };
 
 QTEST_MAIN(TestSettingsMigrationOverview)

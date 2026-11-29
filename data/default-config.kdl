@@ -149,21 +149,19 @@ animations {
     overview-zoom { spring damping-ratio=1.0 stiffness=700 epsilon=0.0001; }
 }
 
-// The overview shows every workspace of every monitor in place, with live windows.
-// Zoom is the size of the workspaces at rest (0.1 to 0.9), card-gap the extra space
-// between them in logical pixels. Opening it with Mod+W, KDE's screen edge or the
-// 4-finger pinch is one continuous zoom; the pinch and Meta+Ctrl scrolling out
-// follow your fingers. Turn it off to leave KDE's Overview alone.
+// The overview is the whole desktop zoomed out over one wallpaper: every window of
+// every workspace and monitor at its real place, workspaces as rows one window gap
+// apart. Zoom out as far as you like, pan and move with the arrow keys. Opening it
+// with Mod+W, KDE's screen edge or the 4-finger pinch is one continuous zoom; the
+// pinch and Meta+Ctrl scrolling out follow your fingers. backdrop-dim darkens the
+// wallpaper (0 to 1). Turn it off to leave KDE's Overview alone.
 overview {
     on
-    zoom 0.5
-    card-gap 48
-    card-radius 12
-    backdrop-dim 0.4
+    backdrop-dim 0.2
     offscreen-indicators true
 }
 
-// Hold Meta on its own for delay-ms and a minimap of the workspaces shows in the
+// Hold Meta on its own for delay-ms and a miniature of the whole desktop shows in the
 // bottom right of each screen; click it to expand it into the overview. It does not
 // show over a fullscreen window. While peek-desktop is on, delay-ms must not exceed its delay-ms
 // below. size is the fraction of the screen height (0.05 to 0.5), windows is "live"

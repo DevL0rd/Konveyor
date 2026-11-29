@@ -9,6 +9,7 @@
 #include "overview/overviewsystem.h"
 
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -41,6 +42,12 @@ public:
     void openOverviewOn(const Layout::ReturnWorkspace &target, std::optional<Layout::WindowId> window);
     void zoomInto(const Layout::ReturnWorkspace &target, std::optional<Layout::WindowId> window);
     void closeToReturn();
+    void pan(const QString &output, const QPointF &delta);
+    void releasePan();
+    void follow(const QString &output, const QPointF &camera);
+    void zoomStep(int direction, const Layout::ZoomFocus &focus);
+    void setSelectionSink(std::function<void(Layout::WindowId)> sink) { m_selectionSink = std::move(sink); }
+    bool overviewShown() const { return m_shown; }
     const Layout::ZoomModel &model() const { return m_model; }
     bool magnifierUsable() const { return m_bridge.isUsable(); }
 
@@ -56,14 +63,19 @@ private:
             Wheel,
             Open,
             Close,
-            Toggle
+            Toggle,
+            Pan,
+            ReleasePan,
+            Follow
         };
 
         Kind kind = Kind::End;
         double value = 0;
         Layout::ZoomDevice device = Layout::ZoomDevice::Wheel;
         Layout::ZoomFocus focus;
+        QPointF vector;
         std::optional<Layout::ReturnWorkspace> target;
+        std::optional<Layout::WindowId> window;
     };
 
     bool zoomEnabled() const override { return m_enabled; }
@@ -81,12 +93,17 @@ private:
     void advanceTime(Anim::Duration zoomTime);
     void watchKde(Anim::Duration now);
     void run(const Command &command, Anim::Duration now);
+    void runGesture(const Command &command, Anim::Duration now);
+    void runRequest(const Command &command, Anim::Duration now);
+    bool focusRequest(const Command &command);
     void open(Anim::Duration now);
     void toggle(Anim::Duration now);
     void evaluate(Anim::Duration now);
     void sendMagnifierTargets();
-    void activateReturn(const Layout::ReturnWorkspace &target, const QList<Layout::WorkspaceStack> &stacks);
-    void syncEngine();
+    void updateShown();
+    void land(const QList<Layout::WorkspaceStack> &stacks);
+    void landOn(const Layout::ReturnWorkspace &target, const QList<Layout::WorkspaceStack> &stacks);
+    void activatePendingWindow();
     void claim();
     void releaseClaim();
     void releaseClaimAtRest();
@@ -110,7 +127,9 @@ private:
     bool m_paused = false;
     bool m_direct = false;
     bool m_swipeZoom = false;
-    bool m_engineShown = false;
+    bool m_shown = false;
+    std::optional<Layout::WindowId> m_landWindow;
+    std::function<void(Layout::WindowId)> m_selectionSink;
     bool m_reportedClaimTaken = false;
     bool m_kdeSent = false;
     bool m_pendingOpen = false;

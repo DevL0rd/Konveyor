@@ -61,7 +61,6 @@ KonveyorEffect::KonveyorEffect()
     connect(&d->accent, &AccentColor::changed, this, &KonveyorEffect::scheduleFlush);
     connectRegistries();
     connectDesktopSync();
-    connectOverviewSync();
     installInputFilter();
     startOverview();
     startDBusService();
@@ -349,7 +348,7 @@ bool KonveyorEffect::borderActivated(KWin::ElectricBorder border)
     if (!d->reservedCorners.contains(border) || corner == flags.end() || !cornerOn(corners, corner->second)) {
         return false;
     }
-    changeEngine().setOverviewOpen(!readEngine().isOverviewOpen());
+    requestOverview(Layout::OverviewRequest::Toggle);
     return true;
 }
 
@@ -380,9 +379,7 @@ Layout::Hooks KonveyorEffect::makeHooks()
             d->dbus->requestTaskbarItem(static_cast<int>(number));
         }
     };
-    hooks.requestOverview = [this](Layout::OverviewRequest request) { d->overview->requestOverview(request); };
-    hooks.toggleOverview = [this] { showKdeOverview(d->engine.isOverviewOpen()); };
-    hooks.setOverviewOpen = [this](bool open) { showKdeOverview(open); };
+    hooks.requestOverview = [this](Layout::OverviewRequest request) { requestOverview(request); };
     hooks.windowMemoryChanged = [this] { d->memorySaveTimer.start(); };
     hooks.focusWindow = [this](Layout::WindowId id) {
         d->focusRequest = id;

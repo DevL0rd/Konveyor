@@ -30,6 +30,23 @@ struct Stacked
     }
 };
 
+bool containsWindow(const Layout::StackWorkspace &workspace, Layout::WindowId id)
+{
+    return std::ranges::any_of(workspace.windows, [id](const Layout::StackWindow &window) { return window.id == id; });
+}
+
+const Layout::StackWindow &windowOf(const Layout::WorkspaceStack &stack, Layout::WindowId id)
+{
+    for (const Layout::StackWorkspace &workspace : stack.workspaces) {
+        for (const Layout::StackWindow &window : workspace.windows) {
+            if (window.id == id) {
+                return window;
+            }
+        }
+    }
+    Q_UNREACHABLE();
+}
+
 }
 
 class TestLayoutEngineStack : public QObject
@@ -72,7 +89,6 @@ private Q_SLOTS:
             QCOMPARE(stack.workspaces.at(index).id, onOutput.at(index).id);
             QCOMPARE(stack.workspaces.at(index).index, onOutput.at(index).index);
             QCOMPARE(stack.workspaces.at(index).isActive, onOutput.at(index).isActive);
-            QCOMPARE(stack.workspaces.at(index).name, onOutput.at(index).name);
             if (onOutput.at(index).isActive) {
                 QCOMPARE(stack.activeIndex, onOutput.at(index).index);
             }
@@ -87,7 +103,7 @@ private Q_SLOTS:
         for (const Layout::WindowId window : {rig.first, rig.second}) {
             int holders = 0;
             for (const Layout::StackWorkspace &workspace : stack.workspaces) {
-                if (workspace.windows.contains(window)) {
+                if (containsWindow(workspace, window)) {
                     holders += 1;
                     QCOMPARE(workspace.id, rig.fixture.state(window).workspace);
                     QVERIFY(!workspace.isEmpty);
@@ -116,61 +132,74 @@ private Q_SLOTS:
         QVERIFY(fixture.perform(QStringLiteral("toggle-window-floating")).ok);
         QVERIFY(fixture.state(floating).isFloating);
         const Layout::WorkspaceStack stack = fixture.engine().workspaceStacks().first();
-        QVERIFY(stack.workspaces.first().windows.contains(tiled));
-        QVERIFY(stack.workspaces.first().windows.contains(floating));
+        QVERIFY(containsWindow(stack.workspaces.first(), tiled));
+        QVERIFY(containsWindow(stack.workspaces.first(), floating));
+        for (const Layout::StackWindow &window : stack.workspaces.first().windows) {
+            QCOMPARE(window.floating, window.id == floating);
+        }
     }
 
-    void theHeightWithGapIsTheMonitorsWorkspaceStep()
+    void theTileAreaIsTheWorkAreaInsetByTheGaps()
     {
         Fixture fixture;
         fixture.add(QStringLiteral("a"));
         const Layout::WorkspaceStack stack = fixture.engine().workspaceStacks().first();
-        QCOMPARE(stack.heightWithGap, 1080.0 + 108.0);
+        QVERIFY(stack.gap > 0.0);
+        QCOMPARE(stack.tileArea,
+            QRectF(0, 0, stack.workArea.width(), stack.workArea.height()).adjusted(stack.gap, stack.gap, -stack.gap, -stack.gap));
     }
 
-    void realOriginsFollowTheOutputWhenWorkspacesMoveWithTheirWindows()
+    void framesAreOutputLocalAndIgnoreTheWorkspaceRenderOffset()
     {
         Stacked rig(linearAnimationConfig());
         rig.fixture.advanceInSteps(1000);
         const Layout::WorkspaceStack stack = rig.stack();
-        QCOMPARE(stack.workspaces.size(), rig.fixture.engine().workspaceStacks().first().workspaces.size());
-        const double step = stack.heightWithGap;
-        for (const Layout::StackWorkspace &workspace : stack.workspaces) {
-            const double expected = (static_cast<double>(workspace.index - 1) - stack.position) * step;
-            QCOMPARE(workspace.realOrigin.x(), 0.0);
-            QVERIFY2(std::abs(workspace.realOrigin.y() - expected) <= 1.0, qPrintable(QString::number(workspace.realOrigin.y())));
+        for (const Layout::WindowId id : {rig.first, rig.second}) {
+            const Layout::WindowState state = rig.fixture.state(id);
+            const QRectF frame = windowOf(stack, id).frame;
+            QCOMPARE(frame.size(), state.renderFrame.size());
+            QCOMPARE(frame.x(), state.renderFrame.x());
+            QVERIFY(frame.top() >= stack.tileArea.top() - 1.0);
+            QVERIFY(frame.bottom() <= stack.tileArea.bottom() + 1.0);
         }
     }
 
-    void realOriginsOnASecondOutputIncludeItsPosition()
+    void hiddenWorkspacesCarryTheFrameTheyHaveWhenActive()
+    {
+        Stacked rig;
+        const Layout::WorkspaceStack before = rig.stack();
+        const int active = before.activeIndex;
+        const int other = active == 1 ? 2 : 1;
+        const Layout::WindowId hidden = rig.fixture.state(rig.first).onActiveWorkspace ? rig.second : rig.first;
+        const QRectF listed = windowOf(before, hidden).frame;
+        rig.fixture.engine().focusWorkspace(Primary, other);
+        rig.fixture.settle();
+        QCOMPARE(rig.stack().activeIndex, other);
+        QCOMPARE(rig.fixture.state(hidden).renderFrame, listed);
+    }
+
+    void aSecondOutputsFramesAreRelativeToItsOrigin()
     {
         Fixture fixture;
         fixture.addOutput(QStringLiteral("DP-2"), QRectF(1920, 100, 1280, 720));
+        const Layout::WindowId id = fixture.add(QStringLiteral("a"));
         for (const Layout::WorkspaceStack &stack : fixture.engine().workspaceStacks()) {
             for (const Layout::StackWorkspace &workspace : stack.workspaces) {
-                QCOMPARE(workspace.realOrigin.x(), stack.geometry.left());
+                for (const Layout::StackWindow &window : workspace.windows) {
+                    QVERIFY(window.frame.left() > -stack.geometry.width());
+                    QVERIFY(window.frame.left() < stack.geometry.width());
+                    QCOMPARE(window.frame.translated(stack.geometry.topLeft()), fixture.state(window.id).renderFrame);
+                }
             }
         }
-        const Layout::WorkspaceStack second = fixture.engine().workspaceStacks().at(1);
-        QCOMPARE(second.workspaces.first().realOrigin.y(), 100.0 - second.position * second.heightWithGap);
-    }
-
-    void withNativeDesktopPresentationEveryWorkspaceSharesTheOutputOrigin()
-    {
-        Stacked rig;
-        rig.fixture.engine().setNativeDesktopPresentation(true);
-        const Layout::WorkspaceStack stack = rig.stack();
-        QVERIFY(stack.workspaces.size() >= 2);
-        for (const Layout::StackWorkspace &workspace : stack.workspaces) {
-            QCOMPARE(workspace.realOrigin, stack.geometry.topLeft());
-        }
+        QVERIFY(fixture.engine().hasWindow(id));
     }
 
     void theLivePositionFollowsAWorkspaceSwitch()
     {
         Stacked rig(linearAnimationConfig(200));
         rig.fixture.advanceInSteps(500);
-        QVERIFY(rig.fixture.engine().activateWorkspaceInstant(Primary, 2));
+        rig.fixture.engine().focusWorkspace(Primary, 2);
         QVERIFY(rig.fixture.perform(QStringLiteral("focus-workspace-up")).ok);
         rig.fixture.advance(100);
         const Layout::WorkspaceStack moving = rig.stack();
@@ -182,13 +211,13 @@ private Q_SLOTS:
         QCOMPARE(rest.position, 0.0);
     }
 
-    void activatingInstantlyMakesTheWorkspaceActiveWithoutATransition()
+    void focusingAWorkspaceMakesItActiveWithoutATransition()
     {
         Stacked rig(linearAnimationConfig(200));
         rig.fixture.advanceInSteps(500);
         const int from = rig.stack().activeIndex;
         const int target = from == 1 ? 2 : 1;
-        QVERIFY(rig.fixture.engine().activateWorkspaceInstant(Primary, target));
+        rig.fixture.engine().focusWorkspace(Primary, target);
         const Layout::WorkspaceStack stack = rig.stack();
         QCOMPARE(stack.activeIndex, target);
         QCOMPARE(stack.position, static_cast<double>(target - 1));
@@ -196,60 +225,32 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(rig.fixture);
     }
 
-    void activatingInstantlyDuringATransitionEndsIt()
+    void switchingWorkspacesAnimatesLikeAlways()
     {
         Stacked rig(linearAnimationConfig(400));
         rig.fixture.advanceInSteps(800);
-        QVERIFY(rig.fixture.engine().activateWorkspaceInstant(Primary, 2));
+        rig.fixture.engine().focusWorkspace(Primary, 2);
         QVERIFY(rig.fixture.perform(QStringLiteral("focus-workspace-up")).ok);
         rig.fixture.advance(100);
-        QVERIFY(rig.fixture.engine().isAnimating());
-        QVERIFY(rig.fixture.engine().activateWorkspaceInstant(Primary, 2));
-        QVERIFY(!rig.fixture.engine().isAnimating());
-        QCOMPARE(rig.stack().position, static_cast<double>(rig.stack().activeIndex - 1));
+        QVERIFY(rig.fixture.engine().isWorkspaceTransitioning());
+        QCOMPARE(rig.stack().activeIndex, 1);
     }
 
-    void activatingInstantlyKeepsThePreviousWorkspaceForBackAndForth()
+    void focusingAWorkspaceKeepsThePreviousWorkspaceForBackAndForth()
     {
         Stacked rig;
         const int from = rig.stack().activeIndex;
         const int target = from == 1 ? 2 : 1;
-        QVERIFY(rig.fixture.engine().activateWorkspaceInstant(Primary, target));
+        rig.fixture.engine().focusWorkspace(Primary, target);
         QVERIFY(rig.fixture.perform(QStringLiteral("focus-workspace-previous")).ok);
         QCOMPARE(rig.stack().activeIndex, from);
-    }
-
-    void activatingInstantlyRefusesAnUnknownOutputOrIndex()
-    {
-        Stacked rig;
-        const int active = rig.stack().activeIndex;
-        QVERIFY(!rig.fixture.engine().activateWorkspaceInstant(QStringLiteral("HDMI-9"), 1));
-        QVERIFY(!rig.fixture.engine().activateWorkspaceInstant(Primary, 0));
-        QVERIFY(!rig.fixture.engine().activateWorkspaceInstant(Primary, 99));
-        QCOMPARE(rig.stack().activeIndex, active);
-    }
-
-    void whileTheOverviewIsShownWorkspaceSwitchesAreInstant()
-    {
-        Stacked rig(linearAnimationConfig(400));
-        rig.fixture.advanceInSteps(800);
-        QVERIFY(rig.fixture.engine().activateWorkspaceInstant(Primary, 2));
-        rig.fixture.engine().setOverviewShown(true);
-        QVERIFY(rig.fixture.perform(QStringLiteral("focus-workspace-up")).ok);
-        QVERIFY(!rig.fixture.engine().isWorkspaceTransitioning());
-        QCOMPARE(rig.stack().activeIndex, 1);
-        QCOMPARE(rig.stack().position, 0.0);
-        rig.fixture.engine().setOverviewShown(false);
-        QVERIFY(rig.fixture.perform(QStringLiteral("focus-workspace-down")).ok);
-        rig.fixture.advance(100);
-        QVERIFY(rig.fixture.engine().isWorkspaceTransitioning());
     }
 
     void aDragAimedAtAnotherWorkspaceDropsThereWithNativePresentation()
     {
         Stacked rig;
         rig.fixture.engine().setNativeDesktopPresentation(true);
-        QVERIFY(rig.fixture.engine().activateWorkspaceInstant(Primary, 1));
+        rig.fixture.engine().focusWorkspace(Primary, 1);
         const Layout::WindowId dragged = rig.fixture.state(rig.first).workspace == rig.stack().workspaces.at(0).id ? rig.first : rig.second;
         const Layout::WorkspaceId target = rig.stack().workspaces.at(1).id;
         QVERIFY(rig.fixture.state(dragged).workspace != target);
@@ -268,12 +269,27 @@ private Q_SLOTS:
         QVERIFY(!rig.fixture.engine().isWorkspaceTransitioning());
     }
 
-    void activatingInstantlyFocusesTheOutput()
+    void theDropHintIsCarriedInWorkspaceCoordinatesOfItsRow()
+    {
+        Fixture fixture;
+        fixture.addOutput(QStringLiteral("DP-2"), QRectF(1920, 0, 1920, 1080));
+        const Layout::WindowId dragged = fixture.add(QStringLiteral("dragged"));
+        fixture.add(QStringLiteral("kept"));
+        QVERIFY(startMove(fixture, dragged, QPointF(300, 300)));
+        const std::optional<QRectF> global = fixture.engine().outputStates().constFirst().dropHint;
+        QVERIFY(global);
+        const Layout::WorkspaceStack stack = fixture.engine().workspaceStacks().constFirst();
+        QVERIFY(stack.dropHint);
+        QCOMPARE(stack.dropHint->row, stack.activeIndex - 1);
+        QCOMPARE(stack.dropHint->frame, global->translated(-stack.geometry.topLeft()));
+    }
+
+    void focusingAWorkspaceFocusesTheOutput()
     {
         Fixture fixture;
         fixture.addOutput(QStringLiteral("DP-2"), QRectF(1920, 0, 1920, 1080));
         fixture.engine().focusOutput(Primary);
-        QVERIFY(fixture.engine().activateWorkspaceInstant(QStringLiteral("DP-2"), 1));
+        fixture.engine().focusWorkspace(QStringLiteral("DP-2"), 1);
         QCOMPARE(fixture.engine().focusedOutput(), std::optional(QStringLiteral("DP-2")));
     }
 };

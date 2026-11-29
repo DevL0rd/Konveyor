@@ -47,7 +47,7 @@ void touchscreenSwipe(Layout::GestureRouter &router, int fingers, QPointF delta)
 {
     const QPointF origin(960, 540);
     for (qint32 id = 0; id < fingers; ++id) {
-        router.touchDown(id, origin + QPointF(id * 40.0, 0.0), 0, Output);
+        router.touchDown(id, origin + QPointF(id * 40.0, 0.0), 0, Output, Layout::TouchScope::All);
     }
     const int steps = 100;
     for (int step = 1; step <= steps; ++step) {

@@ -200,10 +200,6 @@ void Monitor::shiftForInsertion(std::size_t idx)
 
 void Monitor::activateWorkspace(std::size_t idx)
 {
-    if (overviewShown) {
-        activateWorkspaceInstant(idx);
-        return;
-    }
     selectWorkspaceWith(idx, std::nullopt);
 }
 
@@ -217,15 +213,6 @@ void Monitor::selectWorkspaceWith(std::size_t idx, const std::optional<Config::A
     m_activeWorkspaceIndex = idx;
     const Config::AnimationParams params = config.value_or(m_options->animations.workspaceSwitch);
 
-    WorkspaceSwipe *gesture = m_transition ? m_transition->swipe() : nullptr;
-    if (gesture && gesture->edgeScrollLastTime) {
-        gesture->centerIndex = idx;
-        gesture->startIndex = static_cast<double>(idx) - (gesture->currentIndex - gesture->startIndex);
-        const double previousCurrent = gesture->currentIndex;
-        gesture->currentIndex = static_cast<double>(idx);
-        gesture->startAnimationFrom(previousCurrent - gesture->currentIndex, m_clock, params);
-        return;
-    }
     if (previousIndex == idx) {
         return;
     }

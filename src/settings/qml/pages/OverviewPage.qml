@@ -36,9 +36,6 @@ SettingsPage {
         id: overviewDemo
         OverviewDemo {
             output: page.output
-            zoom: page.overview.zoom
-            cardGap: page.overview["card-gap"]
-            cardRadius: page.overview["card-radius"]
             dim: page.overview["backdrop-dim"]
             indicators: page.overview["offscreen-indicators"] === true
             active: page.overview.enabled === true
@@ -73,7 +70,7 @@ SettingsPage {
 
         SwitchRow {
             label: "Zoom out to every workspace"
-            description: "Konveyor's overview shrinks the screen so every workspace shows as a card, with live windows you can click, drag and drop. It takes every way KDE opens its Overview: the shortcut, the screen edge, hot corners, taps and pinches. Meta+G still opens KDE's grid with search."
+            description: "Konveyor's overview zooms the whole desktop out so every window of every workspace shows at once over one wallpaper. Keep zooming out, pan around or use the arrow keys, and click, drag and drop live windows. It takes every way KDE opens its Overview: the shortcut, the screen edge, hot corners, taps and pinches. Meta+G still opens KDE's grid with search."
             iconName: "view-app-grid"
             resetPaths: ["overview/on", "overview/off"]
             isOn: page.overview.enabled === true
@@ -81,53 +78,8 @@ SettingsPage {
         }
 
         SliderRow {
-            label: "Overview size"
-            description: "How far the screen shrinks once the overview settles. Smaller shows more workspaces at once."
-            resetPaths: ["overview/zoom"]
-            enabled: page.overview.enabled === true
-            from: 10
-            to: 90
-            stepSize: 5
-            unit: "%"
-            lowLabel: "More cards"
-            highLabel: "Bigger cards"
-            value: page.overview.zoom * 100
-            onEdited: value => SettingsStore.setValue("overview/zoom", [page.fraction(value / 100)])
-        }
-
-        SliderRow {
-            label: "Space between cards"
-            description: "Extra room between the workspace cards when the overview is fully open."
-            resetPaths: ["overview/card-gap"]
-            enabled: page.overview.enabled === true
-            from: 0
-            to: 128
-            stepSize: 1
-            unit: "px"
-            lowLabel: "Tight"
-            highLabel: "Airy"
-            value: page.overview["card-gap"]
-            onEdited: value => SettingsStore.setValue("overview/card-gap", [Math.round(value)])
-        }
-
-        SliderRow {
-            label: "Card corners"
-            description: "How round the corners of each workspace card are."
-            resetPaths: ["overview/card-radius"]
-            enabled: page.overview.enabled === true
-            from: 0
-            to: 48
-            stepSize: 1
-            unit: "px"
-            lowLabel: "Square"
-            highLabel: "Round"
-            value: page.overview["card-radius"]
-            onEdited: value => SettingsStore.setValue("overview/card-radius", [Math.round(value)])
-        }
-
-        SliderRow {
             label: "Dim the background"
-            description: "How dark the space around the cards gets."
+            description: "How dark the wallpaper gets behind the windows."
             resetPaths: ["overview/backdrop-dim"]
             enabled: page.overview.enabled === true
             from: 0
@@ -142,7 +94,7 @@ SettingsPage {
 
         SwitchRow {
             label: "Point to windows off the screen"
-            description: "Small arrows at the edges of a card show where its windows continue past the visible part of the row."
+            description: "Small arrows at the edges of the screen show where windows continue past it."
             iconName: "go-next-view"
             resetPaths: ["overview/offscreen-indicators"]
             enabled: page.overview.enabled === true
@@ -198,7 +150,7 @@ SettingsPage {
     Card {
         SwitchRow {
             label: "Show a minimap while holding Meta"
-            description: "Hold Meta on its own and a small map of every workspace appears in the corner. It stays while you press other Meta shortcuts, so switching workspaces updates it live. Click it to open the overview. A quick tap still opens the launcher."
+            description: "Hold Meta on its own and a small map of every window appears in the corner. It stays while you press other Meta shortcuts, so switching workspaces updates it live. Click it to open the overview. A quick tap still opens the launcher."
             iconName: "view-preview"
             resetPaths: ["minimap/on", "minimap/off"]
             isOn: page.minimap.enabled === true

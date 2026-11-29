@@ -6,12 +6,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import overview_kit as kit
+import overview_scene as scene
 import seams
 from checks import Checks
 from fakepointer import move, wheel
-from kwinsession import wait_for
+from kwinsession import konveyor_action, wait_for
 
-U_OVERVIEW = math.log(kit.OVERVIEW_ZOOM)
+LEVEL = [None]
+STEP = math.log(kit.KDE_STEP)
 
 
 def notches(count, direction):
@@ -21,7 +23,15 @@ def notches(count, direction):
 def setup(checks):
     status = kit.status()
     checks.expect(status["enabled"] and status["kde_zoom"] and status["opengl"], f"the overview, KDE Zoom and OpenGL are available ({status})")
+    for index, title in enumerate(("D", "E", "F"), start=2):
+        kit.open_on_workspace(title, index)
+    konveyor_action("focus-workspace", "1")
+    kit.quiet()
     move(*kit.CENTER)
+    LEVEL[0] = kit.overview_u()
+    layout = scene.read_layout()
+    height = next(iter(layout.screens.values()))[3]
+    checks.expect(LEVEL[0] is not None and kit.u_within(LEVEL[0], layout.tile_height, layout.gap, height), f"the overview level is derived from the rows, between three and two of them (u={LEVEL[0]})")
 
 
 def out_to_overview_and_back(checks):
@@ -29,7 +39,7 @@ def out_to_overview_and_back(checks):
     notches(1, 1)
     checks.expect(kit.settle_overview(True), "one notch out at the workspace opens the overview")
     trace = kit.finish_recording()
-    checks.expect(abs(kit.rest_u(trace) - U_OVERVIEW) < 0.01, f"it rests at the overview zoom (u={kit.rest_u(trace)})")
+    checks.expect(abs(kit.rest_u(trace) - LEVEL[0]) < 0.01, f"it rests at the overview zoom (u={kit.rest_u(trace)})")
     checks.expect(not any(frame["kde_zoom_active"] for frame in trace), "KDE Zoom was never active on the way out")
     checks.equal(kit.distinct_targets(trace), [1.0], "KDE Zoom was never given another target")
     checks.expect("overview" not in kit.kde_effects(), "KDE's own Overview was never started")
@@ -42,6 +52,24 @@ def out_to_overview_and_back(checks):
     trace = kit.finish_recording()
     checks.expect(abs(kit.rest_u(trace)) < seams.REST_EPSILON, f"it rests at u=0 (u={kit.rest_u(trace)})")
     checks.expect(seams.is_identity(trace[-1], locals_, titles), "the painted windows are the identity at rest")
+
+
+def free_zoom_below_the_overview(checks):
+    kit.start_recording()
+    notches(1, 1)
+    kit.settle_overview(True)
+    kit.quiet()
+    notches(1, 1)
+    kit.quiet()
+    trace = kit.finish_recording()
+    checks.expect(abs(kit.rest_u(trace) - (LEVEL[0] - STEP)) < 0.02, f"one more notch out in the overview goes down one KDE step to rest there (u={kit.rest_u(trace)})")
+    checks.expect(not any(frame["kde_zoom_active"] for frame in trace) and kit.distinct_targets(trace) == [1.0], "KDE Zoom is never involved below the overview")
+    kit.start_recording()
+    notches(1, -1)
+    kit.quiet()
+    trace = kit.finish_recording()
+    checks.expect(abs(kit.rest_u(trace) - LEVEL[0]) < 0.02, f"one notch in goes back up one step (u={kit.rest_u(trace)})")
+    kit.reset_to_workspace()
 
 
 def wheel_in_is_discrete(checks):
@@ -70,11 +98,11 @@ def through_one_into_the_overview(checks):
         "no frame has KDE Zoom and the overview both moving",
     )
     checks.expect(kit.kde_steps_only(trace), f"KDE Zoom only got whole steps ({kit.distinct_targets(trace)})")
-    checks.expect(abs(kit.rest_u(trace) - U_OVERVIEW) < 0.01, "the overview comes to rest")
+    checks.expect(abs(kit.rest_u(trace) - LEVEL[0]) < 0.01, "the overview comes to rest")
     checks.expect(wait_for(lambda: "zoom" not in kit.kde_effects(), 10), "KDE Zoom is no longer active")
     notches(1, -1)
     kit.settle_overview(False)
 
 
 if __name__ == "__main__":
-    Checks().run(setup, out_to_overview_and_back, wheel_in_is_discrete, through_one_into_the_overview)
+    Checks().run(setup, out_to_overview_and_back, free_zoom_below_the_overview, wheel_in_is_discrete, through_one_into_the_overview)

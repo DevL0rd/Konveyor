@@ -1,11 +1,12 @@
 #pragma once
 
 #include "decorations/accentcolor.h"
-#include "layout/overview/stackgeometry.h"
+#include "layout/overview/canvas.h"
 #include "layout/overview/zoommodel.h"
 #include "overview/damagehooks.h"
-#include "overview/overviewpainter.h"
+#include "overview/overlaypainter.h"
 #include "overview/overviewsystem.h"
+#include "overview/textpill.h"
 #include "overview/visibilityholds.h"
 #include "overview/zoomtrace.h"
 
@@ -14,16 +15,18 @@
 #include <QRectF>
 #include <QString>
 
+#include <map>
+#include <memory>
 #include <optional>
 
 namespace Konveyor
 {
 
-class StackRenderer final : public Renderer
+class CanvasRenderer final : public Renderer
 {
 public:
-    StackRenderer(OverviewHost &host, const Layout::ZoomModel &zoom);
-    ~StackRenderer() override;
+    CanvasRenderer(OverviewHost &host, const Layout::ZoomModel &zoom);
+    ~CanvasRenderer() override;
 
     bool isActive() const override { return m_engaged; }
     void configChanged(const Config::Config &config) override;
@@ -33,6 +36,9 @@ public:
     void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime) override;
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *window, KWin::WindowPrePaintData &data) override;
     bool placeWindow(WindowPaint &paint) override;
+    void paintOverlay(const OverlayTarget &target) override;
+    void setSelection(std::optional<Layout::WindowId> window) override { m_selection = window; }
+    void setReorder(const std::optional<RowReorder> &reorder) override { m_reorder = reorder; }
     VisibilityHolds *holds() override { return &m_holds; }
     QString setTrace(bool on) override;
     QJsonDocument trace() const override;
@@ -43,8 +49,12 @@ private:
     struct Placement
     {
         QString output;
+        KWin::EffectWindow *base = nullptr;
+        QPointF baseScreen;
         QPointF anchor;
         double zoom = 1;
+        int row = 0;
+        QRectF screen;
         QRectF painted;
         QRectF clip;
         bool visible = false;
@@ -53,32 +63,40 @@ private:
     struct Pass
     {
         Layout::WorkspaceStack stack;
-        Layout::StackResult result;
-        double t = 0;
+        Layout::CanvasFrame frame;
     };
 
     void rebuild();
     void addPass(const Layout::WorkspaceStack &stack);
     void collectBackdrops();
-    void placeStack(const Pass &pass, const QHash<Layout::WindowId, KWin::EffectWindow *> &windows);
+    void placeCanvas(const Pass &pass);
     void placeTransients();
     void updateHolds();
     void disengage();
     std::optional<double> fadeOf(KWin::EffectWindow *window) const;
     bool placeTransformed(WindowPaint &paint, const Placement &placement);
     bool placeFaded(WindowPaint &paint, double t);
-    void tracePaint(const WindowPaint &paint, const QRectF &clip);
+    void paintSeparators(const OverlayTarget &target, const Pass &pass, const RingLook &ring);
+    void paintLabel(const OverlayTarget &target, const Layout::WorkspaceStack &stack, int row, double y, double opacity);
+    void paintDropHint(const OverlayTarget &target, const Pass &pass, const RingLook &ring);
+    void paintSelection(const OverlayTarget &target, const Pass &pass, const RingLook &ring);
+    void paintChevrons(const OverlayTarget &target, const Pass &pass);
+    void tracePaint(const WindowPaint &paint, const QRectF &clip, const Placement *placement);
 
     const Layout::ZoomModel &m_zoom;
-    Layout::OverviewLook m_look;
+    double m_dim = 0;
+    bool m_indicators = true;
     AccentColor m_accent;
     VisibilityHolds m_holds;
     DamageHooks m_hooks;
-    OverviewPainter m_painter;
+    OverlayPainter m_painter;
     ZoomTrace m_trace;
     QHash<QString, Pass> m_passes;
     QHash<KWin::EffectWindow *, Placement> m_placements;
     QHash<KWin::EffectWindow *, QString> m_backdrops;
+    std::optional<Layout::WindowId> m_selection;
+    std::optional<RowReorder> m_reorder;
+    std::map<QString, std::unique_ptr<TextPill>> m_labels;
     bool m_engaged = false;
 };
 

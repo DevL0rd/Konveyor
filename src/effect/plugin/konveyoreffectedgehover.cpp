@@ -30,8 +30,8 @@ std::optional<Layout::EdgeHoverTarget> edgeTargetAt(
 bool KonveyorEffect::edgeSwitchBlocked() const
 {
     const KWin::Window *active = KWin::workspace()->activeWindow();
-    return !d->config.config().gestures.edgeSwitchColumns.enabled || d->titlebarDrag || readEngine().movingWindow()
-        || readEngine().isOverviewOpen() || KWin::effects->hasActiveFullScreenEffect() || KWin::input()->qtButtonStates() != Qt::NoButton
+    return !d->config.config().gestures.edgeSwitchColumns.enabled || d->titlebarDrag || readEngine().movingWindow() || overviewShown()
+        || KWin::effects->hasActiveFullScreenEffect() || KWin::input()->qtButtonStates() != Qt::NoButton
         || KWin::waylandServer()->seat()->isDragPointer() || KWin::waylandServer()->isScreenLocked() || (active && active->isFullScreen());
 }
 

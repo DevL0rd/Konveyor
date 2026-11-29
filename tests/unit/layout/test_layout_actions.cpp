@@ -258,21 +258,18 @@ private Q_SLOTS:
     void overviewHooksAreCalled()
     {
         ManualClock clock = ManualClock(Duration::zero());
-        int toggles = 0;
-        QList<bool> opened;
+        QList<Layout::OverviewRequest> requests;
         Layout::Hooks hooks;
-        hooks.toggleOverview = [&toggles]() { toggles += 1; };
-        hooks.setOverviewOpen = [&opened](bool open) { opened.append(open); };
+        hooks.requestOverview = [&requests](Layout::OverviewRequest request) { requests.append(request); };
         Layout::Engine engine(clock, hooks);
         engine.setConfig(instantConfig());
         engine.addOutput(makeOutput(QStringLiteral("DP-1"), QRectF(0, 0, 1920, 1080)));
         QVERIFY(engine.perform(action(QStringLiteral("toggle-overview"))).ok);
-        QCOMPARE(toggles, 1);
         QVERIFY(engine.perform(action(QStringLiteral("open-overview"))).ok);
         QVERIFY(engine.perform(action(QStringLiteral("close-overview"))).ok);
-        QCOMPARE(opened, QList<bool>({true, false}));
-        engine.setOverviewOpen(true);
-        QVERIFY(engine.isOverviewOpen());
+        QCOMPARE(requests,
+            (QList<Layout::OverviewRequest> {
+                Layout::OverviewRequest::Toggle, Layout::OverviewRequest::Open, Layout::OverviewRequest::Close}));
     }
 
     void focusWindowPreviousReturnsToPriorWindow()

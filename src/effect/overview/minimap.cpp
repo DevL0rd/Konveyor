@@ -1,5 +1,6 @@
 #include "overview/minimap.h"
 
+#include "config/loader.h"
 #include "config/log.h"
 #include "overview/zoomcontroller.h"
 
@@ -27,16 +28,31 @@ bool onOutput(const KWin::EffectWindow *window, const QString &output)
     return window->screen() && window->screen()->name() == output;
 }
 
-bool paintsNow(KWin::EffectWindow *window)
-{
-    const KWin::WindowItem *item = window->window()->windowItem();
-    return item && item->isVisible() && window->isOnCurrentDesktop() && window->isOnCurrentActivity() && !window->isMinimized();
-}
-
 bool otherFullScreenEffect(const KWin::Effect &self)
 {
     const KWin::Effect *active = KWin::effects->activeFullScreenEffect();
     return active && active != &self;
+}
+
+bool opensOverview(const Config::Bind &bind)
+{
+    return bind.trigger == Config::BindTrigger::Key
+        && (bind.action.name == QLatin1String("toggle-overview") || bind.action.name == QLatin1String("open-overview"));
+}
+
+QString hintText(const Config::Config &config)
+{
+    const auto bind = std::ranges::find_if(config.binds, opensOverview);
+    if (bind == config.binds.cend()) {
+        return QStringLiteral("Click for overview");
+    }
+    return QStringLiteral("%1  Overview").arg(Config::bindKeyLabel(*bind));
+}
+
+bool paintsNow(KWin::EffectWindow *window)
+{
+    const KWin::WindowItem *item = window->window()->windowItem();
+    return item && item->isVisible() && window->isOnCurrentDesktop() && window->isOnCurrentActivity() && !window->isMinimized();
 }
 
 }
@@ -48,7 +64,7 @@ StackMinimap::StackMinimap(OverviewHost &host, ZoomController &zoom)
 {
     QObject::connect(&m_accent, &AccentColor::changed, &m_accent, [this] {
         apply(this->host().config());
-        if (!m_maps.isEmpty()) {
+        if (m_map) {
             KWin::effects->addRepaintFull();
         }
     });
@@ -59,10 +75,9 @@ StackMinimap::~StackMinimap() = default;
 
 void StackMinimap::apply(const Config::Config &config)
 {
-    m_look = Layout::zoomSettingsFrom(config).look;
-    m_overviewZoom = config.overview.zoom;
-    m_minimapLook.size = config.minimap.size;
+    m_look.size = config.minimap.size;
     m_windows = config.minimap.windows;
+    m_dim = config.overview.backdropDim;
     m_showHint = config.minimap.shortcutHint;
     m_enabled = config.minimap.enabled && config.overview.enabled;
     if (config.minimap.enabled && !config.overview.enabled && !std::exchange(m_reportedNoOverview, true)) {
@@ -73,35 +88,42 @@ void StackMinimap::apply(const Config::Config &config)
     }
     QColor background = m_accent.colorFor(Config::ColorSource::SystemWindow);
     background.setAlphaF(kHintBackgroundAlpha);
-    m_hint.setLook({minimapHintText(config), m_accent.colorFor(Config::ColorSource::SystemWindowText), background});
+    const QString text = hintText(config);
+    if (text != m_hintText) {
+        m_hintText = text;
+        qCInfo(lcKonveyor) << "konveyor: the minimap hint reads" << text;
+    }
+    m_hint.setLook({text, m_accent.colorFor(Config::ColorSource::SystemWindowText), background});
 }
 
 bool StackMinimap::isActive() const
 {
-    return !m_maps.isEmpty() || !m_expand.isEmpty() || (m_held && canShow());
+    return m_map.has_value() || m_expand.has_value() || (m_held && canShow());
 }
 
 void StackMinimap::configChanged(const Config::Config &config)
 {
     apply(config);
     if (!m_enabled) {
-        m_expand.clear();
+        m_expand.reset();
         hide();
     }
 }
 
 void StackMinimap::outputRemoved(const QString &name)
 {
-    m_maps.remove(name);
-    m_expand.remove(name);
-    m_reportedBare.remove(name);
+    m_reportedNoDesktop.remove(name);
+    if ((m_map && m_map->layout.output == name) || (m_expand && m_expand->output == name)) {
+        m_expand.reset();
+        hide();
+    }
 }
 
 void StackMinimap::screenLocked(bool locked)
 {
     m_locked = locked;
     if (locked) {
-        m_expand.clear();
+        m_expand.reset();
         hide();
     }
 }
@@ -110,7 +132,7 @@ void StackMinimap::teardown(bool compositorQuitting)
 {
     Q_UNUSED(compositorQuitting)
     m_held = false;
-    m_expand.clear();
+    m_expand.reset();
     hide();
     m_holds.releaseAll();
     m_hooks.releaseAll();
@@ -125,7 +147,7 @@ void StackMinimap::setHeld(bool held)
     }
     if (held) {
         KWin::effects->addRepaintFull();
-    } else if (m_expand.isEmpty()) {
+    } else if (!m_expand) {
         hide();
     }
 }
@@ -135,18 +157,36 @@ bool StackMinimap::usable() const
     return m_enabled && !m_locked && KWin::effects->isOpenGLCompositing();
 }
 
-bool StackMinimap::canShow() const
+bool StackMinimap::shownNow() const
 {
-    if (!usable() || otherFullScreenEffect(host().effect) || std::abs(m_zoom.model().state().u) > Layout::ZoomEpsilon) {
-        return false;
-    }
-    const QList<Layout::WorkspaceStack> stacks = host().readEngine().workspaceStacks();
-    return std::ranges::any_of(stacks, [this](const Layout::WorkspaceStack &stack) { return !outputBlocked(stack); });
+    return usable() && !otherFullScreenEffect(host().effect) && std::abs(m_zoom.model().state().u) <= Layout::ZoomEpsilon;
 }
 
-bool StackMinimap::heldVisible() const
+bool StackMinimap::canShow() const
 {
-    return m_held && usable() && !otherFullScreenEffect(host().effect) && std::abs(m_zoom.model().state().u) <= Layout::ZoomEpsilon;
+    if (!shownNow()) {
+        return false;
+    }
+    const std::optional<Layout::WorkspaceStack> stack = hostStack(host().readEngine().workspaceStacks());
+    return stack && !outputBlocked(*stack);
+}
+
+std::optional<QString> StackMinimap::focusOutput() const
+{
+    return host().readEngine().focusedOutput();
+}
+
+std::optional<Layout::WorkspaceStack> StackMinimap::hostStack(const QList<Layout::WorkspaceStack> &stacks) const
+{
+    const std::optional<QString> output = focusOutput();
+    if (!output) {
+        return std::nullopt;
+    }
+    const auto found = std::ranges::find(stacks, *output, &Layout::WorkspaceStack::output);
+    if (found == stacks.cend() || found->workspaces.isEmpty()) {
+        return std::nullopt;
+    }
+    return *found;
 }
 
 bool StackMinimap::outputBlocked(const Layout::WorkspaceStack &stack) const
@@ -163,75 +203,67 @@ bool StackMinimap::outputBlocked(const Layout::WorkspaceStack &stack) const
 
 void StackMinimap::prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime)
 {
+    Q_UNUSED(data)
     Q_UNUSED(zoomTime)
     rebuild();
-    if (!m_maps.isEmpty()) {
-        data.mask = static_cast<int>(static_cast<unsigned>(data.mask) | KWin::Effect::PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS);
-    }
 }
 
 void StackMinimap::rebuild()
 {
-    if (!m_expand.isEmpty() && expandOver()) {
-        m_expand.clear();
+    if (m_expand && expandOver()) {
+        m_expand.reset();
         m_repaintAfter = true;
     }
-    const bool held = heldVisible();
-    if (!held && m_expand.isEmpty()) {
+    if (!m_expand && !(m_held && shownNow())) {
         m_repaintAfter = hide() || m_repaintAfter;
         return;
     }
-    QHash<QString, Map> maps;
-    for (const Layout::WorkspaceStack &stack : host().readEngine().workspaceStacks()) {
-        std::optional<Map> map = m_expand.isEmpty() ? heldMap(stack) : expandMap(stack);
-        if (map) {
-            maps.insert(stack.output, std::move(*map));
-        }
-    }
-    m_maps = std::move(maps);
+    const QList<Layout::WorkspaceStack> stacks = host().readEngine().workspaceStacks();
+    replace(m_expand ? expandMap(stacks) : heldMap(stacks));
     updateHolds();
 }
 
-KWin::EffectWindow *StackMinimap::topmostOn(const Layout::WorkspaceStack &stack)
+void StackMinimap::replace(std::optional<Map> map)
 {
-    const QList<KWin::EffectWindow *> order = KWin::effects->stackingOrder();
-    for (KWin::EffectWindow *window : order | std::views::reverse) {
-        if (paintsNow(window) && QRectF(window->expandedGeometry()).intersects(stack.geometry)) {
-            m_reportedBare.remove(stack.output);
-            return window;
+    const bool same = m_map && map && m_map->layout.rect == map->layout.rect && m_map->copies == map->copies && m_map->t == map->t;
+    if (!same) {
+        QRectF dirty;
+        if (m_map) {
+            dirty = m_map->bounds;
+        }
+        if (map) {
+            dirty = dirty.united(map->bounds);
+        }
+        if (!dirty.isEmpty()) {
+            KWin::effects->addRepaint(KWin::RectF(dirty));
         }
     }
-    if (!m_reportedBare.contains(stack.output)) {
-        m_reportedBare.insert(stack.output);
-        qCWarning(lcKonveyor) << "konveyor: the minimap has no window to paint after on" << stack.output << "so it is not shown there";
-    }
-    return nullptr;
+    m_map = std::move(map);
 }
 
 void StackMinimap::updateHolds()
 {
-    if (m_windows != Config::MinimapWindows::Live) {
+    if (!m_map) {
         m_holds.release(HoldOwner::Minimap);
         m_hooks.release(HoldOwner::Minimap);
         return;
     }
     QSet<KWin::EffectWindow *> held;
     QHash<KWin::EffectWindow *, QRectF> hooked;
-    for (const Map &map : std::as_const(m_maps)) {
-        const QRectF clip = Layout::morphRect(map.layout.content, map.stack.geometry, map.t);
-        for (const Copy &copy : map.copies) {
-            const QRectF painted
-                = Layout::morphRect(copy.from, copy.to, map.t).intersected(cardRect(map, copy.row, map.t)).intersected(clip);
-            if (painted.isEmpty()) {
-                continue;
-            }
-            const bool hidden = !copy.window->isOnCurrentDesktop();
-            if (hidden) {
-                held.insert(copy.window);
-            }
-            if (hidden || !map.stack.geometry.contains(copy.window->expandedGeometry())) {
-                hooked.insert(copy.window, painted);
-            }
+    const QRectF clip = Layout::morphRect(m_map->layout.rect, m_map->workArea, Layout::morphProgress(m_map->t));
+    for (const Copy &copy : std::as_const(m_map->copies)) {
+        if (!copy.window) {
+            continue;
+        }
+        const QRectF painted = Layout::morphRect(copy.from, copy.to, Layout::morphProgress(m_map->t)).intersected(clip);
+        if (painted.isEmpty()) {
+            continue;
+        }
+        if (m_windows == Config::MinimapWindows::Live && !paintsNow(copy.window)) {
+            held.insert(copy.window);
+        }
+        if (m_windows == Config::MinimapWindows::Live) {
+            hooked.insert(copy.window, painted);
         }
     }
     m_holds.set(HoldOwner::Minimap, held);
@@ -240,10 +272,10 @@ void StackMinimap::updateHolds()
 
 bool StackMinimap::hide()
 {
-    if (m_maps.isEmpty() && m_holds.isEmpty() && m_hooks.isEmpty()) {
+    if (!m_map && m_holds.isEmpty() && m_hooks.isEmpty()) {
         return false;
     }
-    m_maps.clear();
+    m_map.reset();
     m_holds.release(HoldOwner::Minimap);
     m_hooks.release(HoldOwner::Minimap);
     KWin::effects->addRepaintFull();

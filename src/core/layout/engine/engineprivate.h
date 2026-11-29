@@ -20,6 +20,7 @@ struct DragOrigin
     QString output;
     std::size_t workspaceIndex = 0;
     WindowMode mode = WindowMode::Normal;
+    bool focused = false;
 };
 
 struct WindowDrag
@@ -37,6 +38,7 @@ struct WindowDrag
     bool isFloating = false;
     DragOrigin origin;
     std::optional<WorkspaceId> targetWorkspace;
+    bool activateWorkspace = true;
 
     QPointF renderLocation() const;
 };
@@ -92,7 +94,6 @@ struct Engine::Private
     std::optional<WorkspaceId> viewGestureWorkspace;
     QString switchGestureOutput;
     std::optional<WindowId> resizeWindow;
-    bool overviewOpen = false;
     bool nativeDesktopPresentation = false;
     std::optional<int> maxWorkspaces;
     Anim::Duration startupTime;
@@ -104,7 +105,6 @@ struct Engine::Private
     QPointF originOf(const QString &outputName) const;
     bool usesWorkspaceMotion(const Monitor &monitor) const;
     std::vector<double> workspaceRenderOffsets(const Monitor &monitor) const;
-    void setOverviewState(bool open);
     void requestOverview(OverviewRequest request);
 
     Monitor *activeMonitor();
@@ -179,6 +179,7 @@ struct Engine::Private
     void moveAllWindowsToMonitor(std::size_t monitorIndex);
 
     void appendWorkspaceStates(QList<WindowState> &states, const Workspace &workspace, const WorkspaceRenderContext &context) const;
+    std::optional<StackDropHint> dropHintSlot(const Monitor &monitor) const;
     std::optional<QRectF> dropHintRect(const Monitor &monitor) const;
     void appendMovedWindowState(QList<WindowState> &states) const;
 

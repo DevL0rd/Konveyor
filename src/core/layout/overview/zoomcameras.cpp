@@ -6,117 +6,157 @@
 namespace Konveyor::Layout
 {
 
-QPointF ZoomModel::derivedCamera(const WorkspaceStack &stack) const
+std::optional<WindowId> ZoomModel::focusedOn(const QString &output) const
 {
-    return m_rest == RestKind::Overview && m_u < -ZoomEpsilon ? restCamera(stack, m_settings.look) : alignedCamera(stack);
+    const auto found = m_focusedWindows.constFind(output);
+    return found == m_focusedWindows.constEnd() ? std::nullopt : std::optional<WindowId>(*found);
 }
 
-int ZoomModel::returnRowFor(const WorkspaceStack &stack, const OutputCamera &camera) const
+QPointF ZoomModel::initialCamera(const WorkspaceStack &stack) const
 {
-    const int rows = static_cast<int>(stack.workspaces.size());
-    if (m_explicitReturn && m_explicitReturn->output == stack.output) {
-        return std::clamp(m_explicitReturn->row, 0, rows - 1);
+    if (m_u < -ZoomEpsilon && m_rest == RestKind::Overview) {
+        return restCamera(stack, std::exp(m_u), focusedOn(stack.output));
     }
-    if (m_focus.output != stack.output) {
-        return std::max(0, stack.activeIndex - 1);
-    }
-    const StackMetrics metrics = stackMetrics(stack, bandT(m_u), m_settings.look);
-    const double z = std::exp(m_u);
-    const QPointF local = m_focus.point - stack.geometry.topLeft();
-    const QPointF anchored = camera.position + (local - metrics.centre) / z;
-    const double row = std::round((anchored.y() - metrics.centre.y()) / std::max(metrics.stride, 1.0));
-    return std::clamp(static_cast<int>(row), 0, rows - 1);
+    return alignedCamera(stack, stack.position);
 }
 
-void ZoomModel::recordReturn(const QString &output, int row)
+std::optional<ReturnWorkspace> ZoomModel::landingFor(const QString &output) const
 {
-    m_returnChosen = true;
-    m_return = ReturnWorkspace {output, row};
-    m_returnReported = false;
+    for (const std::optional<ReturnWorkspace> &landing : {m_pendingLanding, m_explicitLanding, m_chosenLanding}) {
+        if (landing && landing->output == output) {
+            return landing;
+        }
+    }
+    return std::nullopt;
+}
+
+QPointF ZoomModel::landingCamera(const WorkspaceStack &stack) const
+{
+    const std::optional<ReturnWorkspace> landing = landingFor(stack.output);
+    return alignedCamera(stack, landing ? landing->row : stack.position);
+}
+
+QPointF ZoomModel::shownCamera(const WorkspaceStack &stack, const OutputCamera &camera) const
+{
+    if (!camera.dragging) {
+        return camera.position;
+    }
+    return boundCamera(stack, canvasView(stack, camera.position, std::exp(m_u)), m_settings.rubberStrength);
+}
+
+void ZoomModel::chooseLanding(const WorkspaceStack &stack, const QPointF &camera, double zoom)
+{
+    m_chosenLanding = ReturnWorkspace {stack.output, rowAt(stack, canvasView(stack, camera, zoom), m_focus.point)};
+}
+
+double ZoomModel::floorProgress(double u) const
+{
+    const double span = uOverview() - uFloor();
+    return span > ZoomEpsilon ? std::clamp((u - uFloor()) / span, 0.0, 1.0) : 1.0;
+}
+
+void ZoomModel::fitTowardsFloor(const WorkspaceStack &stack, OutputCamera &camera) const
+{
+    const double progress = floorProgress(m_u);
+    const double previous = floorProgress(m_previousU);
+    if (progress < previous - ZoomEpsilon) {
+        const QPointF target = fitCamera(stack, std::exp(m_u));
+        camera.position = target + (camera.position - target) * (progress / previous);
+    }
 }
 
 void ZoomModel::directCamera(const WorkspaceStack &stack, OutputCamera &camera, const CameraStep &step)
 {
+    const bool zoomingIn = m_u > m_previousU + ZoomEpsilon;
     if (stack.output != m_focus.output) {
-        const QPointF aligned = alignedCamera(stack);
-        camera.position = aligned + (restCamera(stack, m_settings.look) - aligned) * step.t;
+        if (step.t > step.tPrevious + ZoomEpsilon && step.tPrevious < 1.0 - ZoomEpsilon) {
+            const QPointF rest = restCamera(stack, std::exp(uOverview()), focusedOn(stack.output));
+            camera.position = rest + (camera.position - rest) * ((1.0 - step.t) / (1.0 - step.tPrevious));
+        } else if (zoomingIn && step.tPrevious > ZoomEpsilon) {
+            const QPointF target = alignedCamera(stack, stack.position);
+            camera.position = target + (camera.position - target) * (step.t / step.tPrevious);
+        }
+        fitTowardsFloor(stack, camera);
         return;
     }
-    const StackMetrics metrics = stackMetrics(stack, step.t, m_settings.look);
-    const QPointF local = m_focus.point - stack.geometry.topLeft();
-    const QPointF anchored = camera.position + (local - metrics.centre) / step.zPrevious;
-    camera.position = anchored - (local - metrics.centre) / step.z;
-    if (m_u <= m_previousU + ZoomEpsilon) {
+    const QPointF local = m_focus.point - stack.geometry.topLeft() - canvasView(stack, {}, 1).centre;
+    camera.position += local / step.zPrevious - local / step.z;
+    fitTowardsFloor(stack, camera);
+    if (!zoomingIn || step.t >= 1.0 - ZoomEpsilon) {
         return;
     }
     if (step.tPrevious <= ZoomEpsilon) {
-        camera.position = alignedCamera(stack);
+        camera.position = alignedCamera(stack, stack.position);
         return;
     }
-    if (!m_returnChosen || !m_return) {
-        recordReturn(stack.output, returnRowFor(stack, camera));
+    if (!m_chosenLanding) {
+        chooseLanding(stack, camera.position, step.z);
     }
-    const QPointF target = alignedCameraAt(stack, m_return->row);
+    const QPointF target = alignedCamera(stack, m_chosenLanding->row);
     camera.position = target + (camera.position - target) * (step.t / step.tPrevious);
-}
-
-int ZoomModel::settleRow(const WorkspaceStack &stack, const OutputCamera &camera)
-{
-    const int row = std::max(0, stack.activeIndex - 1);
-    const bool explicitHere = m_explicitReturn && m_explicitReturn->output == stack.output;
-    if (stack.output != m_focus.output && !explicitHere) {
-        return row;
-    }
-    if (m_returnChosen && m_return) {
-        return m_return->row;
-    }
-    const int chosen = returnRowFor(stack, camera);
-    recordReturn(stack.output, chosen);
-    return chosen;
 }
 
 void ZoomModel::settleCamera(const WorkspaceStack &stack, OutputCamera &camera)
 {
+    const bool toWorkspace = m_settleKind == SettleKind::Workspace;
+    const bool toOverview = m_settleKind == SettleKind::Overview && m_settleFrom > uOverview() + ZoomEpsilon;
     if (m_settleFresh) {
         camera.release = camera.position;
     }
+    if (!toWorkspace && !toOverview) {
+        if (stack.output == m_focus.output) {
+            const QPointF local = m_focus.point - stack.geometry.topLeft() - canvasView(stack, {}, 1).centre;
+            camera.position += local / std::exp(m_previousU) - local / std::exp(m_u);
+        }
+        fitTowardsFloor(stack, camera);
+        return;
+    }
     const double span = m_settleTo - m_settleFrom;
     const double progress = std::abs(span) < ZoomEpsilon ? 1.0 : std::clamp((m_u - m_settleFrom) / span, 0.0, 1.0);
-    const QPointF target
-        = m_target == ZoomTarget::Workspace ? alignedCameraAt(stack, settleRow(stack, camera)) : restCamera(stack, m_settings.look);
+    const QPointF target = toWorkspace ? landingCamera(stack) : restCamera(stack, std::exp(uOverview()), focusedOn(stack.output));
     camera.position = camera.release + (target - camera.release) * progress;
 }
 
-ZoomFrame ZoomModel::stepStack(const WorkspaceStack &stack, const CameraStep &step)
+ZoomFrame ZoomModel::stepStack(const WorkspaceStack &stack, const CameraStep &step, Anim::Duration now)
 {
     OutputCamera &camera = m_cameras[stack.output];
-    if (m_phase == ZoomPhase::Rest) {
-        camera.valid = false;
-        return {m_u, step.z, step.t, derivedCamera(stack)};
+    if (m_phase == ZoomPhase::Rest && m_rest == RestKind::Workspace) {
+        camera = OutputCamera {};
+        return {m_u, step.z, step.t, landingCamera(stack)};
     }
     if (!camera.valid) {
-        camera.position = derivedCamera(stack);
+        camera.position = initialCamera(stack);
         camera.valid = true;
     }
-    if (m_phase == ZoomPhase::AwaitingKdeRest) {
-        camera.position = alignedCamera(stack);
-    } else if (m_phase == ZoomPhase::Direct) {
+    switch (m_phase) {
+    case ZoomPhase::Rest:
+        if (m_settledNow && m_settleKind == SettleKind::Overview && m_settleFrom > uOverview() + ZoomEpsilon) {
+            camera.position = restCamera(stack, std::exp(uOverview()), focusedOn(stack.output));
+        }
+        restCameraStep(stack, camera, now);
+        break;
+    case ZoomPhase::AwaitingKdeRest:
+        camera.position = alignedCamera(stack, stack.position);
+        break;
+    case ZoomPhase::Direct:
         directCamera(stack, camera, step);
-    } else if (m_phase == ZoomPhase::Settling) {
+        break;
+    case ZoomPhase::Settling:
         settleCamera(stack, camera);
+        break;
     }
-    camera.previousT = step.t;
-    return {m_u, step.z, step.t, camera.position};
+    return {m_u, step.z, step.t, shownCamera(stack, camera)};
 }
 
-void ZoomModel::updateCameras(const QList<WorkspaceStack> &stacks)
+void ZoomModel::updateCameras(const QList<WorkspaceStack> &stacks, Anim::Duration now)
 {
     const CameraStep step {bandT(m_u), std::exp(m_u), bandT(m_previousU), std::exp(m_previousU)};
     m_frames.clear();
     for (const WorkspaceStack &stack : stacks) {
-        m_frames.insert(stack.output, stepStack(stack, step));
+        m_frames.insert(stack.output, stepStack(stack, step, now));
     }
     m_settleFresh = false;
+    m_settledNow = false;
 }
 
 }

@@ -28,7 +28,7 @@ WorkspaceTransition WorkspaceTransition::withSwipe(WorkspaceSwipe gesture)
 double WorkspaceTransition::currentIndex() const
 {
     if (m_swipe) {
-        return m_swipe->currentIndex + (m_swipe->animation ? m_swipe->animation->value() : 0.0);
+        return m_swipe->currentIndex;
     }
     return m_animation ? m_animation->value() : 0.0;
 }
@@ -43,7 +43,7 @@ double WorkspaceTransition::targetIndex() const
 
 bool WorkspaceTransition::isAnimating() const
 {
-    return m_swipe ? m_swipe->animation.has_value() : m_animation.has_value();
+    return !m_swipe && m_animation.has_value();
 }
 
 bool WorkspaceTransition::isRunning() const
@@ -68,18 +68,9 @@ void WorkspaceTransition::offset(int delta)
     m_swipe->currentIndex += delta;
 }
 
-void WorkspaceSwipe::startAnimationFrom(double from, const Anim::Clock &clock, const Config::AnimationParams &config)
-{
-    const double current = animation ? animation->value() : 0.0;
-    animation = Anim::Animation(clock, from + current, 0.0, 0.0, config);
-}
-
 std::pair<double, double> WorkspaceSwipe::positionRange(std::size_t workspaceCount) const
 {
     const auto last = static_cast<double>(workspaceCount - 1);
-    if (!clampToRange) {
-        return {0.0, last};
-    }
     const double min = centerIndex > 0 ? static_cast<double>(centerIndex - 1) : 0.0;
     return {min, std::min(static_cast<double>(centerIndex + 1), last)};
 }

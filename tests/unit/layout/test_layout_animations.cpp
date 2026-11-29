@@ -148,16 +148,14 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(fixture);
     }
 
-    void overviewStateTogglesWithoutAnimating()
+    void overviewRequestsDoNotAnimateTheLayout()
     {
         Fixture fixture(animatedConfig());
         fixture.add();
         fixture.advance(2000);
-        fixture.engine().setOverviewOpen(true);
-        QVERIFY(fixture.engine().isOverviewOpen());
+        QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
         QVERIFY(!fixture.engine().isAnimating());
-        fixture.engine().setOverviewOpen(false);
-        QVERIFY(!fixture.engine().isOverviewOpen());
+        QVERIFY(fixture.perform(QStringLiteral("close-overview")).ok);
         QVERIFY(!fixture.engine().isAnimating());
         VERIFY_INVARIANTS(fixture);
     }

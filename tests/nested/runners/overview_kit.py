@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import sys
 import time
@@ -15,7 +16,6 @@ ROOT = Path(os.environ["KONVEYOR_TEST_ROOT"])
 SUPER = MODIFIER_CODES["Super"]
 CTRL = MODIFIER_CODES["Ctrl"]
 ZOOM_MODIFIERS = (SUPER, CTRL)
-OVERVIEW_ZOOM = 0.5
 KDE_STEP = 1.2
 QUIET_SECONDS = 0.6
 CENTER = (960, 540)
@@ -59,7 +59,7 @@ def frame_state(frame):
 
 
 def paint_state(paint):
-    return tuple(round(value, 3) for value in (*paint["scale"], *paint["translation"], *paint["clip"]))
+    return tuple(round(value, 3) for value in (*paint["scale"], *paint["translation"]))
 
 
 def quiet(timeout=20):
@@ -105,6 +105,7 @@ def rest_u(trace):
 
 def snapshot(name):
     return capture_workspace(str(ROOT / f"{name}.png"))
+
 
 
 def changed_fraction(first, second, rect=None, threshold=24):
@@ -191,11 +192,14 @@ def intersection(first, second):
 
 def shown_rects(trace):
     locals_, titles = trace_context()
+    screens = list(outputs().values())
     shown = {}
     for paint in rest_frame(trace)["windows"]:
         title = titles.get(paint["id"])
         if title in locals_:
-            shown[title] = intersection(seams.painted_rect(paint, locals_[title]), paint["clip"])
+            rect = seams.painted_rect(paint)
+            best = max((intersection(rect, screen) for screen in screens), key=lambda part: part[2] * part[3] if part else 0)
+            shown[title] = best
     return shown
 
 
@@ -203,9 +207,31 @@ def center(rect):
     return (rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
 
 
-def card_of(trace, title, output=(0.0, 0.0, 1920.0, 1080.0)):
-    locals_, titles = trace_context()
-    return seams.card_of(rest_frame(trace), title, locals_, titles, output)
+def empty_point(rects, margin=24, step=40):
+    screen = next(iter(outputs().values()))
+    for y in range(int(screen[1]) + 140, int(screen[1] + screen[3]) - 140, step):
+        for x in range(int(screen[0]) + 140, int(screen[0] + screen[2]) - 140, step):
+            if all(not rect or intersection((x - margin, y - margin, 2 * margin, 2 * margin), rect) is None for rect in rects.values()):
+                return x, y
+    return None
+
+
+def overview_u():
+    start_recording()
+    open_overview()
+    trace = finish_recording()
+    reset_to_workspace()
+    return rest_u(trace)
+
+
+def zoom_range(tile_height, gap, screen_height):
+    stride = tile_height + gap
+    return screen_height / (3 * stride + gap), screen_height / (2 * stride + gap)
+
+
+def u_within(value, tile_height, gap, screen_height, slack=0.02):
+    low, high = zoom_range(tile_height, gap, screen_height)
+    return math.log(low) - slack <= value <= math.log(high) + slack
 
 
 def open_overview():

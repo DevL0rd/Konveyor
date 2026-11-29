@@ -146,8 +146,8 @@ bool KonveyorEffect::metaHoldStageAllowed() const
 bool KonveyorEffect::peekBlocked() const
 {
     const KWin::Window *active = KWin::workspace()->activeWindow();
-    return !d->config.config().experiments.peekDesktop.enabled || readEngine().isOverviewOpen()
-        || KWin::effects->hasActiveFullScreenEffect() || KWin::waylandServer()->isScreenLocked() || (active && active->isFullScreen());
+    return !d->config.config().experiments.peekDesktop.enabled || overviewShown() || KWin::effects->hasActiveFullScreenEffect()
+        || KWin::waylandServer()->isScreenLocked() || (active && active->isFullScreen());
 }
 
 void KonveyorEffect::beginPeek()

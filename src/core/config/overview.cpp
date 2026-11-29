@@ -19,11 +19,6 @@ void decodeOverviewKeys(const Kdl::Node &node, Overview &overview, bool &on, boo
 {
     NodeTable table;
     addToggleHandlers(table, on, off);
-    table.insert(QStringLiteral("zoom"), [&overview](const Kdl::Node &child) { overview.zoom = boundedFraction(child, 0.1, 0.9); });
-    table.insert(
-        QStringLiteral("card-gap"), [&overview](const Kdl::Node &child) { overview.cardGap = numberArgument(child, Range {0, 65535}); });
-    table.insert(QStringLiteral("card-radius"),
-        [&overview](const Kdl::Node &child) { overview.cardRadius = numberArgument(child, Range {0, 65535}); });
     table.insert(QStringLiteral("backdrop-dim"),
         [&overview](const Kdl::Node &child) { overview.backdropDim = numberArgument(child, Range {0, 1}); });
     table.insert(QStringLiteral("offscreen-indicators"),

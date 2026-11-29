@@ -8,10 +8,7 @@ namespace Konveyor::Config
 struct Overview
 {
     bool enabled = true;
-    double zoom = 0.5;
-    double cardGap = 48;
-    double cardRadius = 12;
-    double backdropDim = 0.4;
+    double backdropDim = 0.2;
     bool offscreenIndicators = true;
     bool operator==(const Overview &) const = default;
 };

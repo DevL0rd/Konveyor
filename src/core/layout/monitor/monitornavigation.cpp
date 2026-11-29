@@ -3,7 +3,6 @@
 #include "layout/common/geometry.h"
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 namespace Konveyor::Layout
@@ -46,23 +45,11 @@ bool Monitor::wrapsWorkspaces() const
 
 void Monitor::switchWorkspaceUp()
 {
-    const WorkspaceSwipe *gesture = m_transition ? m_transition->swipe() : nullptr;
-    if (gesture && gesture->edgeScrollLastTime) {
-        const double value = std::clamp(std::ceil(gesture->currentIndex) - 1.0, 0.0, static_cast<double>(m_workspaces.size() - 1));
-        activateWorkspace(static_cast<std::size_t>(value));
-        return;
-    }
     activateWorkspace(workspaceAbove());
 }
 
 void Monitor::switchWorkspaceDown()
 {
-    const WorkspaceSwipe *gesture = m_transition ? m_transition->swipe() : nullptr;
-    if (gesture && gesture->edgeScrollLastTime) {
-        const double value = std::clamp(std::floor(gesture->currentIndex) + 1.0, 0.0, static_cast<double>(m_workspaces.size() - 1));
-        activateWorkspace(static_cast<std::size_t>(value));
-        return;
-    }
     activateWorkspace(workspaceBelow());
 }
 
@@ -243,10 +230,9 @@ void Monitor::moveWorkspaceDown()
     if (m_options->layout.fixedWorkspaceCount == 0 && newIndex == m_workspaces.size() - 1) {
         appendEmptyWorkspace();
     }
-    if (m_options->layout.fixedWorkspaceCount == 0 && m_options->layout.emptyWorkspaceAboveFirst && m_activeWorkspaceIndex == 0) {
-        if (prependEmptyWorkspace()) {
-            newIndex += 1;
-        }
+    if (m_options->layout.fixedWorkspaceCount == 0 && m_options->layout.emptyWorkspaceAboveFirst && m_activeWorkspaceIndex == 0
+        && prependEmptyWorkspace()) {
+        newIndex += 1;
     }
 
     const auto previous = m_previousWorkspaceId;
@@ -266,10 +252,9 @@ void Monitor::moveWorkspaceUp()
     if (m_options->layout.fixedWorkspaceCount == 0 && m_activeWorkspaceIndex == m_workspaces.size() - 1) {
         appendEmptyWorkspace();
     }
-    if (m_options->layout.fixedWorkspaceCount == 0 && m_options->layout.emptyWorkspaceAboveFirst && newIndex == 0) {
-        if (prependEmptyWorkspace()) {
-            newIndex += 1;
-        }
+    if (m_options->layout.fixedWorkspaceCount == 0 && m_options->layout.emptyWorkspaceAboveFirst && newIndex == 0
+        && prependEmptyWorkspace()) {
+        newIndex += 1;
     }
 
     const auto previous = m_previousWorkspaceId;

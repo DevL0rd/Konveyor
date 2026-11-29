@@ -1,6 +1,5 @@
-#include "overview/minimaphint.h"
+#include "overview/textpill.h"
 
-#include "config/loader.h"
 #include "config/log.h"
 
 #include <effect/effecthandler.h>
@@ -24,50 +23,37 @@ namespace
 constexpr double kPaddingX = 10;
 constexpr double kPaddingY = 5;
 
-QFont hintFont()
+QFont pillFont()
 {
     return QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont);
 }
 
-bool opensOverview(const Config::Bind &bind)
+}
+
+QSizeF textPillSize(const QString &text)
 {
-    return bind.trigger == Config::BindTrigger::Key
-        && (bind.action.name == QLatin1String("toggle-overview") || bind.action.name == QLatin1String("open-overview"));
+    const QFontMetricsF metrics(pillFont());
+    return QSizeF(std::ceil(metrics.horizontalAdvance(text) + 2 * kPaddingX), std::ceil(metrics.height() + 2 * kPaddingY));
 }
 
-}
+TextPill::TextPill() = default;
 
-QString minimapHintText(const Config::Config &config)
-{
-    const auto bind = std::ranges::find_if(config.binds, opensOverview);
-    if (bind == config.binds.cend()) {
-        return QStringLiteral("Click for overview");
-    }
-    return QStringLiteral("%1  Overview").arg(Config::bindKeyLabel(*bind));
-}
-
-MinimapHint::MinimapHint() = default;
-
-MinimapHint::~MinimapHint()
+TextPill::~TextPill()
 {
     release();
 }
 
-void MinimapHint::setLook(const MinimapHintLook &look)
+void TextPill::setLook(const TextPillLook &look)
 {
     if (look == m_look) {
         return;
     }
     release();
-    if (look.text != m_look.text) {
-        qCInfo(lcKonveyor) << "konveyor: the minimap hint reads" << look.text;
-    }
     m_look = look;
-    const QFontMetricsF metrics(hintFont());
-    m_size = QSizeF(std::ceil(metrics.horizontalAdvance(look.text) + 2 * kPaddingX), std::ceil(metrics.height() + 2 * kPaddingY));
+    m_size = textPillSize(look.text);
 }
 
-KWin::GLTexture *MinimapHint::texture(double scale)
+KWin::GLTexture *TextPill::texture(double scale)
 {
     const auto found = m_textures.find(scale);
     if (found != m_textures.end()) {
@@ -75,7 +61,7 @@ KWin::GLTexture *MinimapHint::texture(double scale)
     }
     const QSize pixels(static_cast<int>(std::ceil(m_size.width() * scale)), static_cast<int>(std::ceil(m_size.height() * scale)));
     if (pixels.isEmpty()) {
-        qCWarning(lcKonveyor) << "minimap hint has no size for" << m_look.text;
+        qCWarning(lcKonveyor) << "konveyor: a text pill has no size for" << m_look.text;
         return nullptr;
     }
     QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
@@ -90,13 +76,13 @@ KWin::GLTexture *MinimapHint::texture(double scale)
         painter.setPen(Qt::NoPen);
         painter.setBrush(m_look.background);
         painter.drawRoundedRect(rect, radius, radius);
-        painter.setFont(hintFont());
+        painter.setFont(pillFont());
         painter.setPen(m_look.foreground);
         painter.drawText(rect, Qt::AlignCenter, m_look.text);
     }
     std::unique_ptr<KWin::GLTexture> texture = KWin::GLTexture::upload(image);
     if (!texture) {
-        qCWarning(lcKonveyor) << "minimap hint texture upload failed for" << m_look.text;
+        qCWarning(lcKonveyor) << "konveyor: a text pill texture upload failed for" << m_look.text;
         return nullptr;
     }
     texture->setFilter(GL_LINEAR);
@@ -104,7 +90,7 @@ KWin::GLTexture *MinimapHint::texture(double scale)
     return m_textures.insert_or_assign(scale, std::move(texture)).first->second.get();
 }
 
-void MinimapHint::release()
+void TextPill::release()
 {
     if (m_textures.empty()) {
         return;

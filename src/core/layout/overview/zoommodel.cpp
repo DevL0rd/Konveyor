@@ -10,8 +10,6 @@ namespace Konveyor::Layout
 ZoomSettings zoomSettingsFrom(const Config::Config &config)
 {
     ZoomSettings settings;
-    settings.overviewZoom = config.overview.zoom;
-    settings.look = {config.overview.cardGap, config.overview.cardRadius, config.overview.backdropDim};
     settings.magnifier = config.zoom.magnifier;
     settings.touchpadSpeed = config.zoom.touchpadSpeed;
     settings.spring = config.animations.overviewZoom;
@@ -24,9 +22,19 @@ ZoomModel::ZoomModel(const Anim::Clock &clock, const ZoomSettings &settings)
     , m_settings(settings)
 { }
 
+double ZoomModel::uOverview() const
+{
+    return m_limits ? std::log(m_limits->overview) : 0.0;
+}
+
+double ZoomModel::uFloor() const
+{
+    return m_limits ? std::log(m_limits->floor) : 0.0;
+}
+
 double ZoomModel::bandT(double u) const
 {
-    return std::clamp(u / uOverview(), 0.0, 1.0);
+    return m_limits ? std::clamp(u / uOverview(), 0.0, 1.0) : 0.0;
 }
 
 double ZoomModel::rubberAbove(double over) const
@@ -36,7 +44,15 @@ double ZoomModel::rubberAbove(double over) const
 
 double ZoomModel::rubberBelow(double under) const
 {
-    return uOverview() - m_settings.rubberStrength * std::log(1.0 + 4.0 * std::max(under, 0.0));
+    return uFloor() - m_settings.rubberStrength * std::log(1.0 + 4.0 * std::max(under, 0.0));
+}
+
+double ZoomModel::kdeStepLog() const
+{
+    if (!(m_kdeStep > 1.0)) {
+        throw std::invalid_argument("zooming the overview by wheel needs a KDE Zoom step above 1");
+    }
+    return std::log(m_kdeStep);
 }
 
 ZoomState ZoomModel::state() const
@@ -44,9 +60,14 @@ ZoomState ZoomModel::state() const
     return {m_u, std::exp(m_u), bandT(m_u), m_phase, m_target, std::exp(m_kdeLog)};
 }
 
+std::optional<ZoomLimits> ZoomModel::limits() const
+{
+    return m_limits;
+}
+
 bool ZoomModel::isActive() const
 {
-    return m_phase != ZoomPhase::Rest || m_u < -ZoomEpsilon || std::abs(m_carry) > ZoomEpsilon;
+    return m_phase != ZoomPhase::Rest || m_u < -ZoomEpsilon || std::abs(m_carry) > ZoomEpsilon || m_pendingLanding || animating();
 }
 
 std::optional<ZoomFrame> ZoomModel::frame(const QString &output) const
@@ -60,13 +81,9 @@ std::vector<double> ZoomModel::takeMagnifierTargets()
     return std::exchange(m_kdeOut, {});
 }
 
-std::optional<ReturnWorkspace> ZoomModel::takeReturnToActivate()
+std::optional<ReturnWorkspace> ZoomModel::takeLanding()
 {
-    if (m_returnReported || !m_return) {
-        return std::nullopt;
-    }
-    m_returnReported = true;
-    return m_return;
+    return std::exchange(m_pendingLanding, std::nullopt);
 }
 
 void ZoomModel::adoptKde(const KdeState &kde)
@@ -81,19 +98,27 @@ void ZoomModel::adoptKde(const KdeState &kde)
     m_kdeBusy = kde.active;
 }
 
+void ZoomModel::setFocus(const ZoomFocus &focus)
+{
+    m_focus = focus;
+}
+
+void ZoomModel::setFocusedWindows(const QHash<QString, WindowId> &focused)
+{
+    m_focusedWindows = focused;
+}
+
 void ZoomModel::setSettings(const ZoomSettings &settings, Anim::Duration now)
 {
     m_settings = settings;
     if (m_phase == ZoomPhase::Settling) {
-        startSettle(m_target, m_spring ? m_spring->velocityAt(now) : 0.0, now);
-    } else if (m_phase == ZoomPhase::Rest && m_rest == RestKind::Overview) {
-        m_u = uOverview();
+        startSettle(m_settleKind, m_settleValue, m_spring ? m_spring->velocityAt(now) : 0.0, now);
     }
 }
 
 void ZoomModel::setReturn(const ReturnWorkspace &target)
 {
-    m_explicitReturn = target;
+    m_explicitLanding = target;
 }
 
 void ZoomModel::reset()
@@ -108,46 +133,98 @@ void ZoomModel::reset()
     m_spring.reset();
     m_cameras.clear();
     m_frames.clear();
-    m_explicitReturn.reset();
-    m_return.reset();
-    m_returnChosen = false;
-    m_returnReported = true;
+    m_explicitLanding.reset();
+    m_chosenLanding.reset();
+    m_pendingLanding.reset();
+    m_pointerLanding = false;
+    m_deferred.clear();
+    m_focus = {};
     m_kdeOut.clear();
 }
 
-void ZoomModel::startSettle(ZoomTarget target, double velocity, Anim::Duration now)
+bool ZoomModel::defer(std::function<void()> operation)
 {
-    m_target = target;
+    if (m_limits) {
+        return false;
+    }
+    m_deferred.push_back(std::move(operation));
+    return true;
+}
+
+void ZoomModel::refreshLimits(const QList<WorkspaceStack> &stacks)
+{
+    if (m_focus.output.isEmpty()) {
+        if (!m_deferred.empty() || m_phase != ZoomPhase::Rest || m_u != 0.0) {
+            throw std::logic_error("the zoom has no focused output: call setFocus before zooming");
+        }
+        return;
+    }
+    m_limits = zoomLimits(stacks, m_focus.output);
+    std::vector<std::function<void()>> operations = std::exchange(m_deferred, {});
+    for (const std::function<void()> &operation : operations) {
+        operation();
+    }
+}
+
+double ZoomModel::settleTarget(SettleKind kind, double value) const
+{
+    switch (kind) {
+    case SettleKind::Workspace:
+        return 0.0;
+    case SettleKind::Overview:
+        return uOverview();
+    case SettleKind::Floor:
+        return uFloor();
+    case SettleKind::Value:
+        return value;
+    }
+    return 0.0;
+}
+
+void ZoomModel::startSettle(SettleKind kind, double value, double velocity, Anim::Duration now)
+{
+    m_settleKind = kind;
+    m_settleValue = value;
+    m_target = kind == SettleKind::Workspace ? ZoomTarget::Workspace : ZoomTarget::Overview;
     m_settleFrom = m_u;
-    m_settleTo = target == ZoomTarget::Overview ? uOverview() : 0.0;
+    m_settleTo = settleTarget(kind, value);
     m_settleFresh = true;
+    if (m_settleTo < -ZoomEpsilon) {
+        m_chosenLanding.reset();
+    }
+    m_phase = ZoomPhase::Settling;
     if (!m_settings.animate || std::abs(m_settleTo - m_u) < ZoomEpsilon) {
         m_spring.reset();
-        m_phase = ZoomPhase::Settling;
         m_u = m_settleTo;
-        finishRest(target);
+        finishRest();
         return;
     }
     m_lastTime = std::max(m_lastTime, now);
     m_spring = Anim::Animation(m_clock, m_u, m_settleTo, velocity, m_settings.spring);
-    m_phase = ZoomPhase::Settling;
 }
 
-void ZoomModel::finishRest(ZoomTarget target)
+void ZoomModel::finishRest()
 {
     m_phase = ZoomPhase::Rest;
-    m_target = target;
     m_spring.reset();
-    m_u = target == ZoomTarget::Overview ? uOverview() : 0.0;
-    m_rest = target == ZoomTarget::Overview ? RestKind::Overview : RestKind::Workspace;
-    if (target == ZoomTarget::Workspace) {
-        m_cameras.clear();
-        m_explicitReturn.reset();
-    }
+    m_u = m_settleTo;
+    m_settledNow = true;
+    restHere();
+}
+
+void ZoomModel::restHere()
+{
+    m_phase = ZoomPhase::Rest;
+    m_rest = std::abs(m_u) < ZoomEpsilon ? RestKind::Workspace : RestKind::Overview;
+    m_u = m_rest == RestKind::Workspace ? 0.0 : m_u;
+    m_target = m_rest == RestKind::Workspace ? ZoomTarget::Workspace : ZoomTarget::Overview;
 }
 
 void ZoomModel::zoomTo(ZoomTarget target, Anim::Duration now)
 {
+    if (defer([this, target, now] { zoomTo(target, now); })) {
+        return;
+    }
     if (m_phase == ZoomPhase::Direct || m_phase == ZoomPhase::AwaitingKdeRest) {
         m_phase = ZoomPhase::Rest;
         m_releasedOutward = false;
@@ -158,28 +235,76 @@ void ZoomModel::zoomTo(ZoomTarget target, Anim::Duration now)
         return;
     }
     if (target == ZoomTarget::Workspace && (m_phase != ZoomPhase::Settling || m_target != ZoomTarget::Workspace)) {
-        m_returnChosen = false;
+        m_chosenLanding.reset();
+        m_pointerLanding = false;
     }
     const double velocity = m_spring ? m_spring->velocityAt(now) : 0.0;
-    startSettle(target, velocity, now);
+    startSettle(target == ZoomTarget::Overview ? SettleKind::Overview : SettleKind::Workspace, 0.0, velocity, now);
 }
 
 void ZoomModel::stepSettle(Anim::Duration now)
 {
-    if (m_phase != ZoomPhase::Settling) {
-        return;
-    }
-    if (!m_spring) {
+    if (m_phase != ZoomPhase::Settling || !m_spring) {
         return;
     }
     if (m_spring->isFinished() && m_clock.now() >= now) {
-        m_u = m_settleTo;
-        finishRest(m_target);
+        finishRest();
         return;
     }
     m_u = m_spring->valueAt(now);
     if (m_spring->isFinished()) {
-        finishRest(m_target);
+        finishRest();
+    }
+}
+
+void ZoomModel::conformToLimits(Anim::Duration now)
+{
+    if (m_phase == ZoomPhase::Rest && m_rest == RestKind::Overview) {
+        if (m_u > uOverview() + ZoomEpsilon) {
+            m_u = uOverview();
+        } else if (m_u < uFloor() - ZoomEpsilon) {
+            startSettle(SettleKind::Floor, 0.0, 0.0, now);
+        }
+        return;
+    }
+    const bool bound = m_settleKind == SettleKind::Overview || m_settleKind == SettleKind::Floor;
+    if (m_phase == ZoomPhase::Settling && bound && std::abs(settleTarget(m_settleKind, 0.0) - m_settleTo) > ZoomEpsilon) {
+        startSettle(m_settleKind, 0.0, m_spring ? m_spring->velocityAt(now) : 0.0, now);
+    }
+}
+
+void ZoomModel::resolveLanding(const QList<WorkspaceStack> &stacks)
+{
+    if (m_phase != ZoomPhase::Rest || m_rest != RestKind::Workspace || m_pendingLanding) {
+        return;
+    }
+    const std::optional<ReturnWorkspace> landing = m_explicitLanding ? m_explicitLanding : m_chosenLanding;
+    m_explicitLanding.reset();
+    m_chosenLanding.reset();
+    m_pointerLanding = false;
+    if (!landing) {
+        return;
+    }
+    const auto stack = std::ranges::find(stacks, landing->output, &WorkspaceStack::output);
+    if (stack == stacks.cend() || landing->row < 0 || landing->row >= stack->workspaces.size()) {
+        throw std::invalid_argument(
+            "the zoom landing row " + std::to_string(landing->row) + " does not exist on " + landing->output.toStdString());
+    }
+    if (landing->row != stack->activeIndex - 1) {
+        m_pendingLanding = landing;
+    }
+}
+
+void ZoomModel::choosePointerLanding(const QList<WorkspaceStack> &stacks)
+{
+    if (!m_pointerLanding) {
+        return;
+    }
+    m_pointerLanding = false;
+    const auto camera = m_cameras.constFind(m_focus.output);
+    const auto stack = std::ranges::find(stacks, m_focus.output, &WorkspaceStack::output);
+    if (!m_chosenLanding && camera != m_cameras.constEnd() && camera->valid && stack != stacks.cend()) {
+        chooseLanding(*stack, camera->position, std::exp(m_previousU));
     }
 }
 
@@ -187,8 +312,14 @@ void ZoomModel::evaluate(Anim::Duration now, const QList<WorkspaceStack> &stacks
 {
     now = std::max(now, m_lastTime);
     m_lastTime = now;
+    refreshLimits(stacks);
+    if (m_limits) {
+        conformToLimits(now);
+    }
+    choosePointerLanding(stacks);
     stepSettle(now);
-    updateCameras(stacks);
+    resolveLanding(stacks);
+    updateCameras(stacks, now);
     m_previousU = m_u;
 }
 

@@ -27,49 +27,10 @@ class TestLayoutMonitorEdges : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void edgeScrollingSwitchesToTheWorkspaceBeyondTheGesture()
+    void workspaceSwipesStayWithinOneWorkspaceOfTheStart()
     {
         MonitorKit kit;
         kit.add(0);
-        kit.monitor.switchWorkspace(1);
-        kit.add(1);
-        kit.monitor.switchWorkspace(1);
-        kit.monitor.overviewOpen = true;
-        kit.monitor.beginEdgeScroll();
-        kit.monitor.switchWorkspaceUp();
-        QCOMPARE(kit.monitor.activeWorkspaceIndex(), std::size_t(0));
-        kit.monitor.switchWorkspaceDown();
-        QCOMPARE(kit.monitor.activeWorkspaceIndex(), std::size_t(1));
-        kit.monitor.endEdgeScroll();
-    }
-
-    void edgeScrollingReactsToThePointerAtTheEdges()
-    {
-        MonitorKit kit;
-        kit.add(0);
-        kit.monitor.overviewOpen = true;
-        QVERIFY(!kit.monitor.edgeScrollBy(QPointF(100, 0), 1000.0));
-        kit.monitor.beginEdgeScroll();
-        const double height = kit.area.workingArea.height();
-        for (const QPointF pos : {QPointF(100, 0), QPointF(100, height), QPointF(100, height / 2), QPointF(-5, 0), QPointF(5000, 0)}) {
-            kit.clock.setRawNow(kit.clock.rawNow() + std::chrono::seconds(1));
-            kit.monitor.edgeScrollBy(pos, 1000.0);
-            kit.clock.setRawNow(kit.clock.rawNow() + std::chrono::seconds(1));
-            kit.monitor.edgeScrollBy(pos, 1000.0);
-        }
-        QVERIFY(!kit.monitor.updateWorkspaceSwipe(10.0, kit.clock.rawNow(), true).has_value());
-        kit.monitor.endEdgeScroll();
-        kit.monitor.endEdgeScroll();
-    }
-
-    void workspaceSwipesIgnoreUpdatesDuringEdgeScrolling()
-    {
-        MonitorKit kit;
-        kit.add(0);
-        kit.monitor.overviewOpen = true;
-        kit.monitor.beginEdgeScroll();
-        QVERIFY(!kit.monitor.updateWorkspaceSwipe(10.0, kit.clock.rawNow(), false).has_value());
-        kit.monitor.endEdgeScroll();
         kit.monitor.beginWorkspaceSwipe(false);
         QVERIFY(kit.monitor.updateWorkspaceSwipe(40.0, kit.clock.rawNow(), false).has_value());
         QVERIFY(kit.monitor.endWorkspaceSwipe(std::nullopt));

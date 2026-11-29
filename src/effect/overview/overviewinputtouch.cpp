@@ -6,15 +6,15 @@
 #include <QLineF>
 #include <QStyleHints>
 
-#include <cmath>
-
 namespace Konveyor
 {
 
 void OverviewInteraction::dropTouch()
 {
+    if (m_touch && m_touch->panning) {
+        m_controls.releasePan();
+    }
     m_touch.reset();
-    endSwipes();
 }
 
 bool OverviewInteraction::touchDown(qint32 id, const QPointF &position, qint64 timestampMs)
@@ -31,11 +31,11 @@ bool OverviewInteraction::touchDown(qint32 id, const QPointF &position, qint64 t
         return true;
     }
     m_touches.insert(id);
-    if (host().gestures.touchDown(id, position, timestampMs, hit->output)) {
-        host().changeEngine();
+    if (host().gestures.touchDown(id, position, timestampMs, hit->output, Layout::TouchScope::Overview)) {
+        host().scheduleFlush();
     }
     if (first) {
-        m_touch = Touch {id, position, position, *hit, std::nullopt};
+        m_touch = Touch {id, position, position, *hit, false};
     } else {
         dropTouch();
     }
@@ -48,10 +48,10 @@ bool OverviewInteraction::touchMotion(qint32 id, const QPointF &position, qint64
         return false;
     }
     if (host().gestures.touchMotion(id, position, timestampMs)) {
-        host().changeEngine();
+        host().scheduleFlush();
         dropTouch();
     } else if (m_touch && m_touch->id == id) {
-        touchPanTo(*m_touch, position, timestampMs);
+        touchPanTo(*m_touch, position);
     }
     return true;
 }
@@ -63,12 +63,12 @@ bool OverviewInteraction::touchUp(qint32 id, qint64 timestampMs)
     }
     const bool routed = host().gestures.touchUp(id, timestampMs);
     if (routed) {
-        host().changeEngine();
+        host().scheduleFlush();
     }
     if (m_touch && m_touch->id == id) {
         const Touch touch = *m_touch;
         dropTouch();
-        if (!touch.axis && !routed) {
+        if (!touch.panning && !routed) {
             click(touch.hit);
         }
     }
@@ -81,25 +81,20 @@ void OverviewInteraction::touchCancel()
     m_touches.clear();
 }
 
-void OverviewInteraction::touchPanTo(Touch &touch, const QPointF &position, qint64 timestampMs)
+void OverviewInteraction::touchPanTo(Touch &touch, const QPointF &position)
 {
-    if (!touch.axis) {
-        if (QLineF(touch.start, position).length() < QGuiApplication::styleHints()->startDragDistance()) {
+    if (!touch.panning) {
+        if (touch.hit.kind == HitKind::Chevron
+            || QLineF(touch.start, position).length() < QGuiApplication::styleHints()->startDragDistance()) {
             return;
         }
-        const QPointF travel = position - touch.start;
-        const Axis axis = std::abs(travel.x()) >= std::abs(travel.y()) ? Axis::Horizontal : Axis::Vertical;
-        const std::optional<StackPick> pick = m_hits.pickOf(touch.hit.output);
-        if (!pick) {
-            return;
-        }
-        beginSwipe(axis, *pick, touch.hit.row, swipeScale(axis, *pick));
-        touch.axis = axis;
+        m_follow.reset();
+        touch.panning = true;
         touch.last = touch.start;
     }
     const QPointF delta = position - touch.last;
     touch.last = position;
-    feedSwipe(*touch.axis, -(*touch.axis == Axis::Horizontal ? delta.x() : delta.y()), timestampMs);
+    m_controls.pan(touch.hit.output, delta);
 }
 
 }

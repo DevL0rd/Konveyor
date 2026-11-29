@@ -292,22 +292,19 @@ monitor-profile "portrait" {
 
 ## Overview and minimap
 
-`overview` shows every workspace of every monitor stacked in place, with live windows, like niri's overview. It is one continuous zoom: opening it with <kbd>Meta</kbd>+<kbd>W</kbd> (the shipped `Mod+W { toggle-overview; }` bind), a hot corner, a tap, KDE's own Overview screen edge or touchpad swipe, or the Overview action of a Plasma widget zooms the workspaces out smoothly, and closing it zooms back into the workspace you pick. While `overview` is on, those KDE entries open this overview instead of KDE's; `off` hands them back. The Meta+G grid of every desktop stays KDE's.
+`overview` is the whole desktop zoomed out over one wallpaper: every window of every workspace on every monitor at its real place and size, workspaces as rows one window gap apart, with no boxes or frames around them. It is one continuous zoom: opening it with <kbd>Meta</kbd>+<kbd>W</kbd> (the shipped `Mod+W { toggle-overview; }` bind), a hot corner, a tap, KDE's own Overview screen edge or touchpad swipe, or the Overview action of a Plasma widget zooms out smoothly, and zooming back in lands in the workspace under the pointer. Inside it you can keep zooming out until every window shows, pan by dragging empty space, scrolling or the wheel, and move window by window with the arrow keys. Nothing real changes until you act: clicking a window, dropping a dragged window or zooming into a row. While `overview` is on, those KDE entries open this overview instead of KDE's; `off` hands them back. The Meta+G grid of every desktop stays KDE's.
 
 ```kdl
 overview {
     on
-    zoom 0.5
-    card-gap 48
-    card-radius 12
-    backdrop-dim 0.4
+    backdrop-dim 0.2
     offscreen-indicators true
 }
 ```
 
-`zoom` is the size of the workspaces at rest, from 0.1 to 0.9. `card-gap` is the extra space between workspaces in logical pixels at full zoom, `card-radius` rounds their corners, `backdrop-dim` darkens the wallpaper around them (0 to 1) and `offscreen-indicators` marks windows scrolled out of a card's view.
+`backdrop-dim` darkens the wallpaper (0 to 1) and `offscreen-indicators` marks the sides of the screen where windows continue past the edge.
 
-`minimap` shows the workspaces small in the bottom right of every screen while you hold <kbd>Meta</kbd> on its own for `delay-ms` (200 by default). Clicking it expands it into the overview in one motion. A tap of <kbd>Meta</kbd> still opens the launcher; a longer hold that showed the minimap does not. Another key before the delay, such as <kbd>Meta</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, cancels it, and it never shows over a fullscreen window. While `peek-desktop` is on, `delay-ms` must not exceed its `delay-ms`, because both start from the same <kbd>Meta</kbd> hold.
+`minimap` shows the same canvas as a true miniature, every window of every workspace on every screen and no workspace sections, in the bottom right of every screen while you hold <kbd>Meta</kbd> on its own for `delay-ms` (200 by default). Clicking it expands it into the overview in one motion. A tap of <kbd>Meta</kbd> still opens the launcher; a longer hold that showed the minimap does not. Another key before the delay, such as <kbd>Meta</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, cancels it, and it never shows over a fullscreen window. While `peek-desktop` is on, `delay-ms` must not exceed its `delay-ms`, because both start from the same <kbd>Meta</kbd> hold.
 
 ```kdl
 minimap {

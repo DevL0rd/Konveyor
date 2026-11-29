@@ -48,6 +48,8 @@ public:
     bool isActive() const override;
     bool borderActivated(KWin::ElectricBorder border) override;
     void prePaintScreen(KWin::ScreenPrePaintData &data) override;
+    bool paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask,
+        const KWin::Region &deviceRegion, KWin::LogicalOutput *screen) override;
     void postPaintScreen() override;
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data) override;
     PaintWindowResult paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w,
@@ -103,8 +105,8 @@ private:
     bool handleTouchUp(qint32 id, qint64 timestampMs);
     bool holdsToDecide(Layout::WindowId id, int phase);
     void decidePendingTouchMove(qint64 timestampMs);
-    void showKdeOverview(bool open);
-    void connectOverviewSync();
+    void requestOverview(Layout::OverviewRequest request);
+    bool overviewShown() const;
     void startOverview();
     void connectOverviewLifecycle();
     void followActiveWindow();

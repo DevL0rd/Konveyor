@@ -77,7 +77,6 @@ private Q_SLOTS:
     {
         Fixture fixture(fixedConfig(2));
         const auto id = fixture.add();
-        fixture.engine().setOverviewOpen(true);
         QVERIFY(startMove(fixture, id, QPointF(300, 1134)));
         fixture.engine().endWindowDrag();
         fixture.settle();

@@ -53,8 +53,8 @@ def titles_by_id():
     return {window["id"]: window["title"] for window in konveyor_windows()}
 
 
-def painted_rect(paint, local):
-    x, y, width, height = local
+def painted_rect(paint):
+    x, y, width, height = paint["frame"]
     return (x + paint["translation"][0], y + paint["translation"][1], width * paint["scale"][0], height * paint["scale"][1])
 
 
@@ -63,7 +63,7 @@ def painted(frame, locals_, titles):
     for paint in frame["windows"]:
         title = titles.get(paint["id"])
         if title in locals_:
-            rects[title] = painted_rect(paint, locals_[title])
+            rects[title] = painted_rect(paint)
     return rects
 
 
@@ -79,9 +79,18 @@ def speed_bound(frame_pair, peak_speed):
     return peak_speed * max(interval, FRAME_PERIOD_MS) + 1.0
 
 
+def view_pairs(trace):
+    last = {}
+    for frame in trace:
+        earlier = last.get(frame["view"])
+        if earlier is not None:
+            yield earlier, frame
+        last[frame["view"]] = frame
+
+
 def jumps(trace, locals_, titles, peak_speed):
     found = []
-    for earlier, later in zip(trace, trace[1:]):
+    for earlier, later in view_pairs(trace):
         before = painted(earlier, locals_, titles)
         after = painted(later, locals_, titles)
         bound = speed_bound((earlier, later), peak_speed)
@@ -92,28 +101,25 @@ def jumps(trace, locals_, titles, peak_speed):
     return found
 
 
-def observed_peak_speed(trace, locals_, titles):
-    peak = 0.0
-    for earlier, later in zip(trace, trace[1:]):
-        interval = later["time_ms"] - earlier["time_ms"]
-        if interval <= 0:
-            continue
-        before = painted(earlier, locals_, titles)
-        after = painted(later, locals_, titles)
-        for title in before.keys() & after.keys():
-            peak = max(peak, corner_travel(before[title], after[title]) / interval)
-    return peak
-
-
 def total_travel(trace, locals_, titles):
-    first = painted(trace[0], locals_, titles)
-    last = painted(trace[-1], locals_, titles)
-    return max((corner_travel(first[title], last[title]) for title in first.keys() & last.keys()), default=0.0)
+    ends = {}
+    for frame in trace:
+        for title, rect in painted(frame, locals_, titles).items():
+            ends.setdefault((frame["view"], title), [rect, rect])[1] = rect
+    return max((corner_travel(first, last) for first, last in ends.values()), default=0.0)
+
+
+def log_zoom_factor(trace):
+    zooms = [frame["z"] for frame in trace]
+    high, low = max(zooms, default=1.0), min(zooms, default=1.0)
+    if high - low < 1e-6:
+        return 1.0
+    return max(1.0, math.log(high / low) * high / (high - low))
 
 
 def spring_peak_speed(trace, locals_, titles, stiffness=STIFFNESS):
     omega = math.sqrt(stiffness)
-    return RETARGET_MARGIN * omega / math.e * total_travel(trace, locals_, titles) / 1000.0
+    return RETARGET_MARGIN * log_zoom_factor(trace) * omega / math.e * total_travel(trace, locals_, titles) / 1000.0
 
 
 def u_series(trace):
@@ -157,19 +163,3 @@ def scales(frame, titles):
 def same_scale(frame, titles, tolerance=1e-3):
     values = list(scales(frame, titles).values())
     return bool(values) and max(values) - min(values) <= tolerance
-
-
-def mapped_rect(paint, local, rect):
-    origin_x, origin_y = local[0], local[1]
-    sx, sy = paint["scale"]
-    tx, ty = paint["translation"]
-    left = origin_x + (rect[0] - origin_x) * sx + tx
-    top = origin_y + (rect[1] - origin_y) * sy + ty
-    return (left, top, rect[2] * sx, rect[3] * sy)
-
-
-def card_of(frame, title, locals_, titles, output):
-    for paint in frame["windows"]:
-        if titles.get(paint["id"]) == title:
-            return mapped_rect(paint, locals_[title], output)
-    return None

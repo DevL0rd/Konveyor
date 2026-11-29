@@ -20,8 +20,8 @@ void TestSettingsOverviewValues::defaults()
 {
     const QVariantMap values = globalValues(Config::Config());
     QCOMPARE(values.value(QStringLiteral("overview")).toMap(),
-        (QVariantMap {{QStringLiteral("enabled"), true}, {QStringLiteral("zoom"), 0.5}, {QStringLiteral("card-gap"), 48.0},
-            {QStringLiteral("card-radius"), 12.0}, {QStringLiteral("backdrop-dim"), 0.4}, {QStringLiteral("offscreen-indicators"), true}}));
+        (QVariantMap {
+            {QStringLiteral("enabled"), true}, {QStringLiteral("backdrop-dim"), 0.2}, {QStringLiteral("offscreen-indicators"), true}}));
     QCOMPARE(values.value(QStringLiteral("minimap")).toMap(),
         (QVariantMap {{QStringLiteral("enabled"), true}, {QStringLiteral("delay-ms"), 200}, {QStringLiteral("size"), 0.2},
             {QStringLiteral("windows"), QStringLiteral("live")}, {QStringLiteral("shortcut-hint"), true}}));
@@ -36,7 +36,7 @@ void TestSettingsOverviewValues::defaults()
 void TestSettingsOverviewValues::customized()
 {
     const auto loaded = Config::loadString(QStringLiteral(R"(
-overview { off; zoom 0.3; card-gap 20; card-radius 4; backdrop-dim 0.75; offscreen-indicators false; }
+overview { off; backdrop-dim 0.75; offscreen-indicators false; }
 minimap { off; delay-ms 120; size 0.35; windows "outlines"; shortcut-hint false; }
 zoom { magnifier false; touchpad-speed 0.012; }
 animations { overview-zoom { spring damping-ratio=0.9 stiffness=600 epsilon=0.0001; }; }
@@ -45,9 +45,8 @@ animations { overview-zoom { spring damping-ratio=0.9 stiffness=600 epsilon=0.00
     QVERIFY2(loaded, loaded ? "" : qPrintable(loaded.error().toString()));
     const QVariantMap values = globalValues(loaded->config);
     QCOMPARE(values.value(QStringLiteral("overview")).toMap(),
-        (QVariantMap {{QStringLiteral("enabled"), false}, {QStringLiteral("zoom"), 0.3}, {QStringLiteral("card-gap"), 20.0},
-            {QStringLiteral("card-radius"), 4.0}, {QStringLiteral("backdrop-dim"), 0.75},
-            {QStringLiteral("offscreen-indicators"), false}}));
+        (QVariantMap {
+            {QStringLiteral("enabled"), false}, {QStringLiteral("backdrop-dim"), 0.75}, {QStringLiteral("offscreen-indicators"), false}}));
     QCOMPARE(values.value(QStringLiteral("minimap")).toMap(),
         (QVariantMap {{QStringLiteral("enabled"), false}, {QStringLiteral("delay-ms"), 120}, {QStringLiteral("size"), 0.35},
             {QStringLiteral("windows"), QStringLiteral("outlines")}, {QStringLiteral("shortcut-hint"), false}}));

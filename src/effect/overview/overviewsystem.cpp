@@ -1,9 +1,9 @@
 #include "overview/overviewsystem.h"
 
 #include "config/log.h"
+#include "overview/canvasrenderer.h"
 #include "overview/minimap.h"
 #include "overview/overviewinput.h"
-#include "overview/stackrenderer.h"
 #include "overview/transitions.h"
 #include "overview/zoomcontroller.h"
 #include "overview/zoomtrace.h"
@@ -12,6 +12,8 @@
 
 #include <QMetaMethod>
 #include <QMetaObject>
+
+#include <utility>
 
 namespace Konveyor
 {
@@ -57,16 +59,22 @@ bool kdeZoomUsable()
 OverviewSystem::OverviewSystem(OverviewHost host)
     : m_host(std::move(host))
     , m_magnifier(std::make_unique<ZoomController>(m_host))
-    , m_renderer(std::make_unique<StackRenderer>(m_host, m_magnifier->model()))
+    , m_renderer(std::make_unique<CanvasRenderer>(m_host, m_magnifier->model()))
     , m_input(std::make_unique<OverviewInteraction>(m_host, m_magnifier->model(),
           OverviewControls {
               [this](
                   const Layout::ReturnWorkspace &target, std::optional<Layout::WindowId> window) { m_magnifier->zoomInto(target, window); },
               [this] { m_magnifier->closeToReturn(); },
+              [this](const QString &output, const QPointF &delta) { m_magnifier->pan(output, delta); },
+              [this] { m_magnifier->releasePan(); },
+              [this](const QString &output, const QPointF &camera) { m_magnifier->follow(output, camera); },
+              [this](int direction, const Layout::ZoomFocus &focus) { m_magnifier->zoomStep(direction, focus); },
           }))
     , m_minimap(std::make_unique<StackMinimap>(m_host, *m_magnifier))
     , m_transitions(std::make_unique<WorkspaceTransitions>(m_host, *m_renderer))
-{ }
+{
+    m_magnifier->setSelectionSink([this](Layout::WindowId id) { m_input->select(id); });
+}
 
 OverviewSystem::~OverviewSystem() = default;
 
@@ -86,13 +94,25 @@ bool OverviewSystem::isActive() const
     return active;
 }
 
+bool OverviewSystem::isShown() const
+{
+    return m_magnifier->overviewShown();
+}
+
 void OverviewSystem::prePaintScreen(KWin::ScreenPrePaintData &data)
 {
     m_zoomTime += m_clock.tick(data.view);
     m_magnifier->prePaintScreen(data, m_zoomTime);
+    m_input->prePaintScreen();
+    m_renderer->setSelection(m_input->selection());
+    m_renderer->setReorder(m_input->reorder());
     m_transitions->prePaintScreen(data, m_zoomTime);
     m_renderer->prePaintScreen(data, m_zoomTime);
     m_minimap->prePaintScreen(data, m_zoomTime);
+    m_lastWindow = nullptr;
+    if (m_renderer->isActive() || m_minimap->isActive()) {
+        data.mask = static_cast<int>(static_cast<unsigned>(data.mask) | KWin::Effect::PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS);
+    }
 }
 
 void OverviewSystem::postPaintScreen()
@@ -104,17 +124,45 @@ void OverviewSystem::postPaintScreen()
 
 void OverviewSystem::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *window, KWin::WindowPrePaintData &data)
 {
+    m_lastWindow = window;
     m_renderer->prePaintWindow(view, window, data);
 }
 
 bool OverviewSystem::placeWindow(WindowPaint &paint)
 {
+    const VisibilityHolds *rendered = m_renderer->holds();
+    if (m_minimap->holdsForCopies(paint.window) && !(rendered && rendered->isHeld(paint.window))) {
+        return false;
+    }
     return m_renderer->placeWindow(paint);
 }
 
-void OverviewSystem::windowPainted(WindowPaint &paint)
+void OverviewSystem::beginScreen(const KWin::Region &deviceRegion)
 {
-    m_minimap->windowPainted(paint);
+    m_overlayRegion = deviceRegion;
+    m_overlayPainted = false;
+}
+
+void OverviewSystem::windowPainted(KWin::EffectWindow *window, const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport)
+{
+    if (window == m_lastWindow) {
+        paintOverlay(renderTarget, viewport);
+    }
+}
+
+void OverviewSystem::endScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport)
+{
+    paintOverlay(renderTarget, viewport);
+}
+
+void OverviewSystem::paintOverlay(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport)
+{
+    if (std::exchange(m_overlayPainted, true)) {
+        return;
+    }
+    const OverlayTarget target {renderTarget, viewport, m_overlayRegion};
+    m_renderer->paintOverlay(target);
+    m_minimap->paintOverlay(target);
 }
 
 void OverviewSystem::flushed()

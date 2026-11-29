@@ -126,11 +126,8 @@ void TestSettingsControlsOverviewQml::controls_data()
         {"OverviewPage", "Zoom out to every workspace", "switched", "[false]", "overview", R"({"children":["off"]})",
             "overview { on; }\n"});
     addControl("overview on",
-        {"OverviewPage", "Zoom out to every workspace", "switched", "[true]", "overview", R"({"children":["zoom","on"]})",
-            "overview { off; zoom 0.4; }\n"});
-    addControl("overview zoom", {"OverviewPage", "Overview size", "edited", "[35.2]", "overview/zoom", R"({"args":[0.35]})"});
-    addControl("card gap", {"OverviewPage", "Space between cards", "edited", "[30.4]", "overview/card-gap", R"({"args":[30]})"});
-    addControl("card radius", {"OverviewPage", "Card corners", "edited", "[20.4]", "overview/card-radius", R"({"args":[20]})"});
+        {"OverviewPage", "Zoom out to every workspace", "switched", "[true]", "overview", R"({"children":["backdrop-dim","on"]})",
+            "overview { off; backdrop-dim 0.4; }\n"});
     addControl("backdrop dim", {"OverviewPage", "Dim the background", "edited", "[62.4]", "overview/backdrop-dim", R"({"args":[0.62]})"});
     addControl("offscreen indicators off",
         {"OverviewPage", "Point to windows off the screen", "switched", "[false]", "overview/offscreen-indicators", R"({"args":[false]})"});

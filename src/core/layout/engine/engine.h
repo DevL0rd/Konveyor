@@ -218,6 +218,15 @@ enum class OverviewRequest
     Toggle
 };
 
+struct StackWindow
+{
+    WindowId id = 0;
+    QRectF frame;
+    bool floating = false;
+    bool sticky = false;
+    bool operator==(const StackWindow &) const = default;
+};
+
 struct StackWorkspace
 {
     WorkspaceId id = 0;
@@ -225,9 +234,15 @@ struct StackWorkspace
     QString name;
     bool isActive = false;
     bool isEmpty = true;
-    QPointF realOrigin;
-    QList<WindowId> windows;
+    QList<StackWindow> windows;
     bool operator==(const StackWorkspace &) const = default;
+};
+
+struct StackDropHint
+{
+    int row = 0;
+    QRectF frame;
+    bool operator==(const StackDropHint &) const = default;
 };
 
 struct WorkspaceStack
@@ -235,11 +250,18 @@ struct WorkspaceStack
     QString output;
     QRectF geometry;
     QRectF workArea;
-    double heightWithGap = 0;
+    QRectF tileArea;
+    double gap = 0;
     double position = 0;
     int activeIndex = 0;
     QList<StackWorkspace> workspaces;
+    std::optional<StackDropHint> dropHint;
     bool operator==(const WorkspaceStack &) const = default;
+};
+
+struct WindowDragOptions
+{
+    bool activateWorkspace = true;
 };
 
 struct Hooks
@@ -247,8 +269,6 @@ struct Hooks
     std::function<void(WindowId)> closeWindow;
     std::function<void(const QString &)> spawn;
     std::function<void(const QString &, const QStringList &)> runWidgetTool;
-    std::function<void()> toggleOverview;
-    std::function<void(bool)> setOverviewOpen;
     std::function<void(OverviewRequest)> requestOverview;
     std::function<void(const QString &)> compositorAction;
     std::function<void(quint64)> focusTaskbarItem;
@@ -284,6 +304,7 @@ public:
     void setFloatingFrame(WindowId id, const QRectF &frame);
     void moveFloatingWindowToOutput(WindowId id, const QString &output);
     void activateWindow(WindowId id);
+    void focusWindow(WindowId id);
     void setLayoutFocused(bool focused);
     void setWindowFullscreen(WindowId id, bool fullscreen);
     void toggleWindowFillWidth(WindowId id);
@@ -301,7 +322,7 @@ public:
     void updateWorkspaceSwipe(double delta, qint64 timestampMs, bool isTouchpad);
     void endWorkspaceSwipe(std::optional<bool> isTouchpad);
 
-    bool beginWindowDrag(WindowId id, const QPointF &pointer);
+    bool beginWindowDrag(WindowId id, const QPointF &pointer, const WindowDragOptions &options = {});
     void updateWindowDrag(const QPointF &pointer, const QString &output);
     void setWindowDragWorkspace(std::optional<WorkspaceId> workspace);
     bool toggleWindowDragFloating();
@@ -330,14 +351,11 @@ public:
     std::optional<WindowHit> hitAt(const QPointF &globalPos) const;
 
     void focusWorkspace(const QString &output, int index);
-    bool activateWorkspaceInstant(const QString &output, int index);
+    void moveWorkspace(const QString &output, int index, int toIndex);
     void setWindowMemory(const WindowMemory &memory);
     const WindowMemory &windowMemory() const;
-    bool isOverviewOpen() const;
     Anim::Duration timeUntilStartupEnds() const;
     void refreshRules();
-    void setOverviewOpen(bool open);
-    void setOverviewShown(bool shown);
 
     struct Private;
 

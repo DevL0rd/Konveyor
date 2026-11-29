@@ -8,15 +8,13 @@ namespace
 struct Calls
 {
     QList<Layout::OverviewRequest> requests;
-    int toggles = 0;
-    QList<bool> opened;
+    QList<Layout::WindowId> focusRequests;
 
     Layout::Hooks hooks()
     {
         Layout::Hooks result;
         result.requestOverview = [this](Layout::OverviewRequest request) { requests.append(request); };
-        result.toggleOverview = [this] { toggles += 1; };
-        result.setOverviewOpen = [this](bool open) { opened.append(open); };
+        result.focusWindow = [this](Layout::WindowId id) { focusRequests.append(id); };
         return result;
     }
 };
@@ -28,6 +26,16 @@ Config::Config zoomConfig()
     return config;
 }
 
+const QList<Layout::OverviewRequest> EveryRequest {
+    Layout::OverviewRequest::Toggle, Layout::OverviewRequest::Open, Layout::OverviewRequest::Close};
+
+void performEveryRequest(Fixture &fixture)
+{
+    QVERIFY(fixture.perform(QStringLiteral("toggle-overview")).ok);
+    QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
+    QVERIFY(fixture.perform(QStringLiteral("close-overview")).ok);
+}
+
 }
 
 class TestLayoutOverviewRouting : public QObject
@@ -35,98 +43,76 @@ class TestLayoutOverviewRouting : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void withTheOverviewOnEveryRequestGoesToTheZoomHook()
+    void withTheOverviewOnEveryRequestGoesToTheHook()
     {
         Calls calls;
         Fixture fixture(zoomConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
-        QVERIFY(fixture.perform(QStringLiteral("toggle-overview")).ok);
+        performEveryRequest(fixture);
+        QCOMPARE(calls.requests, EveryRequest);
+    }
+
+    void withTheOverviewOffEveryRequestStillGoesToTheHook()
+    {
+        Calls calls;
+        Fixture fixture(instantConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
+        performEveryRequest(fixture);
+        QCOMPARE(calls.requests, EveryRequest);
+    }
+
+    void aRepeatedRequestReachesTheHookEveryTime()
+    {
+        Calls calls;
+        Fixture fixture(zoomConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
         QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
-        QVERIFY(fixture.perform(QStringLiteral("close-overview")).ok);
-        fixture.engine().setOverviewOpen(true);
-        fixture.engine().setOverviewOpen(false);
-        QCOMPARE(calls.requests,
-            (QList<Layout::OverviewRequest> {Layout::OverviewRequest::Toggle, Layout::OverviewRequest::Open, Layout::OverviewRequest::Close,
-                Layout::OverviewRequest::Open, Layout::OverviewRequest::Close}));
-        QCOMPARE(calls.toggles, 0);
-        QVERIFY(calls.opened.isEmpty());
-    }
-
-    void withTheOverviewOnTheZoomOwnsTheEngineState()
-    {
-        Calls calls;
-        Fixture fixture(zoomConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
         QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
-        QVERIFY(!fixture.engine().isOverviewOpen());
-        fixture.engine().setOverviewShown(true);
-        QVERIFY(fixture.engine().isOverviewOpen());
-        fixture.engine().setOverviewShown(false);
-        QVERIFY(!fixture.engine().isOverviewOpen());
+        QCOMPARE(calls.requests, (QList<Layout::OverviewRequest> {Layout::OverviewRequest::Open, Layout::OverviewRequest::Open}));
     }
 
-    void withTheOverviewOnARepeatedRequestStillReachesTheZoomHook()
-    {
-        Calls calls;
-        Fixture fixture(zoomConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
-        fixture.engine().setOverviewShown(true);
-        fixture.engine().setOverviewOpen(true);
-        fixture.engine().setOverviewOpen(false);
-        QCOMPARE(calls.requests, (QList<Layout::OverviewRequest> {Layout::OverviewRequest::Open, Layout::OverviewRequest::Close}));
-        QVERIFY(fixture.engine().isOverviewOpen());
-    }
-
-    void settingTheShownStateCallsNoHook()
-    {
-        Calls calls;
-        Fixture fixture(zoomConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
-        fixture.engine().setOverviewShown(true);
-        fixture.engine().setOverviewShown(false);
-        QVERIFY(calls.requests.isEmpty());
-        QCOMPARE(calls.toggles, 0);
-        QVERIFY(calls.opened.isEmpty());
-    }
-
-    void withTheOverviewOnAndNoZoomHookTheRequestIsDroppedLoudly()
+    void withoutAHookTheRequestIsDroppedLoudly()
     {
         Fixture fixture(zoomConfig());
-        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("no zoom hook is installed")));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("no overview hook is installed")));
         QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
-        QVERIFY(!fixture.engine().isOverviewOpen());
     }
 
-    void withTheOverviewOffEveryRequestGoesToKde()
-    {
-        Calls calls;
-        Fixture fixture(instantConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
-        QVERIFY(fixture.perform(QStringLiteral("toggle-overview")).ok);
-        QVERIFY(fixture.engine().isOverviewOpen());
-        QCOMPARE(calls.toggles, 1);
-        QVERIFY(fixture.perform(QStringLiteral("close-overview")).ok);
-        QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
-        QCOMPARE(calls.opened, (QList<bool> {false, true}));
-        QVERIFY(calls.requests.isEmpty());
-        QVERIFY(fixture.engine().isOverviewOpen());
-    }
-
-    void withTheOverviewOffASetToTheCurrentStateCallsNothing()
-    {
-        Calls calls;
-        Fixture fixture(instantConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
-        fixture.engine().setOverviewOpen(false);
-        QVERIFY(calls.opened.isEmpty());
-        fixture.engine().setOverviewOpen(true);
-        fixture.engine().setOverviewOpen(true);
-        QCOMPARE(calls.opened, (QList<bool> {true}));
-    }
-
-    void switchingTheOverviewOffAtRuntimeSwitchesTheRoute()
+    void focusingAWindowAsksForItWhereFollowingKWinDoesNot()
     {
         Calls calls;
         Fixture fixture(zoomConfig(), QRectF(0, 0, 1920, 1080), calls.hooks());
-        QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
-        fixture.setConfig(instantConfig());
-        QVERIFY(fixture.perform(QStringLiteral("open-overview")).ok);
-        QCOMPARE(calls.requests, (QList<Layout::OverviewRequest> {Layout::OverviewRequest::Open}));
-        QCOMPARE(calls.opened, (QList<bool> {true}));
+        const Layout::WindowId first = fixture.add(QStringLiteral("first"));
+        const Layout::WindowId second = fixture.add(QStringLiteral("second"));
+        fixture.settle();
+        calls.focusRequests.clear();
+        fixture.engine().activateWindow(first);
+        fixture.settle();
+        QVERIFY(calls.focusRequests.isEmpty());
+        fixture.engine().focusWindow(second);
+        fixture.settle();
+        QCOMPARE(fixture.focused(), std::optional(second));
+        QCOMPARE(calls.focusRequests, QList<Layout::WindowId> {second});
+    }
+
+    void movingAWorkspaceChangesOnlyTheOrder()
+    {
+        Fixture fixture(zoomConfig());
+        const Layout::WindowId first = fixture.add(QStringLiteral("first"));
+        QVERIFY(fixture.perform(QStringLiteral("focus-workspace"), {QStringLiteral("2")}).ok);
+        const Layout::WindowId second = fixture.add(QStringLiteral("second"));
+        QVERIFY(fixture.perform(QStringLiteral("focus-workspace"), {QStringLiteral("1")}).ok);
+        fixture.settle();
+        const Layout::WorkspaceId one = fixture.state(first).workspace;
+        const Layout::WorkspaceId two = fixture.state(second).workspace;
+        fixture.engine().moveWorkspace(QStringLiteral("DP-1"), 2, 1);
+        fixture.settle();
+        QList<Layout::WorkspaceId> order;
+        for (const Layout::WorkspaceState &workspace : fixture.engine().workspaceStates()) {
+            order.append(workspace.id);
+        }
+        QCOMPARE(order.mid(0, 2), (QList<Layout::WorkspaceId> {two, one}));
+        QCOMPARE(fixture.focused(), std::optional(first));
+        QCOMPARE(fixture.state(first).workspace, one);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("there is no workspace 9")));
+        fixture.engine().moveWorkspace(QStringLiteral("DP-1"), 9, 1);
     }
 };
 

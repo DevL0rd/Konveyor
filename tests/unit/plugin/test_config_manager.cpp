@@ -174,7 +174,7 @@ void TestConfigManager::addsNewDefaultBindsOnce()
     {
         ConfigManager manager;
         manager.start();
-        QCOMPARE(manager.config().binds.size(), 9);
+        QCOMPARE(manager.config().binds.size(), 10);
     }
     QFile migrated(filePath(QStringLiteral("config.kdl")));
     QVERIFY(migrated.open(QIODevice::ReadOnly));

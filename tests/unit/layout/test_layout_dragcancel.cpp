@@ -56,6 +56,19 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(row.fixture);
     }
 
+    void cancellingADragOfAnUnfocusedWindowKeepsTheFocusWhereItWas()
+    {
+        Row row;
+        row.fixture.engine().activateWindow(row.a);
+        row.fixture.settle();
+        const auto before = row.places();
+        QVERIFY(startMove(row.fixture, row.b, QPointF(row.fixture.frame(row.c).center().x(), 30)));
+        row.cancel();
+        QCOMPARE(row.places(), before);
+        QCOMPARE(row.fixture.focused(), std::optional(row.a));
+        VERIFY_INVARIANTS(row.fixture);
+    }
+
     void cancellingPutsAStackedWindowBackAtItsPlaceInTheStack()
     {
         Row row;

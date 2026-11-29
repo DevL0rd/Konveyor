@@ -18,6 +18,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace Konveyor
 {
@@ -28,6 +29,7 @@ class GestureRouter;
 }
 
 class OutputRegistry;
+struct OverlayTarget;
 class VisibilityHolds;
 class ZoomController;
 class WindowRegistry;
@@ -44,6 +46,15 @@ struct OverviewHost
     std::function<void()> scheduleFlush;
     std::function<void()> minimapClicked;
     FullscreenClaim claim {};
+};
+
+struct RowReorder
+{
+    QString output;
+    int row = 0;
+    int gap = 0;
+    double y = 0;
+    bool operator==(const RowReorder &) const = default;
 };
 
 struct WindowPaint
@@ -102,6 +113,7 @@ public:
         Q_UNUSED(paint)
         return true;
     }
+    virtual void paintOverlay(const OverlayTarget &target) { Q_UNUSED(target) }
     virtual void postPaintScreen() { }
     virtual VisibilityHolds *holds() { return nullptr; }
     virtual QString setTrace(bool on)
@@ -112,6 +124,8 @@ public:
     virtual QJsonDocument trace() const { return {}; }
     virtual bool tracing() const { return false; }
     virtual void addFrameCpu(std::chrono::nanoseconds cpu) { Q_UNUSED(cpu) }
+    virtual void setSelection(std::optional<Layout::WindowId> window) { Q_UNUSED(window) }
+    virtual void setReorder(const std::optional<RowReorder> &reorder) { Q_UNUSED(reorder) }
 };
 
 class OverviewInput : public OverviewPart
@@ -145,6 +159,10 @@ public:
         return false;
     }
     virtual void touchCancel() { }
+    virtual void prePaintScreen() { }
+    virtual void select(Layout::WindowId id) { Q_UNUSED(id) }
+    virtual std::optional<Layout::WindowId> selection() const { return std::nullopt; }
+    virtual std::optional<RowReorder> reorder() const { return std::nullopt; }
 };
 
 class Minimap : public OverviewPart
@@ -157,10 +175,11 @@ public:
         Q_UNUSED(data)
         Q_UNUSED(zoomTime)
     }
-    virtual void windowPainted(WindowPaint &paint) { Q_UNUSED(paint) }
+    virtual void paintOverlay(const OverlayTarget &target) { Q_UNUSED(target) }
     virtual void postPaintScreen() { }
     virtual void setHeld(bool held) = 0;
     virtual bool canShow() const = 0;
+    virtual bool holdsForCopies(KWin::EffectWindow *window) const = 0;
 };
 
 class Transitions : public OverviewPart
@@ -232,12 +251,15 @@ public:
 
     Anim::Duration zoomTime() const { return m_zoomTime; }
     bool isActive() const;
+    bool isShown() const;
 
     void prePaintScreen(KWin::ScreenPrePaintData &data);
     void postPaintScreen();
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *window, KWin::WindowPrePaintData &data);
     bool placeWindow(WindowPaint &paint);
-    void windowPainted(WindowPaint &paint);
+    void beginScreen(const KWin::Region &deviceRegion);
+    void windowPainted(KWin::EffectWindow *window, const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport);
+    void endScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport);
 
     void flushed();
     void configChanged(const Config::Config &config);
@@ -277,6 +299,7 @@ public:
 
 private:
     template<typename Visitor> void forEachPart(Visitor &&visit) const;
+    void paintOverlay(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport);
 
     OverviewHost m_host;
     KWin::AnimationClock m_clock;
@@ -286,6 +309,9 @@ private:
     std::unique_ptr<OverviewInput> m_input;
     std::unique_ptr<Minimap> m_minimap;
     std::unique_ptr<Transitions> m_transitions;
+    KWin::EffectWindow *m_lastWindow = nullptr;
+    KWin::Region m_overlayRegion;
+    bool m_overlayPainted = true;
 };
 
 class CpuSpan

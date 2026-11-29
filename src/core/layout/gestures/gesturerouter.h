@@ -15,6 +15,12 @@ namespace Konveyor::Layout
 
 class Engine;
 
+enum class TouchScope
+{
+    All,
+    Overview
+};
+
 enum class GestureDevice
 {
     Touchpad,
@@ -54,7 +60,7 @@ public:
     void touchpadContactsReset();
     bool takesTouchpadTapButton() const;
 
-    bool touchDown(qint32 id, QPointF position, qint64 timestampMs, const QString &output);
+    bool touchDown(qint32 id, QPointF position, qint64 timestampMs, const QString &output, TouchScope scope);
     bool touchMotion(qint32 id, QPointF position, qint64 timestampMs);
     bool touchUp(qint32 id, qint64 timestampMs);
     void touchCancel();
@@ -128,6 +134,7 @@ private:
     TapTracker m_touchpadTaps;
     TapTracker m_touchTaps;
     QHash<qint32, QPointF> m_points;
+    TouchScope m_touchScope = TouchScope::All;
     QSet<qint32> m_gestureIds;
     QPointF m_lastCentroid;
     QPointF m_firstTouchStart;

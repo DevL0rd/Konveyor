@@ -8,10 +8,9 @@ import overview_kit as kit
 from checks import Checks
 from fakepointer import Held, click, keys, wheel
 from keycodes import KEY_CODES
-from kwinsession import active_title, frame, konveyor_action, wait_for
+from kwinsession import active_title, column_titles, frame, konveyor_action, wait_for
 
 LEFT_BUTTON = 0x110
-BACKDROP = (40, 540)
 
 
 def at(point):
@@ -37,28 +36,35 @@ def click_a_window(checks):
     kit.quiet()
 
 
-def backdrop_and_escape(checks):
+def empty_click_and_escape(checks):
     before = kit.active_workspace_id()
-    kit.open_overview()
-    click(*BACKDROP)
-    checks.expect(kit.settle_overview(False), "clicking the backdrop closes the overview")
-    checks.expect(kit.active_workspace_id() == before, "and keeps the workspace")
+    opened, trace, rects = kit.open_with_rects()
+    shown = kit.shown_rects(trace)
+    point = kit.empty_point(shown)
+    checks.expect(point is not None, "the overview has empty canvas to click")
+    if point is not None:
+        click(*point)
+        checks.expect(kit.settle_overview(False), "clicking empty canvas lands and closes the overview")
+        konveyor_action("focus-workspace", "1")
+        kit.quiet()
     kit.open_overview()
     keys((KEY_CODES["Escape"], 1), (KEY_CODES["Escape"], 0))
     checks.expect(kit.settle_overview(False), "Escape closes the overview")
+    checks.expect(kit.active_workspace_id() == before, "and keeps the workspace")
 
 
 def arrows_and_enter(checks):
     konveyor_action("focus-column-first")
     kit.quiet()
     first = kit.focused_title()
+    expected = column_titles()[1]
     kit.open_overview()
     keys((KEY_CODES["Right"], 1), (KEY_CODES["Right"], 0))
-    checks.expect(wait_for(lambda: kit.focused_title() != first, 10), f"Right moves the selection from {first} to {kit.focused_title()}")
-    moved = kit.focused_title()
+    kit.quiet()
+    checks.equal(kit.focused_title(), first, "Right moves only the selection, the real focus stays")
     keys((KEY_CODES["Return"], 1), (KEY_CODES["Return"], 0))
     checks.expect(kit.settle_overview(False), "Enter closes the overview")
-    checks.expect(active_title() == moved, f"and activates the selected window ({active_title()})")
+    checks.expect(wait_for(lambda: active_title() == expected, 10), f"and activates the selected window, the next column ({active_title()}, expected {expected})")
 
 
 def typing_reaches_no_client(checks):
@@ -78,12 +84,15 @@ def typing_reaches_no_client(checks):
 
 
 def wheel_pans(checks):
-    kit.open_overview()
     before = kit.active_workspace_id()
+    kit.open_overview()
+    still = kit.snapshot("before-pan")
     wheel(0, 15)
-    checks.expect(wait_for(lambda: kit.active_workspace_id() != before, 10), "the plain wheel steps to the next workspace")
+    kit.quiet()
+    checks.expect(kit.changed_fraction(still, kit.snapshot("after-pan")) > 0.02, "the plain wheel pans the canvas")
+    checks.expect(kit.active_workspace_id() == before, "and changes no workspace")
     wheel(0, -15)
-    checks.expect(wait_for(lambda: kit.active_workspace_id() == before, 10), "and back")
+    kit.quiet()
     kit.reset_to_workspace()
 
 
@@ -91,7 +100,7 @@ def drag_to_another_workspace(checks):
     opened, trace, rects = kit.open_with_rects()
     shown = kit.shown_rects(trace)
     if shown.get("A") is None or shown.get("D") is None:
-        checks.expect(False, f"A and D are painted inside their cards ({shown})")
+        checks.expect(False, f"A and D are painted on the screen ({shown})")
         return
     source = at(kit.center(shown["A"]))
     target = at(kit.center(shown["D"]))
@@ -100,32 +109,29 @@ def drag_to_another_workspace(checks):
         pointer.glide(source, target, steps=24)
         pointer.send(f"button:{LEFT_BUTTON}:0")
     kit.quiet()
-    checks.expect(wait_for(lambda: kit.workspace_of("A") == kit.workspace_of("D"), 10), "dragging a window onto another workspace's card moves it there")
+    checks.expect(wait_for(lambda: kit.workspace_of("A") == kit.workspace_of("D"), 10), "dragging a window onto another workspace's window moves it there")
     checks.expect(kit.overview_open(), "the overview stays open after a drop")
     kit.reset_to_workspace()
 
 
-def reorder_cards(checks):
+def drag_empty_canvas_pans(checks):
+    before = kit.active_workspace_id()
     opened, trace, rects = kit.open_with_rects()
-    order = kit.workspace_order()
-    mine = kit.workspace_of("D")
-    below = next((title for title in sorted(rects) if kit.workspace_of(title) == mine), None)
-    card = kit.card_of(trace, below) if below else None
-    top = kit.card_of(trace, "B") if "B" in rects else None
-    if card is None or top is None:
-        checks.expect(False, f"a window of D's workspace and B are painted ({sorted(rects)}, active {kit.active_workspace_id()}, D on {mine})")
+    start = kit.empty_point(kit.shown_rects(trace))
+    if start is None:
+        checks.expect(False, "the overview has empty canvas to drag")
         return
-    start = at((card[0] + card[2] * 0.92, card[1] + card[3] * 0.5))
-    end = at((card[0] + card[2] * 0.92, top[1] + top[3] * 0.1))
+    still = kit.snapshot("before-drag-pan")
     with Held() as pointer:
         pointer.send(f"move:{start[0]}:{start[1]}", f"button:{LEFT_BUTTON}:1")
-        pointer.glide(start, end, steps=24)
+        pointer.glide(start, (start[0] + 150, start[1] + 100), steps=16)
         pointer.send(f"button:{LEFT_BUTTON}:0")
     kit.quiet()
-    after = kit.workspace_order()
-    checks.expect(after != order and after.index(mine) < order.index(mine), f"dragging a card up reorders the workspaces ({order} -> {after})")
+    checks.expect(kit.overview_open(), "dragging empty canvas keeps the overview open")
+    checks.expect(kit.changed_fraction(still, kit.snapshot("after-drag-pan")) > 0.02, "and pans the canvas")
+    checks.expect(kit.active_workspace_id() == before, "without changing a workspace")
     kit.reset_to_workspace()
 
 
 if __name__ == "__main__":
-    Checks().run(setup, click_a_window, backdrop_and_escape, arrows_and_enter, typing_reaches_no_client, wheel_pans, drag_to_another_workspace, reorder_cards)
+    Checks().run(setup, click_a_window, empty_click_and_escape, arrows_and_enter, typing_reaches_no_client, wheel_pans, drag_to_another_workspace, drag_empty_canvas_pans)

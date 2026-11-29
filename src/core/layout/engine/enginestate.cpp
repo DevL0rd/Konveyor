@@ -341,7 +341,7 @@ QList<OutputState> Engine::outputStates() const
     return states;
 }
 
-std::optional<QRectF> Engine::Private::dropHintRect(const Monitor &monitor) const
+std::optional<StackDropHint> Engine::Private::dropHintSlot(const Monitor &monitor) const
 {
     if (!monitor.dropHint || !monitor.options()->layout.insertHint.enabled) {
         return std::nullopt;
@@ -358,8 +358,17 @@ std::optional<QRectF> Engine::Private::dropHintRect(const Monitor &monitor) cons
     if (!area) {
         return std::nullopt;
     }
+    return StackDropHint {static_cast<int>(*idx), *area};
+}
+
+std::optional<QRectF> Engine::Private::dropHintRect(const Monitor &monitor) const
+{
+    const std::optional<StackDropHint> slot = dropHintSlot(monitor);
+    if (!slot) {
+        return std::nullopt;
+    }
     const std::vector<double> offsets = workspaceRenderOffsets(monitor);
-    return area->translated(originOf(monitor.outputName()) + QPointF(0.0, offsets[*idx]));
+    return slot->frame.translated(originOf(monitor.outputName()) + QPointF(0.0, offsets[static_cast<std::size_t>(slot->row)]));
 }
 
 std::optional<WindowId> Engine::focusedWindow() const

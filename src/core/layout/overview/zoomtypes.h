@@ -14,26 +14,14 @@ namespace Konveyor::Layout
 
 inline constexpr double ZoomEpsilon = 1e-6;
 
-struct OverviewLook
-{
-    double cardGap = 48;
-    double cardRadius = 12;
-    double backdropDim = 0.4;
-    bool operator==(const OverviewLook &) const = default;
-};
-
 struct ZoomSettings
 {
-    double overviewZoom = 0.5;
-    OverviewLook look;
     bool magnifier = true;
     double touchpadSpeed = 0.004;
     Config::AnimationParams spring {true, Config::SpringParams {1.0, 700, 0.0001}};
     bool animate = true;
     Anim::Duration projection = std::chrono::milliseconds(150);
     double rubberStrength = 0.25;
-
-    double overviewLog() const { return std::log(overviewZoom); }
     bool operator==(const ZoomSettings &) const = default;
 };
 

@@ -12,18 +12,27 @@
 #include <QString>
 
 #include <chrono>
+#include <optional>
 
 namespace Konveyor
 {
 
 std::chrono::nanoseconds threadCpuTime();
 
+struct TracedCanvas
+{
+    int row = 0;
+    QRectF screen;
+};
+
 struct TracedPaint
 {
     Layout::WindowId id = 0;
     QPointF scale;
     QPointF translation;
+    QRectF frame;
     QRectF clip;
+    std::optional<TracedCanvas> canvas;
 };
 
 class ZoomTrace

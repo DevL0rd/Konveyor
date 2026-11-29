@@ -1,5 +1,6 @@
 #include "plugin/konveyoreffect_p.h"
 
+#include <core/output.h>
 #include <core/renderviewport.h>
 #include <effect/effectwindow.h>
 
@@ -22,6 +23,7 @@ void KonveyorEffect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *
 PaintWindowResult KonveyorEffect::paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
     KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data)
 {
+    const auto overlay = qScopeGuard([&] { d->overview->windowPainted(w, renderTarget, viewport); });
     CpuSpan cpu(*d->overview);
     const std::optional<QRectF> home = spillHome(w->window());
     const KWin::Region clipped = home ? deviceRegion & viewport.mapToDeviceCoordinatesAligned(KWin::RectF(*home)) : deviceRegion;
@@ -30,7 +32,6 @@ PaintWindowResult KonveyorEffect::paintWindow(const KWin::RenderTarget &renderTa
     }
     WindowPaint paint {renderTarget, viewport, w, mask, clipped, data};
     if (!d->overview->placeWindow(paint)) {
-        d->overview->windowPainted(paint);
         return PaintWindowResult(true);
     }
     cpu.end();
@@ -41,7 +42,6 @@ PaintWindowResult KonveyorEffect::paintWindow(const KWin::RenderTarget &renderTa
                 d->decorations.paintBorders(*id, {renderTarget, viewport, paint.deviceRegion, w, data});
             }
         }
-        d->overview->windowPainted(paint);
     });
     return KWin::Effect::paintWindow(renderTarget, viewport, w, paint.mask, paint.deviceRegion, data);
 }
@@ -52,6 +52,18 @@ void KonveyorEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
     d->overview->prePaintScreen(data);
     cpu.end();
     KWin::Effect::prePaintScreen(data);
+}
+
+bool KonveyorEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask,
+    const KWin::Region &deviceRegion, KWin::LogicalOutput *screen)
+{
+    d->overview->beginScreen(deviceRegion);
+    if (!KWin::Effect::paintScreen(renderTarget, viewport, mask, deviceRegion, screen)) {
+        return false;
+    }
+    CpuSpan cpu(*d->overview);
+    d->overview->endScreen(renderTarget, viewport);
+    return true;
 }
 
 void KonveyorEffect::postPaintScreen()

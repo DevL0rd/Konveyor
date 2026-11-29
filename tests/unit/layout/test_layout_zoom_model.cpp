@@ -1,85 +1,8 @@
 #include "zoomrig.h"
 
-#include <QRandomGenerator>
 #include <QTest>
 
 #include <stdexcept>
-
-namespace
-{
-
-KdeState randomKdeState(QRandomGenerator &random)
-{
-    return kdeState(1.0 + random.bounded(3) * 0.25, random.bounded(2) == 0);
-}
-
-void applyRandomAction(Rig &rig, QRandomGenerator &random, Duration now)
-{
-    switch (random.bounded(8)) {
-    case 0:
-        rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, randomKdeState(random), now);
-        break;
-    case 1:
-        rig.model.pinchTo(0.05 + random.generateDouble() * 2.5, rig.focus, now);
-        break;
-    case 2:
-        rig.model.scrollBy(random.bounded(400) - 200.0, now);
-        break;
-    case 3:
-        rig.model.endDirect(now);
-        break;
-    case 4:
-        rig.model.wheel((random.bounded(5) - 2) * 60.0, rig.focus, randomKdeState(random), now);
-        break;
-    case 5:
-        rig.model.zoomTo(random.bounded(2) == 0 ? ZoomTarget::Overview : ZoomTarget::Workspace, now);
-        break;
-    case 6:
-        rig.model.kdeActivityChanged(random.bounded(2) == 0, now);
-        break;
-    default:
-        rig.model.setReturn({Output, random.bounded(3)});
-        break;
-    }
-}
-
-bool stateIsFinite(const Rig &rig)
-{
-    const ZoomState state = rig.model.state();
-    const std::optional<ZoomFrame> frame = rig.model.frame(Output);
-    return std::isfinite(state.u) && std::isfinite(state.z) && std::isfinite(state.t) && frame.has_value()
-        && std::isfinite(frame->camera.x()) && std::isfinite(frame->camera.y());
-}
-
-QString runRandomSequence(quint32 seed)
-{
-    ZoomSettings settings;
-    settings.animate = seed % 2 == 0;
-    Rig rig(settings);
-    QRandomGenerator random(seed);
-    std::chrono::milliseconds time = 0ms;
-    for (int step = 0; step < 400; ++step) {
-        time += std::chrono::milliseconds(random.bounded(1, 40));
-        const Duration now = rig.at(time);
-        applyRandomAction(rig, random, now);
-        rig.model.evaluate(now, rig.stacks);
-        if (!stateIsFinite(rig)) {
-            return QStringLiteral("seed %1 step %2 left the zoom state or camera non-finite or without a frame").arg(seed).arg(step);
-        }
-        rig.model.takeMagnifierTargets();
-        rig.model.takeReturnToActivate();
-    }
-    rig.model.endDirect(rig.at(time + 1ms));
-    rig.model.zoomTo(ZoomTarget::Workspace, rig.at(time + 2ms));
-    rig.evaluate(time + 60000ms);
-    const ZoomState state = rig.model.state();
-    if (state.phase != ZoomPhase::Rest || state.u != 0.0) {
-        return QStringLiteral("seed %1 did not settle back to the workspace: u is %2").arg(seed).arg(state.u);
-    }
-    return {};
-}
-
-}
 
 class TestLayoutZoomModel : public QObject
 {
@@ -89,10 +12,6 @@ private Q_SLOTS:
     void settingsComeFromTheConfig()
     {
         Konveyor::Config::Config config;
-        config.overview.zoom = 0.4;
-        config.overview.cardGap = 30;
-        config.overview.cardRadius = 9;
-        config.overview.backdropDim = 0.25;
         config.zoom.magnifier = false;
         config.zoom.touchpadSpeed = 0.01;
         config.animations.enabled = true;
@@ -100,22 +19,12 @@ private Q_SLOTS:
         const ZoomSettings settings = zoomSettingsFrom(config);
         QVERIFY(!settings.magnifier);
         QCOMPARE(settings.touchpadSpeed, 0.01);
-        QCOMPARE(settings.overviewZoom, 0.4);
-        QCOMPARE(settings.look, (OverviewLook {30, 9, 0.25}));
         QVERIFY(settings.animate);
         config.animations.reduceMotion = true;
         QVERIFY(!zoomSettingsFrom(config).animate);
-        QVERIFY(near(settings.overviewLog(), std::log(0.4)));
     }
 
-    void aKdeStateWithoutAStepIsRejected()
-    {
-        Rig rig;
-        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, rig.model.wheel(120, rig.focus, KdeState {1.0, false, 1.0, 180ms}, rig.at(0ms)));
-        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, rig.model.wheel(120, rig.focus, KdeState {1.0, false, 1.2, 0ms}, rig.at(0ms)));
-    }
-
-    void aFreshModelRestsAtTheWorkspaceAlignedToTheActiveCard()
+    void aFreshModelRestsAtTheWorkspaceAlignedToTheActiveRow()
     {
         Rig rig;
         rig.evaluate(0ms);
@@ -126,22 +35,22 @@ private Q_SLOTS:
         QCOMPARE(frame->u, 0.0);
         QCOMPARE(frame->z, 1.0);
         QCOMPARE(frame->t, 0.0);
-        QCOMPARE(frame->camera, alignedCamera(rig.stacks.first()));
+        QCOMPARE(frame->camera, alignedCamera(rig.stacks.first(), 1));
         QVERIFY(!rig.model.frame(QStringLiteral("other")).has_value());
     }
 
-    void zoomingToTheOverviewRestsAtTheOverviewZoom()
+    void zoomingToTheOverviewRestsAtTheDerivedOverviewZoom()
     {
         Rig rig;
         rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
         rig.evaluate(16ms);
         const ZoomState state = rig.model.state();
-        QVERIFY(near(state.u, std::log(0.5)));
-        QVERIFY(near(state.z, 0.5));
+        QVERIFY(near(state.u, rig.overviewLog()));
+        QVERIFY(near(state.z, rig.model.limits()->overview));
         QVERIFY(near(state.t, 1.0));
         QCOMPARE(state.phase, ZoomPhase::Rest);
         QVERIFY(rig.model.isActive());
-        QCOMPARE(rig.model.frame(Output)->camera, restCamera(rig.stacks.first(), rig.model.settings().look));
+        QVERIFY(near(rig.model.frame(Output)->camera, restCamera(rig.stacks.first(), state.z, std::nullopt)));
     }
 
     void zoomingBackReturnsToTheWorkspaceAndGoesInactive()
@@ -153,7 +62,8 @@ private Q_SLOTS:
         rig.evaluate(48ms);
         QCOMPARE(rig.model.state().u, 0.0);
         QVERIFY(!rig.model.isActive());
-        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first()));
+        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first(), 1));
+        QVERIFY(!rig.model.takeLanding().has_value());
     }
 
     void zoomingToTheStateItAlreadyRestsInDoesNothing()
@@ -177,25 +87,53 @@ private Q_SLOTS:
         rig.evaluate(100ms);
         const double midway = rig.model.state().u;
         QVERIFY(midway < 0.0);
-        QVERIFY(midway > std::log(0.5) - 0.2);
+        QVERIFY(midway > rig.overviewLog());
         QVERIFY(rig.model.isActive());
         rig.evaluate(5000ms);
         QCOMPARE(rig.model.state().phase, ZoomPhase::Rest);
-        QVERIFY(near(rig.model.state().u, std::log(0.5)));
+        QVERIFY(near(rig.model.state().u, rig.overviewLog()));
+        QVERIFY(near(rig.model.frame(Output)->camera, restCamera(rig.stacks.first(), rig.model.limits()->overview, std::nullopt), 1e-3));
+    }
+
+    void theCameraBlendsContinuouslyFromTheDesktopToTheOverview()
+    {
+        ZoomSettings settings;
+        settings.animate = true;
+        Rig rig(settings);
+        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
+        QPointF previous = alignedCamera(rig.stacks.first(), 1);
+        for (int ms = 8; ms <= 3000; ms += 8) {
+            rig.evaluate(std::chrono::milliseconds(ms));
+            const QPointF camera = rig.model.frame(Output)->camera;
+            QVERIFY2(std::abs(camera.y() - previous.y()) < 80, qPrintable(QString::number(ms)));
+            previous = camera;
+        }
+        QVERIFY(near(previous, restCamera(rig.stacks.first(), rig.model.limits()->overview, std::nullopt)));
     }
 
     void pinchingFollowsTheFingersAndRubberBandsPastTheEnds()
     {
-        Rig rig;
+        Rig rig(instant(), {makeWide()});
         rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
         rig.model.pinchTo(0.5, rig.focus, rig.at(10ms));
         QVERIFY(near(rig.model.state().u, std::log(0.5)));
         QCOMPARE(rig.model.state().phase, ZoomPhase::Direct);
         rig.model.pinchTo(0.05, rig.focus, rig.at(20ms));
-        QVERIFY(rig.model.state().u < std::log(0.5));
+        QVERIFY(rig.model.state().u < rig.floorLog());
+        QVERIFY(rig.model.state().u > std::log(0.05));
         rig.model.pinchTo(2.0, rig.focus, rig.at(30ms));
         QVERIFY(rig.model.state().u > 0.0);
         QVERIFY(rig.model.state().u < std::log(2.0));
+    }
+
+    void pinchingPastTheFloorAndReleasingSettlesToTheFloor()
+    {
+        Rig rig(instant(), {makeWide()});
+        rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
+        rig.model.pinchTo(std::exp(rig.floorLog() - 0.5), rig.focus, rig.at(10ms));
+        rig.model.endDirect(rig.at(20ms));
+        QVERIFY(near(rig.model.state().u, rig.floorLog()));
+        QCOMPARE(rig.model.state().phase, ZoomPhase::Rest);
     }
 
     void pinchingIsIgnoredOutsideAGesture()
@@ -210,10 +148,10 @@ private Q_SLOTS:
     {
         Rig toOverview;
         toOverview.model.beginDirect(ZoomDevice::TouchpadPinch, toOverview.focus, kdeState(), toOverview.at(0ms));
-        toOverview.model.pinchTo(0.55, toOverview.focus, toOverview.at(10ms));
+        toOverview.model.pinchTo(0.5, toOverview.focus, toOverview.at(10ms));
         toOverview.model.endDirect(toOverview.at(20ms));
         QCOMPARE(toOverview.model.state().target, ZoomTarget::Overview);
-        QVERIFY(near(toOverview.model.state().u, std::log(0.5)));
+        QVERIFY(near(toOverview.model.state().u, toOverview.overviewLog()));
 
         Rig toWorkspace;
         toWorkspace.model.beginDirect(ZoomDevice::TouchpadPinch, toWorkspace.focus, kdeState(), toWorkspace.at(0ms));
@@ -221,6 +159,21 @@ private Q_SLOTS:
         toWorkspace.model.endDirect(toWorkspace.at(20ms));
         QCOMPARE(toWorkspace.model.state().target, ZoomTarget::Workspace);
         QCOMPARE(toWorkspace.model.state().u, 0.0);
+    }
+
+    void releasingBetweenTheFloorAndTheOverviewRestsWhereItIs()
+    {
+        Rig rig(instant(), {makeWide()});
+        const double wanted = (rig.floorLog() + rig.overviewLog()) / 2.0;
+        rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
+        rig.model.pinchTo(std::exp(wanted), rig.focus, rig.at(10ms));
+        rig.model.endDirect(rig.at(20ms));
+        QCOMPARE(rig.model.state().phase, ZoomPhase::Rest);
+        QCOMPARE(rig.model.state().target, ZoomTarget::Overview);
+        QVERIFY(near(rig.model.state().u, wanted));
+        rig.evaluate(30ms);
+        QVERIFY(rig.model.isActive());
+        QVERIFY(near(rig.model.state().t, 1.0));
     }
 
     void scrollingMovesTheZoomByTheTouchpadSpeed()
@@ -231,133 +184,50 @@ private Q_SLOTS:
         QVERIFY(near(rig.model.state().u, -100 * rig.model.settings().touchpadSpeed, 1e-9));
     }
 
-    void pinchingBackOutOfTheOverviewChoosesTheReturnWorkspaceOnce()
+    void zoomingBackInChoosesTheLandingRowUnderThePointerAndReportsItAtRest()
     {
         Rig rig;
+        rig.focus.point = QPointF(960, 1075);
         rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
         rig.model.pinchTo(0.5, rig.focus, rig.at(10ms));
         rig.evaluate(10ms);
-        QVERIFY(!rig.model.takeReturnToActivate().has_value());
-        rig.model.pinchTo(0.8, rig.focus, rig.at(20ms));
-        rig.evaluate(20ms);
-        const std::optional<ReturnWorkspace> chosen = rig.model.takeReturnToActivate();
-        QVERIFY(chosen.has_value());
-        QCOMPARE(chosen->output, Output);
-        QVERIFY(chosen->row >= 0 && chosen->row < 3);
-        QVERIFY(!rig.model.takeReturnToActivate().has_value());
-    }
-
-    void anExplicitReturnWinsWhenSettlingBackToTheWorkspace()
-    {
-        ZoomSettings settings;
-        settings.animate = true;
-        Rig rig(settings);
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        rig.evaluate(5000ms);
-        rig.model.setReturn({Output, 0});
-        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(5000ms));
-        rig.evaluate(5016ms);
-        const std::optional<ReturnWorkspace> chosen = rig.model.takeReturnToActivate();
-        QVERIFY(chosen.has_value());
-        QCOMPARE(chosen->row, 0);
-        rig.evaluate(10000ms);
-        QVERIFY(!rig.model.isActive());
-    }
-
-    void anOutputWithoutFocusReturnsToItsActiveWorkspace()
-    {
-        ZoomSettings settings;
-        settings.animate = true;
-        Rig rig(settings);
-        rig.focus.output = QStringLiteral("DP-2");
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        rig.evaluate(5000ms);
-        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(5000ms));
-        rig.evaluate(5016ms);
-        QVERIFY(!rig.model.takeReturnToActivate().has_value());
-        rig.evaluate(10000ms);
-        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first()));
-    }
-
-    void wheelNotchesAccumulateAndOpposingNotchesResetTheRemainder()
-    {
-        Rig rig;
-        rig.model.wheel(60, rig.focus, kdeState(), rig.at(0ms));
-        QVERIFY(rig.model.takeMagnifierTargets().empty());
-        rig.model.wheel(60, rig.focus, kdeState(), rig.at(1ms));
-        const std::vector<double> targets = rig.model.takeMagnifierTargets();
-        QCOMPARE(targets.size(), std::size_t(1));
-        QVERIFY(near(targets.front(), 1.2));
-        QVERIFY(rig.model.takeMagnifierTargets().empty());
-        rig.model.wheel(60, rig.focus, kdeState(1.2, true), rig.at(2ms));
-        rig.model.wheel(-60, rig.focus, kdeState(1.2, true), rig.at(3ms));
-        QVERIFY(rig.model.takeMagnifierTargets().empty());
-    }
-
-    void aDownwardNotchWithoutMagnificationOpensTheOverviewAndAnUpwardOneClosesIt()
-    {
-        Rig rig;
-        rig.model.wheel(-120, rig.focus, kdeState(), rig.at(0ms));
-        QVERIFY(near(rig.model.state().u, std::log(0.5)));
-        rig.model.wheel(120, rig.focus, kdeState(), rig.at(1ms));
-        QCOMPARE(rig.model.state().u, 0.0);
-    }
-
-    void aDownwardNotchFirstUndoesTheMagnification()
-    {
-        Rig rig;
-        rig.model.wheel(-120, rig.focus, kdeState(1.2, true), rig.at(0ms));
-        const std::vector<double> targets = rig.model.takeMagnifierTargets();
-        QCOMPARE(targets.size(), std::size_t(1));
-        QVERIFY(near(targets.front(), 1.0));
-        QCOMPARE(rig.model.state().u, 0.0);
-    }
-
-    void aDownwardNotchWhileTheMagnifierIsStillSettlingWaitsForItToRest()
-    {
-        Rig rig;
-        rig.model.wheel(-120, rig.focus, kdeState(1.0, true), rig.at(0ms));
-        QVERIFY(rig.model.awaitingKdeRest());
-        QCOMPARE(rig.model.state().u, 0.0);
-        rig.model.kdeActivityChanged(false, rig.at(10ms));
-        QVERIFY(!rig.model.awaitingKdeRest());
-        QVERIFY(near(rig.model.state().u, std::log(0.5)));
-    }
-
-    void disablingTheMagnifierSkipsItsSteps()
-    {
-        ZoomSettings settings = instant();
-        settings.magnifier = false;
-        Rig rig(settings);
-        rig.model.wheel(120, rig.focus, kdeState(), rig.at(0ms));
-        QVERIFY(rig.model.takeMagnifierTargets().empty());
-    }
-
-    void resetDropsEverythingAndRestsAtTheWorkspace()
-    {
-        Rig rig;
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        rig.evaluate(16ms);
-        rig.model.setReturn({Output, 1});
-        rig.model.reset();
-        QCOMPARE(rig.model.state().u, 0.0);
-        QVERIFY(!rig.model.isActive());
-        QVERIFY(!rig.model.takeReturnToActivate().has_value());
-        rig.evaluate(32ms);
-        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first()));
-    }
-
-    void randomGestureSequencesStayFiniteAndAlwaysSettleBackToTheWorkspace()
-    {
-        QStringList failures;
-        for (quint32 seed = 1; seed <= 40; ++seed) {
-            failures.append(runRandomSequence(seed));
+        QVERIFY(!rig.model.takeLanding().has_value());
+        for (int index = 1; index <= 6; ++index) {
+            rig.model.pinchTo(0.5 + index * 0.05, rig.focus, rig.at(std::chrono::milliseconds(200 + 20 * index)));
+            rig.evaluate(std::chrono::milliseconds(200 + 20 * index));
+            QVERIFY(!rig.model.takeLanding().has_value());
         }
-        failures.removeAll(QString());
-        QVERIFY2(failures.isEmpty(), qPrintable(failures.join(QLatin1Char('\n'))));
+        rig.model.endDirect(rig.at(340ms));
+        rig.evaluate(350ms);
+        QCOMPARE(rig.model.state().u, 0.0);
+        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first(), 2));
+        const std::optional<ReturnWorkspace> landing = rig.model.takeLanding();
+        QVERIFY(landing.has_value());
+        QCOMPARE(landing->output, Output);
+        QCOMPARE(landing->row, 2);
+        QVERIFY(!rig.model.takeLanding().has_value());
+        rig.evaluate(50ms);
+        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first(), 1));
     }
 
-    void releasingAnInwardPinchKeepsTheReturnWorkspaceItChose()
+    void zoomingBackOutBeforeLandingCancelsIt()
+    {
+        Rig rig;
+        rig.focus.point = QPointF(960, 1075);
+        rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
+        for (const auto &[scale, ms] : {std::pair {0.5, 10}, {0.8, 20}, {0.4, 30}}) {
+            rig.model.pinchTo(scale, rig.focus, rig.at(std::chrono::milliseconds(ms)));
+            rig.evaluate(std::chrono::milliseconds(ms));
+        }
+        rig.model.endDirect(rig.at(40ms));
+        rig.evaluate(50ms);
+        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(60ms));
+        rig.evaluate(70ms);
+        QCOMPARE(rig.model.state().u, 0.0);
+        QVERIFY(!rig.model.takeLanding().has_value());
+    }
+
+    void releasingAnInwardPinchKeepsTheLandingRowItChose()
     {
         ZoomSettings settings;
         settings.animate = true;
@@ -374,24 +244,75 @@ private Q_SLOTS:
         QList<int> rows;
         for (int index = 1; index <= 15; ++index) {
             step(0.5 + index * 0.02, 200 + 8 * index);
-            if (const std::optional<ReturnWorkspace> chosen = rig.model.takeReturnToActivate()) {
-                rows.append(chosen->row);
-            }
+            QVERIFY(!rig.model.takeLanding().has_value());
         }
         rig.model.endDirect(rig.at(320ms));
         rig.evaluate(5000ms);
-        QVERIFY(!rig.model.takeReturnToActivate().has_value());
-        QCOMPARE(rows, QList<int>({1}));
+        const std::optional<ReturnWorkspace> landing = rig.model.takeLanding();
+        QVERIFY(landing.has_value());
+        QCOMPARE(landing->row, 2);
+        QVERIFY(!rig.model.takeLanding().has_value());
     }
 
-    void changingTheOverviewZoomWhileRestingInItMovesTheRestZoom()
+    void anExplicitLandingWinsAndStaysHeldUntilItIsTaken()
+    {
+        ZoomSettings settings;
+        settings.animate = true;
+        Rig rig(settings);
+        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
+        rig.evaluate(5000ms);
+        rig.model.setReturn({Output, 0});
+        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(5000ms));
+        rig.evaluate(5016ms);
+        QVERIFY(!rig.model.takeLanding().has_value());
+        rig.evaluate(10000ms);
+        QVERIFY(rig.model.isActive());
+        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first(), 0));
+        const std::optional<ReturnWorkspace> landing = rig.model.takeLanding();
+        QVERIFY(landing.has_value());
+        QCOMPARE(landing->row, 0);
+        rig.evaluate(10016ms);
+        QVERIFY(!rig.model.isActive());
+        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first(), 1));
+    }
+
+    void anExplicitLandingOnTheActiveRowIsNeverReported()
     {
         Rig rig;
         rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        ZoomSettings changed = instant();
-        changed.overviewZoom = 0.3;
-        rig.model.setSettings(changed, rig.at(10ms));
-        QVERIFY(near(rig.model.state().u, std::log(0.3)));
+        rig.evaluate(16ms);
+        rig.model.setReturn({Output, 1});
+        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(32ms));
+        rig.evaluate(48ms);
+        QVERIFY(!rig.model.takeLanding().has_value());
+        QVERIFY(!rig.model.isActive());
+    }
+
+    void aLandingRowThatDoesNotExistFailsLoudly()
+    {
+        Rig rig;
+        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
+        rig.evaluate(16ms);
+        rig.model.setReturn({Output, 7});
+        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(32ms));
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, rig.evaluate(48ms));
+    }
+
+    void anOutputWithoutFocusReturnsToItsActiveWorkspace()
+    {
+        ZoomSettings settings;
+        settings.animate = true;
+        Rig rig(settings, {makeStack(), CanvasRig::makeStack(QStringLiteral("DP-2"), QPointF(1920, 0))});
+        rig.focus.output = QStringLiteral("DP-2");
+        rig.model.setFocus(rig.focus);
+        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
+        rig.evaluate(5000ms);
+        QVERIFY(rig.model.frame(Output).has_value());
+        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(5000ms));
+        rig.evaluate(5016ms);
+        QVERIFY(!rig.model.takeLanding().has_value());
+        rig.evaluate(10000ms);
+        QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first(), 1));
     }
 };
 

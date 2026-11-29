@@ -293,7 +293,7 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(fixture);
     }
 
-    void overviewKeepsInactiveWindowsInTheirLocalFrame()
+    void inactiveWindowsKeepTheirLocalFrame()
     {
         Fixture fixture(animatedConfig());
         fixture.engine().setNativeDesktopPresentation(true);
@@ -301,18 +301,14 @@ private Q_SLOTS:
         fixture.advance(4000);
         fixture.perform(QStringLiteral("focus-workspace-down"));
         fixture.advance(4000);
-        fixture.engine().setOverviewOpen(true);
         QCOMPARE(fixture.state(id).renderFrame.y(), 16.0);
         QCOMPARE(fixture.state(id).targetFrame.y(), 16.0);
-        fixture.engine().setOverviewOpen(false);
-        QCOMPARE(fixture.state(id).renderFrame.y(), 16.0);
         VERIFY_INVARIANTS(fixture);
     }
 
     void overviewAfterDesktopSwitchStartsAtTheVisibleWorkspace_data()
     {
         QTest::addColumn<QString>("action");
-        QTest::newRow("kde") << QString();
         QTest::newRow("open-overview") << QStringLiteral("open-overview");
         QTest::newRow("toggle-overview") << QStringLiteral("toggle-overview");
     }
@@ -326,14 +322,9 @@ private Q_SLOTS:
         fixture.perform(QStringLiteral("focus-workspace-down"));
         fixture.advance(4000);
         const QRectF frame = fixture.state(id).renderFrame;
-        if (action.isEmpty()) {
-            fixture.engine().setOverviewOpen(true);
-        } else {
-            QVERIFY(fixture.perform(action).ok);
-        }
+        QVERIFY(fixture.perform(action).ok);
         QCOMPARE(fixture.state(id).renderFrame, frame);
         QCOMPARE(fixture.engine().outputStates().first().transitionProgress, 1.0);
-        fixture.engine().setOverviewOpen(false);
         VERIFY_INVARIANTS(fixture);
     }
 };

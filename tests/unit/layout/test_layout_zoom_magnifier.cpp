@@ -19,7 +19,7 @@ private Q_SLOTS:
         rig.model.kdeActivityChanged(false, rig.at(200ms));
         QVERIFY(!rig.model.awaitingKdeRest());
         QCOMPARE(rig.model.state().target, ZoomTarget::Overview);
-        QVERIFY(near(rig.model.state().u, std::log(0.5)));
+        QVERIFY(near(rig.model.state().u, rig.overviewLog()));
     }
 
     void releasingAPinchJustPastOneWhileTheMagnifierSettlesStaysAtTheWorkspace()

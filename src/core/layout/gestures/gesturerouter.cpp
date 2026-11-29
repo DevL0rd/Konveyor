@@ -250,9 +250,10 @@ bool GestureRouter::isLongPress(qint64 timestampMs) const
         && stillUntil - m_firstTouchMs >= m_config.touchscreen.longPressMs;
 }
 
-bool GestureRouter::touchDown(qint32 id, QPointF position, qint64 timestampMs, const QString &output)
+bool GestureRouter::touchDown(qint32 id, QPointF position, qint64 timestampMs, const QString &output, TouchScope scope)
 {
     if (m_points.isEmpty()) {
+        m_touchScope = scope;
         m_firstTouchMs = timestampMs;
         m_firstTouchStart = position;
         m_firstTouchMoved = false;
@@ -265,6 +266,10 @@ bool GestureRouter::touchDown(qint32 id, QPointF position, qint64 timestampMs, c
     }
     Allowed allowed = allowedFor(m_config.touchscreen, static_cast<int>(m_points.size()));
     allowed.pinch = allowed.pinch && zoomAvailable();
+    if (m_touchScope == TouchScope::Overview) {
+        allowed.swipe = false;
+        allowed.windowSwipe = false;
+    }
     if (m_touch.active) {
         if (m_touch.axis == Axis::Pinch) {
             m_gestureIds.insert(id);

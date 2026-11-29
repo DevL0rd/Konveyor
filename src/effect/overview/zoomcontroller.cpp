@@ -138,7 +138,7 @@ void ZoomController::prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Durati
     if (hadCommands || m_model.isActive()) {
         evaluate(now);
     }
-    m_nextFrame = hadCommands || settling() || m_kdeSent || m_pendingOpen;
+    m_nextFrame = hadCommands || settling() || m_model.animating() || m_kdeSent || m_pendingOpen;
 }
 
 void ZoomController::postPaintScreen()
@@ -169,7 +169,39 @@ void ZoomController::run(const Command &command, Anim::Duration now)
     using Kind = Command::Kind;
     switch (command.kind) {
     case Kind::Begin:
+    case Kind::Pinch:
+    case Kind::Scroll:
+    case Kind::End:
+    case Kind::Wheel:
+        runGesture(command, now);
+        break;
+    case Kind::Open:
+    case Kind::Close:
+    case Kind::Toggle:
+        runRequest(command, now);
+        break;
+    case Kind::Pan:
+        m_model.pan(command.focus.output, command.vector, now);
+        break;
+    case Kind::ReleasePan:
+        m_model.releasePan(now);
+        break;
+    case Kind::Follow:
+        m_model.follow(command.focus.output, command.vector);
+        break;
+    }
+}
+
+void ZoomController::runGesture(const Command &command, Anim::Duration now)
+{
+    using Kind = Command::Kind;
+    if (command.kind == Kind::Begin || command.kind == Kind::Wheel) {
+        m_landWindow.reset();
         m_pendingOpen = false;
+        m_model.setFocusedWindows(Layout::focusedWindows(host().readEngine().workspaceStates()));
+    }
+    switch (command.kind) {
+    case Kind::Begin:
         m_direct = !refusedNow();
         if (m_direct) {
             m_model.beginDirect(command.device, command.focus, kdeState(), now);
@@ -191,25 +223,34 @@ void ZoomController::run(const Command &command, Anim::Duration now)
         }
         break;
     case Kind::Wheel:
-        m_pendingOpen = false;
         if (!refusedNow()) {
             m_model.wheel(command.value, command.focus, kdeState(), now);
         }
         break;
+    default:
+        break;
+    }
+}
+
+void ZoomController::runRequest(const Command &command, Anim::Duration now)
+{
+    using Kind = Command::Kind;
+    m_landWindow = command.kind == Kind::Close ? command.window : std::nullopt;
+    if (!focusRequest(command)) {
+        return;
+    }
+    if (command.target) {
+        m_model.setReturn(*command.target);
+    }
+    switch (command.kind) {
     case Kind::Open:
-        if (command.target) {
-            m_model.setReturn(*command.target);
-        }
         open(now);
         break;
     case Kind::Close:
         m_pendingOpen = false;
-        if (command.target) {
-            m_model.setReturn(*command.target);
-        }
         m_model.zoomTo(Layout::ZoomTarget::Workspace, now);
         break;
-    case Kind::Toggle:
+    default:
         toggle(now);
         break;
     }
@@ -246,11 +287,9 @@ void ZoomController::evaluate(Anim::Duration now)
     const QList<Layout::WorkspaceStack> stacks = host().readEngine().workspaceStacks();
     m_model.evaluate(now, stacks);
     sendMagnifierTargets();
-    if (const std::optional<Layout::ReturnWorkspace> target = m_model.takeReturnToActivate()) {
-        activateReturn(*target, stacks);
-    }
-    syncEngine();
-    if (host().claim.held(ClaimOwner::Zoom) && !m_engineShown && !settling()) {
+    updateShown();
+    land(stacks);
+    if (host().claim.held(ClaimOwner::Zoom) && !m_shown && !settling()) {
         host().scheduleFlush();
     }
 }
@@ -264,39 +303,6 @@ void ZoomController::sendMagnifierTargets()
         }
         m_kdeSent = true;
     }
-}
-
-void ZoomController::activateReturn(const Layout::ReturnWorkspace &target, const QList<Layout::WorkspaceStack> &stacks)
-{
-    const auto stack = std::ranges::find(stacks, target.output, &Layout::WorkspaceStack::output);
-    if (stack == stacks.cend() || target.row < 0 || target.row >= stack->workspaces.size()) {
-        qCCritical(lcKonveyor) << "konveyor: the zoom returned to workspace row" << target.row << "of" << target.output
-                               << "which does not exist";
-        return;
-    }
-    const int index = stack->workspaces.at(target.row).index;
-    if (index == stack->activeIndex) {
-        return;
-    }
-    if (!host().changeEngine().activateWorkspaceInstant(target.output, index)) {
-        qCCritical(lcKonveyor) << "konveyor: the zoom could not activate workspace" << index << "of" << target.output;
-        return;
-    }
-    host().scheduleFlush();
-}
-
-void ZoomController::syncEngine()
-{
-    const bool shown = m_model.state().u < -Layout::ZoomEpsilon;
-    if (shown == m_engineShown) {
-        return;
-    }
-    m_engineShown = shown;
-    if (shown) {
-        claim();
-    }
-    host().changeEngine().setOverviewShown(shown);
-    host().scheduleFlush();
 }
 
 void ZoomController::flushed()
@@ -317,7 +323,7 @@ void ZoomController::claim()
 
 void ZoomController::releaseClaimAtRest()
 {
-    if (host().claim.held(ClaimOwner::Zoom) && !m_engineShown && !settling() && m_commands.empty()) {
+    if (host().claim.held(ClaimOwner::Zoom) && !m_shown && !settling() && m_commands.empty()) {
         releaseClaim();
     }
 }
@@ -336,10 +342,8 @@ void ZoomController::hardReset()
     m_filter.reset();
     m_model.reset();
     releaseClaim();
-    if (std::exchange(m_engineShown, false)) {
-        host().changeEngine().setOverviewShown(false);
-        host().scheduleFlush();
-    }
+    m_shown = false;
+    m_landWindow.reset();
 }
 
 void ZoomController::outputRemoved(const QString &name)

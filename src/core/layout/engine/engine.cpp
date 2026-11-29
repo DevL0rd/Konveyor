@@ -148,7 +148,6 @@ void Engine::addOutput(const OutputInfo &output)
 
     d->monitors.emplace_back(
         area, std::move(taken), toActivate, d->clock, d->options, layoutForOutput(d->config, output.name, output.geometry.size()));
-    d->monitors.back().overviewOpen = d->overviewOpen;
     d->refresh();
 }
 
@@ -229,16 +228,26 @@ void Engine::focusWorkspace(const QString &output, int index)
     d->refresh();
 }
 
-bool Engine::activateWorkspaceInstant(const QString &output, int index)
+void Engine::focusWindow(WindowId id)
 {
-    const auto idx = d->monitorIndexByName(output);
-    if (!idx || index < 1 || static_cast<std::size_t>(index) > d->monitors[*idx].workspaces().size()) {
-        return false;
+    qCInfo(lcKonveyor) << "konveyor: layout focusing window" << id;
+    if (d->focusWindow(id)) {
+        d->refresh();
     }
-    d->monitors[*idx].activateWorkspaceInstant(static_cast<std::size_t>(index - 1));
-    d->activeMonitorIndex = *idx;
+}
+
+void Engine::moveWorkspace(const QString &output, int index, int toIndex)
+{
+    qCInfo(lcKonveyor) << "konveyor: moving workspace" << index << "to" << toIndex << "on" << output;
+    const auto idx = d->monitorIndexByName(output);
+    const std::size_t count = idx ? d->monitors[*idx].workspaces().size() : 0;
+    if (!idx || index < 1 || toIndex < 1 || static_cast<std::size_t>(index) > count || static_cast<std::size_t>(toIndex) > count) {
+        qCWarning(lcKonveyor) << "konveyor: there is no workspace" << index << "or slot" << toIndex << "to move it to on" << output;
+        return;
+    }
+    d->monitors[*idx].moveWorkspaceToIndex(static_cast<std::size_t>(index - 1), static_cast<std::size_t>(toIndex - 1));
+    d->announcedFocus.reset();
     d->refresh();
-    return true;
 }
 
 bool Engine::isWorkspaceTransitioning() const
@@ -246,57 +255,13 @@ bool Engine::isWorkspaceTransitioning() const
     return std::ranges::any_of(d->monitors, &Monitor::isWorkspaceTransitioning);
 }
 
-bool Engine::isOverviewOpen() const
-{
-    return d->overviewOpen;
-}
-
-void Engine::setOverviewOpen(bool open)
-{
-    if (!d->config.overview.enabled && d->overviewOpen == open) {
-        return;
-    }
-    d->requestOverview(open ? OverviewRequest::Open : OverviewRequest::Close);
-}
-
-void Engine::setOverviewShown(bool shown)
-{
-    d->setOverviewState(shown);
-    for (Monitor &monitor : d->monitors) {
-        monitor.overviewShown = shown;
-    }
-}
-
 void Engine::Private::requestOverview(OverviewRequest request)
 {
-    if (config.overview.enabled) {
-        if (!hooks.requestOverview) {
-            qCWarning(lcKonveyor) << "konveyor: the overview request was dropped: the overview is on but no zoom hook is installed";
-            return;
-        }
-        hooks.requestOverview(request);
+    if (!hooks.requestOverview) {
+        qCWarning(lcKonveyor) << "konveyor: the overview request was dropped: no overview hook is installed";
         return;
     }
-    if (request == OverviewRequest::Toggle) {
-        setOverviewState(!overviewOpen);
-        if (hooks.toggleOverview) {
-            hooks.toggleOverview();
-        }
-        return;
-    }
-    const bool open = request == OverviewRequest::Open;
-    setOverviewState(open);
-    if (hooks.setOverviewOpen) {
-        hooks.setOverviewOpen(open);
-    }
-}
-
-void Engine::Private::setOverviewState(bool open)
-{
-    overviewOpen = open;
-    for (Monitor &monitor : monitors) {
-        monitor.overviewOpen = open;
-    }
+    hooks.requestOverview(request);
 }
 
 void Engine::tickAnimations()

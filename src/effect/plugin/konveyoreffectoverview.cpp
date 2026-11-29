@@ -15,28 +15,28 @@ KWin::Effect *kdeOverview()
 
 }
 
-void KonveyorEffect::showKdeOverview(bool open)
+bool KonveyorEffect::overviewShown() const
 {
-    KWin::Effect *overview = kdeOverview();
-    if (!overview) {
-        qWarning() << "konveyor: KDE's Overview effect is not loaded, so the overview can't" << (open ? "open" : "close");
-        return;
-    }
-    QMetaObject::invokeMethod(overview, open ? "activate" : "deactivate");
+    const KWin::Effect *overview = kdeOverview();
+    return d->overview->isShown() || (overview && KWin::effects->activeFullScreenEffect() == overview);
 }
 
-void KonveyorEffect::connectOverviewSync()
+void KonveyorEffect::requestOverview(Layout::OverviewRequest request)
 {
-    connect(KWin::effects, &KWin::EffectsHandler::activeFullScreenEffectChanged, this, [this] {
-        if (d->config.config().overview.enabled) {
-            return;
-        }
-        const KWin::Effect *overview = kdeOverview();
-        const bool shown = overview && KWin::effects->activeFullScreenEffect() == overview;
-        if (readEngine().isOverviewOpen() != shown) {
-            changeEngine().setOverviewOpen(shown);
-        }
-    });
+    if (d->config.config().overview.enabled) {
+        d->overview->requestOverview(request);
+        return;
+    }
+    KWin::Effect *overview = kdeOverview();
+    if (!overview) {
+        qWarning() << "konveyor: KDE's Overview effect is not loaded, so the overview request is dropped";
+        return;
+    }
+    const bool shown = KWin::effects->activeFullScreenEffect() == overview;
+    const bool open = request == Layout::OverviewRequest::Toggle ? !shown : request == Layout::OverviewRequest::Open;
+    if (open != shown) {
+        QMetaObject::invokeMethod(overview, open ? "activate" : "deactivate");
+    }
 }
 
 void KonveyorEffect::startOverview()

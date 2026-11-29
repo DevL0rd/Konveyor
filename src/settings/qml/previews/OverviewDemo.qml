@@ -7,9 +7,6 @@ MonitorFrame {
     id: demo
 
     required property var output
-    property real zoom
-    property real cardGap
-    property real cardRadius
     property real dim
     property bool indicators
     property bool active
@@ -17,11 +14,9 @@ MonitorFrame {
     property real minimapSize
     property bool minimapOutlines
     readonly property bool zoomed: active && !minimapShown
-    readonly property real pixelScale: screen.width / demo.output.width
-    readonly property real cardWidth: screen.width * zoom
-    readonly property real cardHeight: screen.height * zoom
-    readonly property real gap: cardGap * pixelScale
-    readonly property var columns: [0.45, 0.7, 0.4]
+    readonly property real zoomLevel: 0.4
+    readonly property real gap: 8 * screen.width / demo.output.width
+    readonly property var rows: [[0.45, 0.7, 0.4], [0.6, 0.5], [0.35, 0.35, 0.5, 0.3]]
 
     anchors.horizontalCenter: parent.horizontalCenter
     height: parent.height
@@ -39,34 +34,29 @@ MonitorFrame {
     }
 
     Repeater {
-        model: demo.zoomed ? [-1, 0, 1] : [0]
+        model: demo.zoomed ? demo.rows.length : 1
 
-        Rectangle {
-            id: card
-            required property int modelData
-            readonly property real cardScale: demo.zoomed ? demo.zoom : 1
-            width: demo.screen.width * cardScale
-            height: demo.screen.height * cardScale
-            x: (demo.screen.width - width) / 2
-            y: (demo.screen.height - height) / 2 + modelData * (height + (demo.zoomed ? demo.gap : 0))
-            radius: demo.zoomed ? demo.cardRadius * demo.pixelScale : 0
-            clip: true
-            color: Qt.alpha(Kirigami.Theme.textColor, 0.06)
-            border.width: demo.zoomed && modelData === 0 ? 2 : 1
-            border.color: demo.zoomed && modelData === 0 ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.2)
+        Item {
+            id: row
+            required property int index
+            readonly property real rowScale: demo.zoomed ? demo.zoomLevel : 1
+            readonly property real rowHeight: demo.screen.height * rowScale
+            readonly property var columns: demo.rows[index]
+            x: (demo.screen.width - demo.screen.width * rowScale) / 2
+            y: (demo.screen.height - rowHeight) / 2 + (index - (demo.zoomed ? 1 : 0)) * (rowHeight + demo.gap)
+            width: demo.screen.width * rowScale
+            height: rowHeight
 
             Row {
-                x: card.width * 0.04 - card.width * (card.modelData === 0 ? 0 : 0.25)
-                y: card.height * 0.06
-                height: card.height * 0.88
-                spacing: card.width * 0.02
+                height: row.height
+                spacing: demo.gap
 
                 Repeater {
-                    model: demo.columns
+                    model: row.columns
 
                     Rectangle {
                         required property real modelData
-                        width: card.width * modelData
+                        width: row.width * modelData
                         height: parent.height
                         radius: 3
                         color: Kirigami.Theme.backgroundColor
@@ -75,16 +65,16 @@ MonitorFrame {
                     }
                 }
             }
-
-            Kirigami.Icon {
-                visible: demo.zoomed && demo.indicators
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: Kirigami.Units.iconSizes.small
-                height: width
-                source: "go-next"
-            }
         }
+    }
+
+    Kirigami.Icon {
+        visible: demo.zoomed && demo.indicators
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: Kirigami.Units.iconSizes.small
+        height: width
+        source: "go-next"
     }
 
     Rectangle {
@@ -94,26 +84,36 @@ MonitorFrame {
         anchors.margins: Kirigami.Units.smallSpacing
         height: demo.screen.height * demo.minimapSize
         width: height * demo.aspect
-        radius: 3
-        color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.9)
+        color: "transparent"
         border.width: 1
         border.color: Kirigami.Theme.highlightColor
 
-        Row {
+        Column {
             anchors.fill: parent
             anchors.margins: 2
             spacing: 1
 
             Repeater {
-                model: demo.columns
+                model: demo.rows
 
-                Rectangle {
-                    required property real modelData
-                    width: (parent.width - 2) * modelData / 1.55
-                    height: parent.height
-                    color: demo.minimapOutlines ? "transparent" : Qt.alpha(Kirigami.Theme.textColor, 0.2)
-                    border.width: 1
-                    border.color: Qt.alpha(Kirigami.Theme.textColor, 0.4)
+                Row {
+                    id: miniRow
+                    required property var modelData
+                    spacing: 1
+                    height: (parent.height - 2) / 3
+
+                    Repeater {
+                        model: miniRow.modelData
+
+                        Rectangle {
+                            required property real modelData
+                            width: (parent.parent.width) * modelData / 1.9
+                            height: miniRow.height
+                            color: demo.minimapOutlines ? "transparent" : Qt.alpha(Kirigami.Theme.textColor, 0.2)
+                            border.width: 1
+                            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.4)
+                        }
+                    }
                 }
             }
         }

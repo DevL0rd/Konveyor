@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../anim/manualclock.h"
+#include "canvasrig.h"
 #include "layout/overview/zoommodel.h"
 
 #include <QList>
@@ -22,21 +23,12 @@ inline const QString Output = QStringLiteral("DP-1");
 
 inline WorkspaceStack makeStack()
 {
-    WorkspaceStack stack;
-    stack.output = Output;
-    stack.geometry = QRectF(0, 0, 1920, 1080);
-    stack.workArea = stack.geometry;
-    stack.heightWithGap = 1000;
-    stack.activeIndex = 2;
-    for (int row = 0; row < 3; ++row) {
-        StackWorkspace workspace;
-        workspace.id = static_cast<WorkspaceId>(row + 10);
-        workspace.index = row + 1;
-        workspace.isActive = row == 1;
-        workspace.realOrigin = QPointF(0, (row - 1) * 1000.0);
-        stack.workspaces.append(workspace);
-    }
-    return stack;
+    return CanvasRig::makeStack(Output);
+}
+
+inline WorkspaceStack makeWide()
+{
+    return CanvasRig::makeWide(Output);
 }
 
 inline KdeState kdeState(double target = 1.0, bool active = false)
@@ -58,9 +50,15 @@ struct Rig
     QList<WorkspaceStack> stacks {makeStack()};
     ZoomFocus focus {Output, QPointF(960, 540)};
 
-    explicit Rig(const ZoomSettings &settings = instant())
+    explicit Rig(const ZoomSettings &settings = instant(), QList<WorkspaceStack> stackList = {})
         : model(clock, settings)
-    { }
+    {
+        if (!stackList.isEmpty()) {
+            stacks = stackList;
+        }
+        model.setFocus(focus);
+        model.evaluate(Duration::zero(), stacks);
+    }
 
     Duration at(std::chrono::milliseconds time)
     {
@@ -69,11 +67,19 @@ struct Rig
     }
 
     void evaluate(std::chrono::milliseconds time) { model.evaluate(at(time), stacks); }
+
+    double overviewLog() const { return std::log(model.limits()->overview); }
+    double floorLog() const { return std::log(model.limits()->floor); }
 };
 
 inline bool near(double a, double b, double epsilon = 1e-6)
 {
     return std::abs(a - b) < epsilon;
+}
+
+inline bool near(QPointF a, QPointF b, double epsilon = 1e-6)
+{
+    return near(a.x(), b.x(), epsilon) && near(a.y(), b.y(), epsilon);
 }
 }
 

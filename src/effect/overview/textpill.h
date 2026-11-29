@@ -1,7 +1,5 @@
 #pragma once
 
-#include "config/types.h"
-
 #include <QColor>
 #include <QSizeF>
 #include <QString>
@@ -17,31 +15,31 @@ class GLTexture;
 namespace Konveyor
 {
 
-QString minimapHintText(const Config::Config &config);
+QSizeF textPillSize(const QString &text);
 
-struct MinimapHintLook
+struct TextPillLook
 {
     QString text;
     QColor foreground;
     QColor background;
-    bool operator==(const MinimapHintLook &) const = default;
+    bool operator==(const TextPillLook &) const = default;
 };
 
-class MinimapHint final
+class TextPill final
 {
 public:
-    MinimapHint();
-    ~MinimapHint();
-    MinimapHint(const MinimapHint &) = delete;
-    MinimapHint &operator=(const MinimapHint &) = delete;
+    TextPill();
+    ~TextPill();
+    TextPill(const TextPill &) = delete;
+    TextPill &operator=(const TextPill &) = delete;
 
-    void setLook(const MinimapHintLook &look);
+    void setLook(const TextPillLook &look);
     QSizeF size() const { return m_size; }
     KWin::GLTexture *texture(double scale);
     void release();
 
 private:
-    MinimapHintLook m_look;
+    TextPillLook m_look;
     QSizeF m_size;
     std::map<double, std::unique_ptr<KWin::GLTexture>> m_textures;
 };

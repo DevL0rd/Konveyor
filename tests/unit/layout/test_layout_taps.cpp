@@ -24,6 +24,7 @@ struct Rig
     Layout::Hooks hooks()
     {
         Layout::Hooks result;
+        result.requestOverview = [this](Layout::OverviewRequest request) { overviewRequests.append(request); };
         result.spawn = [this](const QString &command) { spawned.append(command); };
         result.runWidgetTool = [this](const QString &name, const QStringList &arguments) {
             spawned.append(QStringList {name, arguments.join(QLatin1Char(' '))}.join(QLatin1Char(' ')));
@@ -51,7 +52,7 @@ struct Rig
     {
         QList<bool> consumed;
         for (qint32 id = 0; id < fingers; ++id) {
-            consumed.append(router.touchDown(id, at + QPointF(id * 40.0, 0.0), 0, Output));
+            consumed.append(router.touchDown(id, at + QPointF(id * 40.0, 0.0), 0, Output, Layout::TouchScope::All));
         }
         for (qint32 id = 0; id < fingers; ++id) {
             router.touchUp(id, durationMs);
@@ -61,6 +62,7 @@ struct Rig
     }
 
     QStringList spawned;
+    QList<Layout::OverviewRequest> overviewRequests;
     ZoomRecorder zoom;
     Fixture fixture;
     Layout::GestureRouter router;
@@ -186,7 +188,7 @@ private Q_SLOTS:
         Rig rig;
         rig.fixture.add();
         for (qint32 id = 0; id < 4; ++id) {
-            rig.router.touchDown(id, QPointF(600.0 + id * 40.0, 500.0), 0, Output);
+            rig.router.touchDown(id, QPointF(600.0 + id * 40.0, 500.0), 0, Output, Layout::TouchScope::All);
         }
         for (int step = 1; step <= 4; ++step) {
             for (qint32 id = 0; id < 4; ++id) {
@@ -199,6 +201,36 @@ private Q_SLOTS:
         QVERIFY(rig.spawned.isEmpty());
     }
 
+    void anOverviewTouchSequenceTapsButNeverSwipes()
+    {
+        Rig rig;
+        rig.fixture.add();
+        rig.fixture.add();
+        rig.fixture.perform(QStringLiteral("focus-column-first"));
+        const std::optional<Layout::WindowId> first = rig.fixture.focused();
+        for (qint32 id = 0; id < 3; ++id) {
+            rig.router.touchDown(id, QPointF(600.0 + id * 40.0, 500.0), 0, Output, Layout::TouchScope::Overview);
+        }
+        for (int step = 1; step <= 10; ++step) {
+            for (qint32 id = 0; id < 3; ++id) {
+                rig.router.touchMotion(id, QPointF(600.0 + id * 40.0 - step * 150.0, 500.0), step * 10);
+            }
+        }
+        for (qint32 id = 0; id < 3; ++id) {
+            rig.router.touchUp(id, 1000);
+        }
+        rig.fixture.settle();
+        QCOMPARE(rig.fixture.focused(), first);
+        for (qint32 id = 0; id < 4; ++id) {
+            rig.router.touchDown(id, QPointF(600.0 + id * 40.0, 500.0), 0, Output, Layout::TouchScope::Overview);
+        }
+        for (qint32 id = 0; id < 4; ++id) {
+            rig.router.touchUp(id, 80);
+        }
+        rig.fixture.settle();
+        QCOMPARE(rig.spawned, QStringList({KontrolPanelCommand}));
+    }
+
     void fiveFingerTapCanToggleTheOverview()
     {
         Config::Config config = instantConfig();
@@ -207,9 +239,9 @@ private Q_SLOTS:
         Rig rig(config);
         rig.fixture.add();
         QVERIFY(rig.touchpadTap(5));
-        QVERIFY(rig.fixture.engine().isOverviewOpen());
+        QCOMPARE(rig.overviewRequests, QList<Layout::OverviewRequest>({Layout::OverviewRequest::Toggle}));
         QCOMPARE(rig.touchscreenTap(5, QPointF(600, 500)), QList<bool>({false, false, false, false, false}));
-        QVERIFY(rig.fixture.engine().isOverviewOpen());
+        QCOMPARE(rig.overviewRequests, QList<Layout::OverviewRequest>({Layout::OverviewRequest::Toggle}));
     }
 };
 

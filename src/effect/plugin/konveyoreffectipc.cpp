@@ -56,7 +56,7 @@ void KonveyorEffect::startDBusService()
             }
             return d->config.load(path);
         },
-        [this] { return readEngine().isOverviewOpen(); },
+        [this] { return overviewShown(); },
         [this] { return lastBindJson(); },
         [this] { return QJsonDocument(Ipc::gesturesToJson(d->gestures.config())); },
         [this](const QString &json) { return appRulesJson(json); },

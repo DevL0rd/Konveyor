@@ -71,7 +71,6 @@ void Engine::beginDataDrag()
 {
     d->dataDragPointer.reset();
     for (Monitor &monitor : d->monitors) {
-        monitor.beginEdgeScroll();
         for (Workspace &workspace : monitor.workspaces()) {
             workspace.beginEdgeScroll();
         }
@@ -83,7 +82,6 @@ void Engine::Private::stopEdgeScroll()
     dataDragPointer.reset();
     edgeScrolling = false;
     for (Monitor &monitor : monitors) {
-        monitor.endEdgeScroll();
         monitor.dropHint.reset();
         for (Workspace &workspace : monitor.workspaces()) {
             workspace.endEdgeScroll();
@@ -93,7 +91,7 @@ void Engine::Private::stopEdgeScroll()
 
 void Engine::Private::edgeScrollAt(Monitor &monitor, QPointF local)
 {
-    edgeScrolling = monitor.edgeScrollBy(local, 1.0);
+    edgeScrolling = false;
     for (Workspace &workspace : monitor.workspaces()) {
         edgeScrolling = workspace.edgeScrollBy(local, 1.0) || edgeScrolling;
     }

@@ -2,12 +2,13 @@
 
 #include "anim/animation.h"
 #include "layout/common/velocitytracker.h"
-#include "layout/overview/stackgeometry.h"
+#include "layout/overview/canvas.h"
 #include "layout/overview/zoomtypes.h"
 
 #include <QHash>
 #include <QList>
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -32,6 +33,9 @@ public:
     void setSettings(const ZoomSettings &settings, Anim::Duration now);
     const ZoomSettings &settings() const { return m_settings; }
 
+    void setFocus(const ZoomFocus &focus);
+    void setFocusedWindows(const QHash<QString, WindowId> &focused);
+
     void beginDirect(ZoomDevice device, const ZoomFocus &focus, const KdeState &kde, Anim::Duration now);
     void pinchTo(double scale, const ZoomFocus &focus, Anim::Duration now);
     void scrollBy(double dy, Anim::Duration now);
@@ -43,13 +47,20 @@ public:
     void setReturn(const ReturnWorkspace &target);
     void reset();
 
+    void pan(const QString &output, QPointF screenDelta, Anim::Duration now);
+    void releasePan(Anim::Duration now);
+    void follow(const QString &output, QPointF canvasCamera);
+    QPointF cameraGoal(const QString &output) const;
+
     void evaluate(Anim::Duration now, const QList<WorkspaceStack> &stacks);
 
     ZoomState state() const;
     std::optional<ZoomFrame> frame(const QString &output) const;
+    std::optional<ZoomLimits> limits() const;
     std::vector<double> takeMagnifierTargets();
-    std::optional<ReturnWorkspace> takeReturnToActivate();
+    std::optional<ReturnWorkspace> takeLanding();
     bool isActive() const;
+    bool animating() const;
     bool awaitingKdeRest() const { return m_phase == ZoomPhase::AwaitingKdeRest; }
 
 private:
@@ -57,8 +68,14 @@ private:
     {
         QPointF position;
         QPointF release;
-        double previousT = 0;
+        QPointF releaseVelocity;
         bool valid = false;
+        bool dragging = false;
+        bool released = false;
+        VelocityTracker trackX;
+        VelocityTracker trackY;
+        std::optional<Anim::Animation> animX;
+        std::optional<Anim::Animation> animY;
     };
 
     struct CameraStep
@@ -75,32 +92,59 @@ private:
         Overview
     };
 
-    double uOverview() const { return m_settings.overviewLog(); }
+    enum class SettleKind
+    {
+        Workspace,
+        Overview,
+        Floor,
+        Value
+    };
+
+    double uOverview() const;
+    double uFloor() const;
     double bandT(double u) const;
+    double floorProgress(double u) const;
     double rubberAbove(double over) const;
     double rubberBelow(double under) const;
+    double kdeStepLog() const;
+    bool defer(std::function<void()> operation);
+    void refreshLimits(const QList<WorkspaceStack> &stacks);
+    void conformToLimits(Anim::Duration now);
     void applyDisplacement(double displacement, Anim::Duration now);
     void emitSteps(double displacement);
     void setShown(double u, Anim::Duration now);
-    void startSettle(ZoomTarget target, double velocity, Anim::Duration now);
-    void finishRest(ZoomTarget target);
+    void startSettle(SettleKind kind, double value, double velocity, Anim::Duration now);
+    double settleTarget(SettleKind kind, double value) const;
+    void finishRest();
+    void restHere();
     void notch(int direction, Anim::Duration now);
     void adoptKde(const KdeState &kde);
     void stepSettle(Anim::Duration now);
-    void updateCameras(const QList<WorkspaceStack> &stacks);
-    QPointF derivedCamera(const WorkspaceStack &stack) const;
-    int returnRowFor(const WorkspaceStack &stack, const OutputCamera &camera) const;
-    void recordReturn(const QString &output, int row);
+    void choosePointerLanding(const QList<WorkspaceStack> &stacks);
+    void resolveLanding(const QList<WorkspaceStack> &stacks);
+    void updateCameras(const QList<WorkspaceStack> &stacks, Anim::Duration now);
+    ZoomFrame stepStack(const WorkspaceStack &stack, const CameraStep &step, Anim::Duration now);
+    std::optional<WindowId> focusedOn(const QString &output) const;
+    QPointF initialCamera(const WorkspaceStack &stack) const;
+    QPointF landingCamera(const WorkspaceStack &stack) const;
+    QPointF shownCamera(const WorkspaceStack &stack, const OutputCamera &camera) const;
+    std::optional<ReturnWorkspace> landingFor(const QString &output) const;
+    void chooseLanding(const WorkspaceStack &stack, const QPointF &camera, double zoom);
     void directCamera(const WorkspaceStack &stack, OutputCamera &camera, const CameraStep &step);
-    int settleRow(const WorkspaceStack &stack, const OutputCamera &camera);
     void settleCamera(const WorkspaceStack &stack, OutputCamera &camera);
-    ZoomFrame stepStack(const WorkspaceStack &stack, const CameraStep &step);
+    void fitTowardsFloor(const WorkspaceStack &stack, OutputCamera &camera) const;
+    void restCameraStep(const WorkspaceStack &stack, OutputCamera &camera, Anim::Duration now);
+    void startMomentum(const WorkspaceStack &stack, OutputCamera &camera);
+    void moveCamera(OutputCamera &camera, const QPointF &target, const QPointF &velocity);
 
     Anim::Clock m_clock;
     ZoomSettings m_settings;
     ZoomPhase m_phase = ZoomPhase::Rest;
     ZoomTarget m_target = ZoomTarget::Workspace;
     RestKind m_rest = RestKind::Workspace;
+    std::optional<ZoomLimits> m_limits;
+    std::vector<std::function<void()>> m_deferred;
+    QHash<QString, WindowId> m_focusedWindows;
     double m_u = 0;
     double m_previousU = 0;
     Anim::Duration m_lastTime {};
@@ -119,15 +163,18 @@ private:
     double m_carry = 0;
     VelocityTracker m_tracker;
     std::optional<Anim::Animation> m_spring;
+    SettleKind m_settleKind = SettleKind::Workspace;
+    double m_settleValue = 0;
     double m_settleFrom = 0;
     double m_settleTo = 0;
     bool m_settleFresh = false;
+    bool m_settledNow = false;
     double m_awaitVelocity = 0;
     bool m_releasedOutward = false;
-    std::optional<ReturnWorkspace> m_explicitReturn;
-    std::optional<ReturnWorkspace> m_return;
-    bool m_returnChosen = false;
-    bool m_returnReported = true;
+    std::optional<ReturnWorkspace> m_explicitLanding;
+    std::optional<ReturnWorkspace> m_chosenLanding;
+    std::optional<ReturnWorkspace> m_pendingLanding;
+    bool m_pointerLanding = false;
     QHash<QString, OutputCamera> m_cameras;
     QHash<QString, ZoomFrame> m_frames;
 };

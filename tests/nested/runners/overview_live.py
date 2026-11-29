@@ -60,10 +60,10 @@ def other_columns_and_desktops_keep_updating(checks):
     for title in ("A", "B", "D"):
         part = shown.get(title)
         point = visible_centre(part) if part else None
-        checks.expect(point is not None, f"{title} is painted inside its card on the screen in the overview ({part})")
+        checks.expect(point is not None, f"{title} is painted on the screen in the overview ({part})")
         if point is not None:
             points[title] = point
-    checks.expect(shown.get("C") is None, f"C, scrolled fully off its workspace, is clipped away by its card ({shown.get('C')})")
+    checks.expect(shown.get("C") is not None, f"C, scrolled fully off the screen at zoom 1, is laid out in the overview and not clipped ({shown.get('C')})")
     seen = colours_seen(points)
     for title in points:
         checks.expect(len(seen[title]) >= 2, f"{title} keeps updating in the overview ({len(seen[title])} different colours seen)")

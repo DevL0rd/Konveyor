@@ -10,12 +10,15 @@
 #include <QLineF>
 #include <QStyleHints>
 
+#include <utility>
+
 namespace Konveyor
 {
 
 void OverviewInteraction::pointerMoved(const QPointF &position)
 {
     if (!m_press) {
+        hover(position);
         return;
     }
     switch (m_press->mode) {
@@ -27,10 +30,11 @@ void OverviewInteraction::pointerMoved(const QPointF &position)
     case Mode::DragWindow:
         dragWindowTo(position);
         break;
-    case Mode::Reorder:
-        if (const std::optional<StackPick> pick = m_hits.pickOf(m_press->hit.output)) {
-            m_press->target = m_hits.rowAt(*pick, position);
-        }
+    case Mode::ReorderRow:
+        reorderTo(position);
+        break;
+    case Mode::Pan:
+        panTo(position);
         break;
     case Mode::Dead:
         break;
@@ -61,7 +65,7 @@ void OverviewInteraction::press(const QPointF &position)
     Press started;
     started.hit = *hit;
     started.start = position;
-    started.target = hit->row;
+    started.last = position;
     m_press = started;
 }
 
@@ -80,8 +84,12 @@ void OverviewInteraction::release()
         endWindowDrag(false);
         m_press.reset();
         break;
-    case Mode::Reorder:
-        commitReorder();
+    case Mode::ReorderRow:
+        endReorder(false);
+        m_press.reset();
+        break;
+    case Mode::Pan:
+        endPan();
         m_press.reset();
         break;
     case Mode::Dead:
@@ -96,21 +104,82 @@ void OverviewInteraction::moveBeyondThreshold(const QPointF &position)
     case HitKind::Window:
         beginWindowDrag(position);
         break;
-    case HitKind::Card:
-        m_press->mode = Mode::Reorder;
+    case HitKind::Canvas:
+        beginPan(position);
         break;
-    case HitKind::Backdrop:
+    case HitKind::Separator:
+        beginReorder(position);
+        break;
+    case HitKind::Chevron:
     case HitKind::Overlay:
         m_press->mode = Mode::Dead;
         break;
     }
 }
 
+void OverviewInteraction::beginReorder(const QPointF &position)
+{
+    m_follow.reset();
+    m_press->mode = Mode::ReorderRow;
+    m_reorder = RowReorder {m_press->hit.output, m_press->hit.row, m_press->hit.row, position.y()};
+    reorderTo(position);
+}
+
+void OverviewInteraction::reorderTo(const QPointF &position)
+{
+    const std::optional<CanvasPick> pick = m_hits.pickOf(m_reorder->output);
+    if (!pick) {
+        return;
+    }
+    m_reorder->gap = Layout::gapAt(pick->stack, pick->view, position);
+    m_reorder->y = position.y();
+    KWin::effects->addRepaintFull();
+}
+
+void OverviewInteraction::endReorder(bool cancel)
+{
+    const std::optional<RowReorder> finished = std::exchange(m_reorder, std::nullopt);
+    KWin::effects->addRepaintFull();
+    if (cancel || !finished) {
+        return;
+    }
+    const int target = Layout::reorderedRow(finished->row, finished->gap);
+    const std::optional<CanvasPick> pick = m_hits.pickOf(finished->output);
+    if (!pick || finished->row >= pick->stack.workspaces.size() || target >= pick->stack.workspaces.size()) {
+        qCWarning(lcKonveyor) << "konveyor: the workspace row" << finished->row << "on" << finished->output
+                              << "is gone, so it is not moved";
+        return;
+    }
+    if (target != finished->row) {
+        const QList<Layout::StackWorkspace> &rows = pick->stack.workspaces;
+        host().changeEngine().moveWorkspace(finished->output, rows.at(finished->row).index, rows.at(target).index);
+    }
+}
+
+void OverviewInteraction::beginPan(const QPointF &position)
+{
+    m_follow.reset();
+    m_press->mode = Mode::Pan;
+    panTo(position);
+}
+
+void OverviewInteraction::panTo(const QPointF &position)
+{
+    const QPointF delta = position - m_press->last;
+    m_press->last = position;
+    m_controls.pan(m_press->hit.output, delta);
+}
+
+void OverviewInteraction::endPan()
+{
+    m_controls.releasePan();
+}
+
 void OverviewInteraction::beginWindowDrag(const QPointF &position)
 {
-    const std::optional<StackPick> pick = m_hits.pickAt(m_press->start);
+    const std::optional<CanvasPick> pick = m_hits.pickAt(m_press->start);
     const Layout::WindowId id = m_press->hit.window;
-    if (!pick || !host().changeEngine().beginWindowDrag(id, m_hits.engineLocal(*pick, m_press->start))) {
+    if (!pick || !host().changeEngine().beginWindowDrag(id, m_hits.engineLocal(*pick, m_press->start), Layout::WindowDragOptions {false})) {
         qCWarning(lcKonveyor) << "konveyor: the overview could not start dragging window" << id;
         m_press->mode = Mode::Dead;
         return;
@@ -125,7 +194,7 @@ void OverviewInteraction::beginWindowDrag(const QPointF &position)
 
 void OverviewInteraction::dragWindowTo(const QPointF &position)
 {
-    const std::optional<StackPick> pick = m_hits.pickAt(position);
+    const std::optional<CanvasPick> pick = m_hits.pickAt(position);
     if (pick) {
         Layout::Engine &engine = host().changeEngine();
         engine.updateWindowDrag(m_hits.engineLocal(*pick, position), pick->stack.output);
@@ -144,23 +213,6 @@ void OverviewInteraction::endWindowDrag(bool cancel)
         engine.cancelWindowDrag();
     } else {
         engine.endWindowDrag();
-    }
-}
-
-void OverviewInteraction::commitReorder()
-{
-    const int from = m_press->hit.row;
-    const int to = m_press->target;
-    if (from == to) {
-        return;
-    }
-    Layout::Engine &engine = host().changeEngine();
-    engine.focusOutput(m_press->hit.output);
-    const Config::Action action {
-        QStringLiteral("move-workspace-to-index"), {QString::number(to + 1)}, {{QStringLiteral("reference"), QString::number(from + 1)}}};
-    const Layout::ActionResult result = engine.perform(action);
-    if (!result.ok) {
-        qCWarning(lcKonveyor) << "konveyor: the overview could not move workspace" << from + 1 << "to" << to + 1 << ":" << result.error;
     }
 }
 

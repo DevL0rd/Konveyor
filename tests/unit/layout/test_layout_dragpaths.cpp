@@ -267,7 +267,6 @@ private Q_SLOTS:
         fixture.add(QStringLiteral("b"));
         fixture.perform(QStringLiteral("focus-workspace-down"));
         fixture.add(QStringLiteral("c"));
-        fixture.engine().setOverviewOpen(true);
         fixture.advanceInSteps(500);
         int active = 0;
         int count = 0;

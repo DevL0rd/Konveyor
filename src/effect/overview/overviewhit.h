@@ -1,12 +1,13 @@
 #pragma once
 
 #include "layout/engine/engine.h"
-#include "layout/overview/stackgeometry.h"
+#include "layout/overview/canvas.h"
 #include "layout/overview/zoommodel.h"
 #include "overview/overviewsystem.h"
 
 #include <QHash>
 #include <QPointF>
+#include <QRectF>
 #include <QString>
 
 #include <optional>
@@ -23,24 +24,26 @@ enum class HitKind
 {
     Overlay,
     Window,
-    Card,
-    Backdrop
+    Chevron,
+    Separator,
+    Canvas
 };
 
-struct StackPick
+struct CanvasPick
 {
     Layout::WorkspaceStack stack;
-    Layout::StackResult result;
+    Layout::CanvasView view;
+    Layout::CanvasFrame frame;
     QHash<Layout::WindowId, KWin::EffectWindow *> windows;
-    double t = 0;
 };
 
 struct OverviewHit
 {
-    HitKind kind = HitKind::Backdrop;
+    HitKind kind = HitKind::Canvas;
     QString output;
     int row = 0;
     Layout::WindowId window = 0;
+    std::optional<Layout::EdgeSide> side;
 };
 
 class OverviewHits
@@ -48,26 +51,32 @@ class OverviewHits
 public:
     OverviewHits(OverviewHost &host, const Layout::ZoomModel &zoom);
 
-    void configChanged(const Config::Config &config);
     bool shown() const;
 
-    std::optional<StackPick> pickAt(const QPointF &global) const;
-    std::optional<StackPick> pickOf(const QString &output) const;
+    static QRectF chevronRect(const Layout::WorkspaceStack &stack, Layout::EdgeSide side);
+    static QString separatorText(const Layout::StackWorkspace &workspace);
+    static double separatorScreenY(const Layout::WorkspaceStack &stack, const Layout::CanvasView &view, int row);
+    static QRectF separatorLabelRect(const Layout::WorkspaceStack &stack, int row, double y);
+
+    std::optional<CanvasPick> pickAt(const QPointF &global) const;
+    std::optional<CanvasPick> pickOf(const QString &output) const;
     std::optional<OverviewHit> hit(const QPointF &global) const;
     bool isOverlayAt(const QPointF &global) const;
     bool isOverlay(KWin::EffectWindow *window) const;
-    int rowAt(const StackPick &pick, const QPointF &global) const;
-    QPointF engineLocal(const StackPick &pick, const QPointF &global) const;
-    double rowsPerPixel(const StackPick &pick) const;
+    int rowAt(const CanvasPick &pick, const QPointF &global) const;
+    QPointF canvasPoint(const CanvasPick &pick, const QPointF &global) const;
+    QPointF engineLocal(const CanvasPick &pick, const QPointF &global) const;
+    std::optional<Layout::CanvasWindow> placed(const CanvasPick &pick, Layout::WindowId id) const;
 
 private:
-    std::optional<StackPick> build(const Layout::WorkspaceStack &stack) const;
-    std::optional<OverviewHit> windowHit(const StackPick &pick, const QPointF &global) const;
-    bool carriesCard(KWin::EffectWindow *window) const;
+    std::optional<CanvasPick> build(const Layout::WorkspaceStack &stack) const;
+    std::optional<OverviewHit> windowHit(const CanvasPick &pick, const QPointF &global) const;
+    std::optional<OverviewHit> chevronHit(const CanvasPick &pick, const QPointF &global) const;
+    std::optional<OverviewHit> separatorHit(const CanvasPick &pick, const QPointF &global, bool labelsOnly) const;
+    bool carriesWindow(KWin::EffectWindow *window) const;
 
     OverviewHost &m_host;
     const Layout::ZoomModel &m_zoom;
-    Layout::OverviewLook m_look;
 };
 
 }

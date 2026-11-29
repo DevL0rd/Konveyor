@@ -1,7 +1,13 @@
 #include "overview/minimap.h"
 
+#include "config/log.h"
+
+#include <core/output.h>
 #include <core/renderviewport.h>
+#include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
+
+#include <algorithm>
 
 namespace Konveyor
 {
@@ -9,89 +15,177 @@ namespace Konveyor
 namespace
 {
 
-constexpr double kBackingAlpha = 0.85;
-constexpr double kCardFillAlpha = 0.08;
-constexpr double kInactiveOutlineAlpha = 0.2;
-constexpr double kOutlineWidth = 2.0;
+constexpr double kOutlineAlpha = 0.15;
+constexpr double kShadowAlpha = 0.35;
+constexpr double kShadowDrop = 4;
+constexpr double kShadowFeather = 24;
 constexpr double kWindowFillAlpha = 0.12;
 constexpr double kWindowOutlineWidth = 1.5;
+constexpr double kRingWidth = 1.5;
+constexpr double kSeparatorAlpha = 0.3;
 
-double lerp(double from, double to, double t)
+Config::CornerRadius scaled(const Config::CornerRadius &radius, double scale, double grow = 0)
 {
-    return from + (to - from) * t;
+    return {
+        radius.topLeft * scale + grow, radius.topRight * scale + grow, radius.bottomRight * scale + grow, radius.bottomLeft * scale + grow};
+}
+
+QRectF wallpaperSource(const QRectF &output, const QRectF &workArea, const QRectF &rect, double t)
+{
+    const double fill = std::max(rect.width() / output.width(), rect.height() / output.height());
+    const double width = rect.width() / (fill * output.width());
+    const double height = rect.height() / (fill * output.height());
+    const QRectF fitted((1.0 - width) / 2.0, (1.0 - height) / 2.0, width, height);
+    const QRectF grown((workArea.left() - output.left()) / output.width(), (workArea.top() - output.top()) / output.height(),
+        workArea.width() / output.width(), workArea.height() / output.height());
+    return Layout::morphRect(fitted, grown, t);
+}
+
+double shownScale(const KWin::EffectWindow *window, const QRectF &rect)
+{
+    const double width = window ? window->frameGeometry().width() : 0.0;
+    return width > 0.0 ? rect.width() / width : 0.0;
 }
 
 }
 
-void StackMinimap::windowPainted(WindowPaint &paint)
+void StackMinimap::paintOverlay(const OverlayTarget &target)
 {
-    if (m_maps.isEmpty()) {
+    if (!m_map || !m_painter.load()) {
         return;
     }
-    const QRectF renderRect = paint.viewport.renderRect();
-    for (const Map &map : std::as_const(m_maps)) {
-        if (map.topmost == paint.window && map.bounds.intersects(renderRect) && m_painter.load()) {
-            draw(paint, map);
+    const bool onHost = QRectF(target.viewport.renderRect()).intersects(m_map->workArea);
+    if (onHost || m_map->expanding) {
+        draw(target, *m_map, onHost);
+    }
+}
+
+void StackMinimap::draw(const OverlayTarget &target, const Map &map, bool onHost)
+{
+    const QColor text = m_accent.colorFor(Config::ColorSource::SystemWindowText);
+    const Look look {ringLookFrom(host().config(), m_accent).color, text, colorOf(host().config().layout.border.inactive)};
+    KWin::EffectWindow *desktop = onHost ? desktopOf(map.layout.output) : nullptr;
+    KWin::GLTexture *wallpaper = desktop ? m_painter.wallpaper(target, desktop) : nullptr;
+    const Backdrop backdrop {wallpaper, desktop ? QRectF(desktop->frameGeometry()) : QRectF()};
+    if (onHost) {
+        drawBackground(target, map, backdrop, text);
+        drawSeparators(target, map);
+    }
+    drawCopies(target, map, look);
+    if (!onHost) {
+        return;
+    }
+    if (!map.expanding) {
+        drawRing(target, map, look);
+    }
+    drawHint(target, map);
+}
+
+KWin::EffectWindow *StackMinimap::desktopOf(const QString &output)
+{
+    for (KWin::EffectWindow *window : KWin::effects->stackingOrder()) {
+        if (window->isDesktop() && window->screen() && window->screen()->name() == output) {
+            m_reportedNoDesktop.remove(output);
+            return window;
+        }
+    }
+    if (!m_reportedNoDesktop.contains(output)) {
+        m_reportedNoDesktop.insert(output);
+        qCWarning(lcKonveyor) << "konveyor: the minimap finds no desktop window on" << output << "so it has no wallpaper background";
+    }
+    return nullptr;
+}
+
+void StackMinimap::drawBackground(const OverlayTarget &target, const Map &map, const Backdrop &backdrop, const QColor &text)
+{
+    const double opacity = Layout::morphOpacity(map.t);
+    if (opacity <= 0.0) {
+        return;
+    }
+    const double progress = Layout::morphProgress(map.t);
+    const QRectF rect = Layout::morphRect(map.layout.rect, map.workArea, progress);
+    const QRectF shadow = rect.translated(0, kShadowDrop);
+    const double reach = kShadowFeather;
+    m_painter.shape(target,
+        {shadow, map.radius, 0, kShadowFeather, QColor(Qt::black), kShadowAlpha * opacity, shadow.adjusted(-reach, -reach, reach, reach)});
+    if (backdrop.texture) {
+        const QRectF source = wallpaperSource(backdrop.geometry, map.workArea, rect, progress);
+        m_painter.texture(target, *backdrop.texture, {rect, source, map.radius, 1.0 - m_dim, opacity});
+    }
+    m_painter.shape(target, {rect, map.radius, 1, 1, text, kOutlineAlpha * opacity, rect});
+}
+
+void StackMinimap::drawSeparators(const OverlayTarget &target, const Map &map)
+{
+    if (map.expanding) {
+        return;
+    }
+    for (const QLineF &line : map.layout.separators) {
+        const QRectF rect(QPointF(line.x1(), line.y1() - 0.5), QPointF(line.x2(), line.y2() + 0.5));
+        m_painter.shape(target, {rect, {}, 0, 1, QColor(Qt::white), kSeparatorAlpha, map.layout.rect});
+    }
+}
+
+void StackMinimap::drawCopies(const OverlayTarget &target, const Map &map, const Look &look)
+{
+    const double t = map.t;
+    const bool live = m_windows == Config::MinimapWindows::Live;
+    const double opacity = live || !map.expanding ? 1.0 : Layout::morphOpacity(t);
+    if (opacity <= 0.0) {
+        return;
+    }
+    const double progress = Layout::morphProgress(t);
+    const QRectF clip = Layout::morphRect(map.layout.rect, map.workArea, progress);
+    for (const Copy &copy : map.copies) {
+        const QRectF rect = Layout::morphRect(copy.from, copy.to, progress);
+        if (!rect.intersects(clip)) {
+            continue;
+        }
+        if (live) {
+            m_painter.window(target, copy.window, rect, clip, opacity);
+            continue;
+        }
+        const Config::CornerRadius radius = scaled(copy.radius, shownScale(copy.window, rect));
+        m_painter.shape(target, {rect, radius, 0, 1, look.fill, kWindowFillAlpha * opacity, clip});
+        const QColor outline = copy.id == map.focus ? look.ring : look.outline;
+        if (outline.isValid()) {
+            m_painter.shape(target, {rect, radius, kWindowOutlineWidth, 1, outline, opacity, clip});
         }
     }
 }
 
-void StackMinimap::draw(const WindowPaint &paint, const Map &map)
+void StackMinimap::drawRing(const OverlayTarget &target, const Map &map, const Look &look)
 {
-    const double t = map.t;
-    const double fade = Layout::morphOpacity(t);
-    const double backing = 1.0 - t;
-    const double radius = lerp(map.fromRadius, m_look.cardRadius, t);
-    const QRectF clip = Layout::morphRect(map.layout.content, map.stack.geometry, t);
-    const QColor window = m_accent.colorFor(Config::ColorSource::SystemWindow);
-    const QColor text = m_accent.colorFor(Config::ColorSource::SystemWindowText);
-    const QColor accent = m_accent.colorFor(Config::ColorSource::SystemAccent);
-    const QRectF &rect = map.layout.rect;
-    m_painter.shape(paint, {rect, map.fromRadius + m_minimapLook.padding, 0, window, kBackingAlpha * backing, rect});
-    for (const CardMorph &card : map.cards) {
-        m_painter.shape(paint, {Layout::morphRect(card.from, card.to, t), radius, 0, text, kCardFillAlpha * fade, clip});
-    }
-    for (const Copy &copy : map.copies) {
-        const QRectF card = cardRect(map, copy.row, t).intersected(clip);
-        drawCopy(paint, copy, Layout::morphRect(copy.from, copy.to, t), card, radius / 2.0, fade);
-    }
-    for (const CardMorph &card : map.cards) {
-        const QColor outline = card.card.isActive ? accent : text;
-        const double alpha = (card.card.isActive ? 1.0 : kInactiveOutlineAlpha) * fade;
-        m_painter.shape(paint, {Layout::morphRect(card.from, card.to, t), radius, kOutlineWidth, outline, alpha, clip});
-    }
-    if (m_showHint) {
-        drawHint(paint, map, backing);
-    }
-}
-
-void StackMinimap::drawCopy(
-    const WindowPaint &paint, const Copy &copy, const QRectF &target, const QRectF &clip, double radius, double opacity)
-{
-    if (m_windows == Config::MinimapWindows::Live) {
-        m_painter.window(paint, copy.window, target, clip, opacity);
+    if (!map.focus) {
         return;
     }
-    const QColor text = m_accent.colorFor(Config::ColorSource::SystemWindowText);
-    m_painter.shape(paint, {target, radius, 0, text, kWindowFillAlpha * opacity, clip});
-    const bool focused = host().readEngine().focusedWindow() == copy.id;
-    const Config::Layout &layout = host().config().layout;
-    const QColor outline = colorOf(focused ? layout.focusRing.active : layout.border.inactive);
-    if (outline.isValid()) {
-        m_painter.shape(paint, {target, radius, kWindowOutlineWidth, outline, opacity, clip});
+    const auto copy = std::ranges::find(map.copies, *map.focus, &Copy::id);
+    if (copy == map.copies.cend()) {
+        return;
     }
+    const QRectF rect = copy->from.adjusted(-kRingWidth, -kRingWidth, kRingWidth, kRingWidth);
+    m_painter.shape(
+        target, {rect, scaled(map.radius, shownScale(copy->window, copy->from), kRingWidth), kRingWidth, 1, look.ring, 1, map.layout.rect});
 }
 
-void StackMinimap::drawHint(const WindowPaint &paint, const Map &map, double opacity)
+void StackMinimap::drawHint(const OverlayTarget &target, const Map &map)
 {
-    KWin::GLTexture *texture = m_hint.texture(paint.viewport.scale());
+    const double opacity = 1.0 - map.t;
+    if (!m_showHint || opacity <= 0.0) {
+        return;
+    }
+    KWin::GLTexture *texture = m_hint.texture(target.viewport.scale());
     if (texture) {
-        m_painter.texture(paint, *texture, hintRect(map), opacity);
+        const QRectF anchor = Layout::morphRect(map.layout.rect, map.workArea, Layout::morphProgress(map.t));
+        m_painter.texture(target, *texture, {hintRect(anchor), QRectF(0, 0, 1, 1), {}, 1, opacity});
     }
 }
 
 QColor StackMinimap::colorOf(const Config::Paint &paint) const
 {
+    if (!paint.isSet()) {
+        return {};
+    }
     if (paint.gradient) {
         return paint.gradient->from;
     }

@@ -246,44 +246,6 @@ private Q_SLOTS:
         QCOMPARE(scrolledBy(2000), 2.0 * slow);
     }
 
-    void holdingADragAtTheBottomEdgeOfTheOverviewSwitchesWorkspace_data()
-    {
-        QTest::addColumn<bool>("overview");
-        QTest::addColumn<Config::DndEdgeScroll>("settings");
-        QTest::addColumn<double>("pointerY");
-        QTest::addColumn<int>("workspace");
-        const Config::DndEdgeScroll defaults {50, 100, 1500};
-        QTest::newRow("at the bottom edge") << true << defaults << 1075.0 << 2;
-        QTest::newRow("above the trigger height") << true << defaults << 900.0 << 1;
-        QTest::newRow("inside a taller trigger height") << true << Config::DndEdgeScroll {250, 100, 1500} << 900.0 << 2;
-        QTest::newRow("trigger height of zero") << true << Config::DndEdgeScroll {0, 100, 1500} << 1080.0 << 1;
-        QTest::newRow("delay longer than the hold") << true << Config::DndEdgeScroll {50, 5000, 1500} << 1075.0 << 1;
-        QTest::newRow("max speed too low to get there") << true << Config::DndEdgeScroll {50, 100, 300} << 1075.0 << 1;
-        QTest::newRow("overview closed") << false << defaults << 1075.0 << 1;
-    }
-
-    void holdingADragAtTheBottomEdgeOfTheOverviewSwitchesWorkspace()
-    {
-        QFETCH(bool, overview);
-        QFETCH(Config::DndEdgeScroll, settings);
-        QFETCH(double, pointerY);
-        QFETCH(int, workspace);
-        Config::Config config = animatedWideColumns();
-        config.gestures.dndEdgeWorkspaceSwitch = settings;
-        Row row(Primary, config);
-        row.fixture.engine().setOverviewOpen(overview);
-        row.fixture.engine().beginDataDrag();
-        row.holdDataDragAt(QPointF(960, pointerY), 16);
-        row.fixture.engine().endDataDrag();
-        row.fixture.advanceInSteps(1000);
-        int active = 0;
-        for (const Layout::WorkspaceState &state : row.fixture.engine().workspaceStates()) {
-            active = state.isActive ? state.index : active;
-        }
-        QCOMPARE(active, workspace);
-        VERIFY_INVARIANTS(row.fixture);
-    }
-
     void dataDragEdgeScrollOnAnUnknownOutputDoesNothing()
     {
         Row row(Primary, animatedWideColumns());

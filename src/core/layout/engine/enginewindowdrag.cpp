@@ -27,7 +27,7 @@ QPointF WindowDrag::renderLocation() const
     return pointerPos - offset - tile->windowOffset();
 }
 
-bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer)
+bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer, const WindowDragOptions &options)
 {
     if (d->windowDrag) {
         return false;
@@ -46,7 +46,9 @@ bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer)
 
     WindowDrag move;
     move.window = id;
-    move.origin = {*origin, monitor->outputName(), *monitor->indexOfWorkspace(workspace->id()), tile->window().requestedMode()};
+    move.activateWorkspace = options.activateWorkspace;
+    move.origin
+        = {*origin, monitor->outputName(), *monitor->indexOfWorkspace(workspace->id()), tile->window().requestedMode(), d->focused == id};
     move.output = monitor->outputName();
     move.pointerPos = pointer - d->originOf(move.output);
     move.lastPointer = pointer;
@@ -58,7 +60,6 @@ bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer)
     d->windowDrag = move;
 
     for (Monitor &each : d->monitors) {
-        each.beginEdgeScroll();
         if (!move.isFloating) {
             for (Workspace &ws : each.workspaces()) {
                 ws.beginEdgeScroll();
@@ -239,7 +240,7 @@ void Engine::Private::dropInteractiveTile(Monitor &monitor, const Monitor::Inser
               move.pointerPos - QPointF(0.0, insertTarget.workspaceY), tile.window().rules().columnPosition);
 
     if (position.kind == DropSlot::Kind::InColumn) {
-        monitor.insertIntoColumn(workspaceIndex, position.column, position.tile, std::move(tile), true, !overviewOpen);
+        monitor.insertIntoColumn(workspaceIndex, position.column, position.tile, std::move(tile), true, move.activateWorkspace);
         return;
     }
     if (position.kind == DropSlot::Kind::Floating) {
@@ -253,7 +254,7 @@ void Engine::Private::dropInteractiveTile(Monitor &monitor, const Monitor::Inser
     request.target = MonitorAddTarget::onWorkspace(
         workspaceId, position.kind == DropSlot::Kind::NewColumn ? std::optional<std::size_t>(position.column) : std::nullopt);
     request.activate = Activation::Always;
-    request.allowActivateWorkspace = !overviewOpen;
+    request.allowActivateWorkspace = move.activateWorkspace;
     request.width = move.width;
     request.fillsWidth = move.fillsWidth;
     request.isFloating = move.isFloating;
@@ -324,11 +325,12 @@ void Engine::Private::returnDraggedTile(WindowDrag &move)
     }
     Tile tile = std::move(*move.tile);
     tile.fadeOpacity(tile.alpha(), 1.0, options->animations.windowMovement);
+    const Activation activation = origin.focused ? Activation::Always : Activation::Never;
     NewWindowPlan plan;
-    plan.activate = Activation::Always;
+    plan.activate = activation;
     plan.isFloating = origin.placement.isFloating;
     MonitorAddRequest request;
-    request.activate = Activation::Always;
+    request.activate = activation;
     request.width = move.width;
     request.fillsWidth = move.fillsWidth;
     request.isFloating = origin.placement.isFloating;

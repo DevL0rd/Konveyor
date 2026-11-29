@@ -16,6 +16,8 @@ add_library(konveyor_settings_model STATIC
     document/nodecodec.h
     document/nodepath.cpp
     document/nodepath.h
+    document/overviewdefaults.cpp
+    document/overviewdefaults.h
     store/configfile.cpp
     store/configfile.h
     store/edithistory.cpp

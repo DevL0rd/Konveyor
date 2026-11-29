@@ -14,8 +14,6 @@ namespace
 
 constexpr double WorkspaceSwipeDistance = 300.0;
 
-constexpr double WorkspaceEdgeScrollDistance = 1500.0;
-
 constexpr ElasticLimit WorkspaceSwipeResistance {0.5, 0.05};
 
 }
@@ -27,14 +25,13 @@ void Monitor::beginWorkspaceSwipe(bool isTouchpad, bool continueMotion)
     gesture.startIndex = continueMotion ? visibleWorkspacePosition() : static_cast<double>(m_activeWorkspaceIndex);
     gesture.currentIndex = gesture.startIndex;
     gesture.isTouchpad = isTouchpad;
-    gesture.clampToRange = !overviewOpen;
     m_transition = WorkspaceTransition::withSwipe(std::move(gesture));
 }
 
 std::optional<bool> Monitor::updateWorkspaceSwipe(double deltaY, Anim::Duration timestamp, bool isTouchpad)
 {
     WorkspaceSwipe *gesture = m_transition ? m_transition->swipe() : nullptr;
-    if (!gesture || gesture->isTouchpad != isTouchpad || gesture->edgeScrollLastTime) {
+    if (!gesture || gesture->isTouchpad != isTouchpad) {
         return std::nullopt;
     }
     const double totalHeight = swipeDistance(*gesture);
@@ -77,67 +74,7 @@ bool Monitor::endWorkspaceSwipe(std::optional<bool> isTouchpad)
 
 double Monitor::swipeDistance(const WorkspaceSwipe &gesture) const
 {
-    if (gesture.edgeScrollLastTime) {
-        return WorkspaceEdgeScrollDistance;
-    }
     return gesture.isTouchpad ? WorkspaceSwipeDistance : workspaceHeightWithGap();
-}
-
-void Monitor::beginEdgeScroll()
-{
-    const WorkspaceSwipe *existing = m_transition ? m_transition->swipe() : nullptr;
-    if ((existing && existing->edgeScrollLastTime) || !overviewOpen) {
-        return;
-    }
-    WorkspaceSwipe gesture;
-    gesture.centerIndex = m_activeWorkspaceIndex;
-    gesture.startIndex = visibleWorkspacePosition();
-    gesture.currentIndex = gesture.startIndex;
-    gesture.clampToRange = false;
-    gesture.edgeScrollLastTime = m_clock.rawNow();
-    m_transition = WorkspaceTransition::withSwipe(std::move(gesture));
-}
-
-bool Monitor::edgeScrollBy(QPointF pos, double speed)
-{
-    WorkspaceSwipe *gesture = m_transition ? m_transition->swipe() : nullptr;
-    if (!gesture || !gesture->edgeScrollLastTime) {
-        return false;
-    }
-    const Config::DndEdgeScroll &config = m_options->gestures.dndEdgeWorkspaceSwitch;
-    const double height = m_area.workingArea.height();
-    const double y = std::clamp(pos.y() - m_area.workingArea.y(), 0.0, height);
-    const double trigger = std::clamp(config.triggerSize, 0.0, height / 2.0);
-
-    double delta = 0.0;
-    if (pos.x() >= 0.0 && pos.x() < m_area.viewSize.width() && trigger >= 0.01) {
-        if (y < trigger) {
-            delta = -(trigger - y) / trigger * speed;
-        } else if (height - y < trigger) {
-            delta = (trigger - (height - y)) / trigger * speed;
-        }
-    }
-
-    const EdgeScrollStep step
-        = stepEdgeScroll(gesture->tracker, gesture->edgeScrollLastTime, gesture->edgeScrollActiveSince, m_clock.rawNow(), delta, config);
-    if (!step.scrolled) {
-        return step.handled;
-    }
-    const double unclamped = gesture->startIndex + step.position / WorkspaceEdgeScrollDistance;
-    const auto [min, max] = gesture->positionRange(m_workspaces.size());
-    const double clamped = std::clamp(unclamped, min, max);
-    gesture->startIndex += clamped - unclamped;
-    gesture->currentIndex = clamped;
-    return true;
-}
-
-void Monitor::endEdgeScroll()
-{
-    const WorkspaceSwipe *gesture = m_transition ? m_transition->swipe() : nullptr;
-    if (!gesture || !gesture->edgeScrollLastTime) {
-        return;
-    }
-    endWorkspaceSwipe(std::nullopt);
 }
 
 }

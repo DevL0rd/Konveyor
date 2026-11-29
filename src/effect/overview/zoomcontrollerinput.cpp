@@ -16,6 +16,7 @@ namespace
 {
 
 constexpr int KdeOverviewSwipeFingers = 4;
+constexpr double NotchUnits = 120.0;
 
 bool Config::HotCorners::*cornerFlag(KWin::ElectricBorder border)
 {
@@ -49,13 +50,39 @@ Layout::ZoomFocus ZoomController::focusAt(const QPointF &point, const QString &o
     return {screen ? screen->name() : QString(), point};
 }
 
+bool ZoomController::focusRequest(const Command &command)
+{
+    const std::optional<QString> output
+        = command.target ? std::optional<QString>(command.target->output) : host().readEngine().focusedOutput();
+    if (!output) {
+        qCWarning(lcKonveyor) << "konveyor: the overview request was dropped: there is no focused output";
+        return false;
+    }
+    const QList<Layout::WorkspaceStack> stacks = host().readEngine().workspaceStacks();
+    const auto stack = std::ranges::find(stacks, *output, &Layout::WorkspaceStack::output);
+    if (stack == stacks.cend()) {
+        qCWarning(lcKonveyor) << "konveyor: the overview request was dropped: no workspace stack for output" << *output;
+        return false;
+    }
+    const QPointF cursor = KWin::effects->cursorPos();
+    m_focusOutput = stack->output;
+    m_model.setFocus({stack->output, stack->geometry.contains(cursor) ? cursor : stack->geometry.center()});
+    m_model.setFocusedWindows(Layout::focusedWindows(host().readEngine().workspaceStates()));
+    return true;
+}
+
 void ZoomController::enqueue(const Command &command)
 {
     if (command.kind == Command::Kind::Begin || command.kind == Command::Kind::Wheel) {
         m_focusOutput = command.focus.output;
     }
-    if (command.kind == Command::Kind::Pinch && !m_commands.empty() && m_commands.back().kind == Command::Kind::Pinch) {
+    const bool sameKind = !m_commands.empty() && m_commands.back().kind == command.kind;
+    if (sameKind && command.kind == Command::Kind::Pinch) {
         m_commands.back() = command;
+    } else if (sameKind && command.kind == Command::Kind::Pan && m_commands.back().focus.output == command.focus.output) {
+        m_commands.back().vector += command.vector;
+    } else if (sameKind && command.kind == Command::Kind::Follow && m_commands.back().focus.output == command.focus.output) {
+        m_commands.back().vector = command.vector;
     } else {
         m_commands.push_back(command);
     }
@@ -140,8 +167,8 @@ bool ZoomController::borderActivated(KWin::ElectricBorder border)
 
 void ZoomController::openOverviewOn(const Layout::ReturnWorkspace &target, std::optional<Layout::WindowId> window)
 {
-    if (window) {
-        host().changeEngine().activateWindow(*window);
+    if (window && m_selectionSink) {
+        m_selectionSink(*window);
     }
     Command command;
     command.kind = Command::Kind::Open;
@@ -151,18 +178,50 @@ void ZoomController::openOverviewOn(const Layout::ReturnWorkspace &target, std::
 
 void ZoomController::zoomInto(const Layout::ReturnWorkspace &target, std::optional<Layout::WindowId> window)
 {
-    if (window) {
-        host().changeEngine().activateWindow(*window);
-    }
     Command command;
     command.kind = Command::Kind::Close;
     command.target = target;
+    command.window = window;
     enqueue(command);
 }
 
 void ZoomController::closeToReturn()
 {
     requestOverview(Layout::OverviewRequest::Close);
+}
+
+void ZoomController::pan(const QString &output, const QPointF &delta)
+{
+    Command command;
+    command.kind = Command::Kind::Pan;
+    command.focus.output = output;
+    command.vector = delta;
+    enqueue(command);
+}
+
+void ZoomController::releasePan()
+{
+    Command command;
+    command.kind = Command::Kind::ReleasePan;
+    enqueue(command);
+}
+
+void ZoomController::follow(const QString &output, const QPointF &camera)
+{
+    Command command;
+    command.kind = Command::Kind::Follow;
+    command.focus.output = output;
+    command.vector = camera;
+    enqueue(command);
+}
+
+void ZoomController::zoomStep(int direction, const Layout::ZoomFocus &focus)
+{
+    Command command;
+    command.kind = Command::Kind::Wheel;
+    command.value = direction * NotchUnits;
+    command.focus = focus;
+    enqueue(command);
 }
 
 bool ZoomController::swipeBegin(int fingers)

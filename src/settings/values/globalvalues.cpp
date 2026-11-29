@@ -90,9 +90,6 @@ QVariantMap overviewValue(const Config::Overview &overview)
 {
     return {
         {QStringLiteral("enabled"), overview.enabled},
-        {QStringLiteral("zoom"), overview.zoom},
-        {QStringLiteral("card-gap"), overview.cardGap},
-        {QStringLiteral("card-radius"), overview.cardRadius},
         {QStringLiteral("backdrop-dim"), overview.backdropDim},
         {QStringLiteral("offscreen-indicators"), overview.offscreenIndicators},
     };

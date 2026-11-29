@@ -86,12 +86,18 @@ void ZoomTrace::paint(const TracedPaint &paint)
         return;
     }
     const std::chrono::nanoseconds start = threadCpuTime();
-    m_paints.append(QJsonObject {
+    QJsonObject traced {
         {QStringLiteral("id"), static_cast<qint64>(paint.id)},
         {QStringLiteral("scale"), QJsonArray {paint.scale.x(), paint.scale.y()}},
         {QStringLiteral("translation"), QJsonArray {paint.translation.x(), paint.translation.y()}},
+        {QStringLiteral("frame"), rectJson(paint.frame)},
         {QStringLiteral("clip"), rectJson(paint.clip)},
-    });
+    };
+    if (paint.canvas) {
+        traced.insert(QStringLiteral("row"), paint.canvas->row);
+        traced.insert(QStringLiteral("screen"), rectJson(paint.canvas->screen));
+    }
+    m_paints.append(traced);
     m_overhead += threadCpuTime() - start;
 }
 

@@ -42,7 +42,7 @@ struct Rig
     void threeFingerTouch(QPointF start, qint64 time = 0)
     {
         for (qint32 id = 0; id < 3; ++id) {
-            router.touchDown(id, start + QPointF(id * 40.0, 0.0), time, Output);
+            router.touchDown(id, start + QPointF(id * 40.0, 0.0), time, Output, Layout::TouchScope::All);
         }
     }
 
@@ -57,7 +57,7 @@ struct Rig
     void fourFingerTouchSwipe(QPointF origin, QPointF delta, int steps)
     {
         for (qint32 id = 0; id < 4; ++id) {
-            router.touchDown(id, origin + QPointF((id - 1.5) * 40.0, 0.0), 0, Output);
+            router.touchDown(id, origin + QPointF((id - 1.5) * 40.0, 0.0), 0, Output, Layout::TouchScope::All);
         }
         for (int step = 1; step <= steps; ++step) {
             for (qint32 id = 0; id < 4; ++id) {
@@ -283,7 +283,6 @@ private Q_SLOTS:
         QVERIFY(rig.zoom.active);
         QVERIFY(rig.router.touchpadPinchEnd());
         QCOMPARE(rig.zoom.ends, 1);
-        QVERIFY(!rig.fixture.engine().isOverviewOpen());
     }
 
     void touchpadPinchOffIsNotTaken()
@@ -307,9 +306,9 @@ private Q_SLOTS:
         Rig rig;
         const auto first = rig.threeColumnsFocusedFirst();
 
-        QVERIFY(!rig.router.touchDown(0, QPointF(100, 500), 0, Output));
-        QVERIFY(!rig.router.touchDown(1, QPointF(140, 500), 0, Output));
-        QVERIFY(rig.router.touchDown(2, QPointF(180, 500), 0, Output));
+        QVERIFY(!rig.router.touchDown(0, QPointF(100, 500), 0, Output, Layout::TouchScope::All));
+        QVERIFY(!rig.router.touchDown(1, QPointF(140, 500), 0, Output, Layout::TouchScope::All));
+        QVERIFY(rig.router.touchDown(2, QPointF(180, 500), 0, Output, Layout::TouchScope::All));
         QVERIFY(rig.router.isTouchGestureActive());
         for (int step = 1; step <= 10; ++step) {
             rig.moveTouches(QPointF(-150.0, 0.0), step * 10);
@@ -327,8 +326,8 @@ private Q_SLOTS:
     {
         Rig rig;
         rig.fixture.add();
-        rig.router.touchDown(7, QPointF(100, 100), 0, Output);
-        rig.router.touchDown(8, QPointF(140, 100), 0, Output);
+        rig.router.touchDown(7, QPointF(100, 100), 0, Output, Layout::TouchScope::All);
+        rig.router.touchDown(8, QPointF(140, 100), 0, Output, Layout::TouchScope::All);
         QCOMPARE(rig.router.touchPointCount(), 2);
         QVERIFY(!rig.router.resetTouches());
         QCOMPARE(rig.router.touchPointCount(), 0);
@@ -340,7 +339,7 @@ private Q_SLOTS:
     {
         Rig rig;
         rig.fixture.add();
-        QVERIFY(!rig.router.touchDown(0, QPointF(100, 100), 0, Output));
+        QVERIFY(!rig.router.touchDown(0, QPointF(100, 100), 0, Output, Layout::TouchScope::All));
         QVERIFY(!rig.router.touchMotion(0, QPointF(300, 100), 10));
         QVERIFY(!rig.router.touchUp(0, 1000));
         QCOMPARE(rig.router.lastTouchPosition(), std::optional(QPointF(300, 100)));
@@ -352,7 +351,7 @@ private Q_SLOTS:
         rig.fixture.add();
         const QList<QPointF> start {QPointF(400, 400), QPointF(600, 400), QPointF(400, 600), QPointF(600, 600)};
         for (qint32 id = 0; id < 4; ++id) {
-            rig.router.touchDown(id, start[id], 0, Output);
+            rig.router.touchDown(id, start[id], 0, Output, Layout::TouchScope::All);
         }
         const QPointF center(500, 500);
         auto spreadTo = [&](double factor, qint64 time) {
@@ -372,7 +371,6 @@ private Q_SLOTS:
         spreadTo(0.25, 30);
         QVERIFY(qAbs(rig.zoom.scales.last() - middle * 0.5) < 1e-6);
         QCOMPARE(*rig.zoom.lastFocus, center);
-        QVERIFY(!rig.fixture.engine().isOverviewOpen());
         rig.router.touchCancel();
         QCOMPARE(rig.zoom.ends, 1);
         QVERIFY(!rig.router.isTouchGestureActive());
@@ -384,7 +382,7 @@ private Q_SLOTS:
         rig.fixture.add();
         const QList<QPointF> start {QPointF(400, 400), QPointF(600, 400), QPointF(400, 600), QPointF(600, 600)};
         for (qint32 id = 0; id < 4; ++id) {
-            rig.router.touchDown(id, start[id], 0, Output);
+            rig.router.touchDown(id, start[id], 0, Output, Layout::TouchScope::All);
         }
         const QPointF center(500, 500);
         for (qint32 id = 0; id < 4; ++id) {
@@ -394,7 +392,7 @@ private Q_SLOTS:
             rig.router.touchMotion(id, center + (start[id] - center) * 0.3, 20);
         }
         const double before = rig.zoom.scales.last();
-        rig.router.touchDown(4, center, 30, Output);
+        rig.router.touchDown(4, center, 30, Output, Layout::TouchScope::All);
         for (qint32 id = 0; id < 4; ++id) {
             rig.router.touchMotion(id, center + (start[id] - center) * 0.3, 40);
         }
@@ -405,7 +403,7 @@ private Q_SLOTS:
     void longPressNeedsTheFingerHeldStillFirst()
     {
         Rig rig;
-        rig.router.touchDown(0, QPointF(100, 100), 1000, Output);
+        rig.router.touchDown(0, QPointF(100, 100), 1000, Output, Layout::TouchScope::All);
         QVERIFY(!rig.router.isLongPress(1200));
         QVERIFY(rig.router.isLongPress(1600));
         rig.router.touchMotion(0, QPointF(140, 100), 1650);
@@ -413,7 +411,7 @@ private Q_SLOTS:
         QVERIFY(rig.router.isLongPress(1700));
         rig.router.touchUp(0, 1000);
 
-        rig.router.touchDown(0, QPointF(100, 100), 3000, Output);
+        rig.router.touchDown(0, QPointF(100, 100), 3000, Output, Layout::TouchScope::All);
         rig.router.touchMotion(0, QPointF(160, 100), 3100);
         QVERIFY(!rig.router.isLongPress(3800));
         rig.router.touchUp(0, 1000);
@@ -421,7 +419,7 @@ private Q_SLOTS:
         Config::Config off = wideColumns();
         off.gestures.touchscreen.longPressToMove = false;
         Rig disabled(off);
-        disabled.router.touchDown(0, QPointF(100, 100), 0, Output);
+        disabled.router.touchDown(0, QPointF(100, 100), 0, Output, Layout::TouchScope::All);
         QVERIFY(!disabled.router.isLongPress(2000));
     }
 

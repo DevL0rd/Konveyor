@@ -4,10 +4,10 @@
 #include "layout/overview/minimapgeometry.h"
 #include "layout/overview/zoommodel.h"
 #include "overview/damagehooks.h"
-#include "overview/minimaphint.h"
-#include "overview/minimappainter.h"
 #include "overview/minimappointerfilter.h"
+#include "overview/overlaypainter.h"
 #include "overview/overviewsystem.h"
+#include "overview/textpill.h"
 #include "overview/visibilityholds.h"
 
 #include <QHash>
@@ -37,84 +37,84 @@ public:
     void teardown(bool compositorQuitting) override;
 
     void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime) override;
-    void windowPainted(WindowPaint &paint) override;
+    void paintOverlay(const OverlayTarget &target) override;
     void postPaintScreen() override;
     void setHeld(bool held) override;
     bool canShow() const override;
+    bool holdsForCopies(KWin::EffectWindow *window) const override { return m_holds.isHeld(window); }
 
 private:
     struct Copy
     {
         KWin::EffectWindow *window = nullptr;
         Layout::WindowId id = 0;
-        int row = 0;
         QRectF from;
         QRectF to;
-    };
-
-    struct CardMorph
-    {
-        Layout::PlacedCard card;
-        QRectF from;
-        QRectF to;
-    };
-
-    struct Snapshot
-    {
-        Layout::MinimapLayout layout;
-        double radius = 0;
-        QHash<Layout::WindowId, QRectF> windows;
-        QHash<Layout::WorkspaceId, QRectF> cards;
+        Config::CornerRadius radius;
+        bool operator==(const Copy &) const = default;
     };
 
     struct Map
     {
-        Layout::WorkspaceStack stack;
         Layout::MinimapLayout layout;
-        QList<CardMorph> cards;
+        QRectF workArea;
+        QRectF screens;
+        Config::CornerRadius radius;
+        std::optional<Layout::WindowId> focus;
+        QHash<QString, int> activeRows;
         QList<Copy> copies;
-        KWin::EffectWindow *topmost = nullptr;
         double t = 0;
-        double fromRadius = 0;
+        bool expanding = false;
         QRectF bounds;
     };
 
-    struct Target
+    struct Look
     {
-        std::optional<int> row;
-        std::optional<Layout::WindowId> window;
+        QColor ring;
+        QColor fill;
+        QColor outline;
+    };
+
+    struct Backdrop
+    {
+        KWin::GLTexture *texture = nullptr;
+        QRectF geometry;
     };
 
     void apply(const Config::Config &config);
     bool usable() const;
-    bool heldVisible() const;
+    bool shownNow() const;
+    std::optional<QString> focusOutput() const;
+    std::optional<Layout::WorkspaceStack> hostStack(const QList<Layout::WorkspaceStack> &stacks) const;
     bool outputBlocked(const Layout::WorkspaceStack &stack) const;
-    KWin::EffectWindow *topmostOn(const Layout::WorkspaceStack &stack);
     void rebuild();
-    std::optional<Map> heldMap(const Layout::WorkspaceStack &stack);
-    std::optional<Map> expandMap(const Layout::WorkspaceStack &stack);
-    QList<Copy> copiesOf(const Layout::WorkspaceStack &stack, const Layout::StackResult &result, double t) const;
+    void replace(std::optional<Map> map);
+    std::optional<Map> heldMap(const QList<Layout::WorkspaceStack> &stacks);
+    std::optional<Map> expandMap(const QList<Layout::WorkspaceStack> &stacks);
+    Map mapOf(const Layout::MinimapLayout &layout, const Layout::WorkspaceStack &home, const QList<Layout::WorkspaceStack> &stacks);
+    QList<Copy> copiesOf(const Layout::MinimapLayout &layout);
+    QHash<Layout::WindowId, QRectF> overviewRects(const QList<Layout::WorkspaceStack> &stacks, double &t) const;
     void updateHolds();
     bool expandOver() const;
     bool hide();
-    const Map *mapAt(const QPointF &position) const;
     bool covers(const QPointF &position) const;
-    static Target targetAt(const Map &map, const QPointF &position);
     void clicked(const QPointF &position);
-    Snapshot snapshotOf(const Map &map) const;
-    QRectF hintRect(const Map &map) const;
-    static QRectF cardRect(const Map &map, int row, double t);
+    QRectF hintRect(const QRectF &rect) const;
+    Config::CornerRadius radiusOf(Layout::WindowId id) const;
 
-    void draw(const WindowPaint &paint, const Map &map);
-    void drawCopy(const WindowPaint &paint, const Copy &copy, const QRectF &target, const QRectF &clip, double radius, double opacity);
-    void drawHint(const WindowPaint &paint, const Map &map, double opacity);
+    void draw(const OverlayTarget &target, const Map &map, bool onHost);
+    void drawBackground(const OverlayTarget &target, const Map &map, const Backdrop &backdrop, const QColor &text);
+    void drawSeparators(const OverlayTarget &target, const Map &map);
+    void drawCopies(const OverlayTarget &target, const Map &map, const Look &look);
+    void drawRing(const OverlayTarget &target, const Map &map, const Look &look);
+    void drawHint(const OverlayTarget &target, const Map &map);
+    KWin::EffectWindow *desktopOf(const QString &output);
     QColor colorOf(const Config::Paint &paint) const;
 
     ZoomController &m_zoom;
-    Layout::OverviewLook m_look;
-    Layout::MinimapLook m_minimapLook;
-    double m_overviewZoom = 0.5;
+    Layout::MinimapLook m_look;
     Config::MinimapWindows m_windows = Config::MinimapWindows::Live;
+    double m_dim = 0;
     bool m_showHint = true;
     bool m_enabled = false;
     bool m_held = false;
@@ -122,14 +122,17 @@ private:
     bool m_locked = false;
     bool m_reportedNoOverview = false;
     bool m_reportedNoOpenGL = false;
+    bool m_reportedNoFocus = false;
     AccentColor m_accent;
     VisibilityHolds m_holds;
     DamageHooks m_hooks;
-    MinimapPainter m_painter;
-    MinimapHint m_hint;
-    QHash<QString, Map> m_maps;
-    QHash<QString, Snapshot> m_expand;
-    QSet<QString> m_reportedBare;
+    OverlayPainter m_painter;
+    TextPill m_hint;
+    QString m_hintText;
+    std::optional<Map> m_map;
+    std::optional<Layout::MinimapLayout> m_expand;
+    QSet<Layout::WindowId> m_reportedMissing;
+    QSet<QString> m_reportedNoDesktop;
     MinimapPointerFilter m_filter;
 };
 

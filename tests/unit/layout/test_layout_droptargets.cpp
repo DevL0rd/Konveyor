@@ -311,14 +311,28 @@ private Q_SLOTS:
         QVERIFY(!t.dropHint().has_value());
     }
 
-    void droppingWithTheOverviewOpenKeepsTheActiveWorkspace()
+    void droppingOnAnotherWorkspaceActivatesItByDefault()
     {
         Three t;
         QVERIFY(t.fixture.perform(QStringLiteral("move-window-to-workspace-down")).ok);
         QVERIFY(t.fixture.perform(QStringLiteral("focus-workspace-up")).ok);
-        t.fixture.engine().setOverviewOpen(true);
         const Layout::WorkspaceId active = t.fixture.state(t.a).workspace;
         t.dropAt(t.b, QPointF(2, 540));
+        QCOMPARE(t.fixture.state(t.b).workspace, active);
+        VERIFY_INVARIANTS(t.fixture);
+    }
+
+    void droppingWithWorkspaceActivationOffKeepsTheActiveWorkspace()
+    {
+        Three t;
+        QVERIFY(t.fixture.perform(QStringLiteral("move-window-to-workspace-down")).ok);
+        QVERIFY(t.fixture.perform(QStringLiteral("focus-workspace-up")).ok);
+        const Layout::WorkspaceId active = t.fixture.state(t.a).workspace;
+        QVERIFY(t.fixture.engine().beginWindowDrag(t.b, t.fixture.frame(t.b).center(), Layout::WindowDragOptions {false}));
+        t.fixture.engine().updateWindowDrag(QPointF(2, 540), QStringLiteral("DP-1"));
+        t.fixture.engine().updateWindowDrag(QPointF(3, 541), QStringLiteral("DP-1"));
+        t.fixture.engine().endWindowDrag();
+        t.fixture.settle();
         QCOMPARE(t.fixture.state(t.b).workspace, active);
         QVERIFY(t.fixture.state(t.a).onActiveWorkspace);
         VERIFY_INVARIANTS(t.fixture);
