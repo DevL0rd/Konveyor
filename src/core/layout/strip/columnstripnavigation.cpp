@@ -3,7 +3,6 @@
 #include "layout/common/geometry.h"
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 namespace Konveyor::Layout

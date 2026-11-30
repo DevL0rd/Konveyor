@@ -386,15 +386,13 @@ take_over_launcher_and_restart() {
     python3 "$WIDGETS_DIR/service/overlay-hosts" install "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
     if [[ ! -e $LAUNCHER_SET_UP ]]; then
         python3 "$WIDGETS_DIR/service/panel-launcher" install "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
-        mkdir -p "$(dirname "$LAUNCHER_SET_UP")"
-        touch "$LAUNCHER_SET_UP"
+        mkdir -p "$(dirname "$LAUNCHER_SET_UP")" && touch "$LAUNCHER_SET_UP"
         kwriteconfig6 --file "$KONTROL_PANEL_CONFIG" --group General --key openPageOnStart shortcuts
         systemctl --user restart "$KONTROL_PANEL_UNIT"
     fi
     if [[ ! -e $TASKBAR_SET_UP ]]; then
         python3 "$WIDGETS_DIR/service/panel-taskbar" install "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
-        mkdir -p "$(dirname "$TASKBAR_SET_UP")"
-        touch "$TASKBAR_SET_UP"
+        mkdir -p "$(dirname "$TASKBAR_SET_UP")" && touch "$TASKBAR_SET_UP"
     fi
     python3 "$WIDGETS_DIR/service/panel-taskbar" settings "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" "$CONFIG_HOME/konveyor/taskbarrc"
     trap - EXIT

@@ -7,21 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 
 from checks import Checks
 from dragging import dragging, settled, window_json
-from kwinsession import activate, for_window, frame, konveyor, konveyor_action, run_script, wait_for
-
-
-def outputs():
-    printed = run_script('for (const o of workspace.screens) { const g = o.geometry; print("MARK|" + o.name + "|" + g.x + "|" + g.width); }')
-    result = {}
-    for line in printed:
-        name, x, width = line.split("|")
-        result[name] = (float(x), float(width))
-    return result
-
-
-def kwin_output(title):
-    printed = run_script(for_window(title, 'print("MARK|" + (w.output ? w.output.name : "none"));'))
-    return printed[0] if printed else None
+from kwinsession import activate, frame, konveyor, konveyor_action, wait_for
+from screens import kwin_output, outputs
 
 
 def engine_output(title):

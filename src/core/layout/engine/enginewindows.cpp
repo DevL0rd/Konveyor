@@ -397,5 +397,4 @@ void Engine::setWindowUrgent(WindowId id, bool urgent)
         d->refresh();
     }
 }
-
 }
