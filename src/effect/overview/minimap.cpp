@@ -75,6 +75,7 @@ StackMinimap::~StackMinimap() = default;
 
 void StackMinimap::apply(const Config::Config &config)
 {
+    m_cardBroken = false;
     m_look.size = config.minimap.size;
     m_look.maxWidth = config.minimap.maxWidth;
     m_look.workspaces = config.minimap.workspaces;

@@ -8,6 +8,8 @@
 #include <wayland_server.h>
 #include <workspace.h>
 
+#include <utility>
+
 namespace Konveyor
 {
 
@@ -375,7 +377,9 @@ void ZoomController::teardown(bool compositorQuitting)
 
 QString ZoomController::setPaused(bool paused)
 {
-    m_paused = paused;
+    if (std::exchange(m_paused, paused) != paused) {
+        KWin::effects->addRepaintFull();
+    }
     return QString();
 }
 

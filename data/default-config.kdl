@@ -147,6 +147,9 @@ animations {
 
     // How the overview settles after a zoom, a minimap click or its shortcut.
     overview-zoom { spring damping-ratio=1.0 stiffness=700 epsilon=0.0001; }
+
+    // How the hovered or selected window in the overview rises and its ring glides.
+    overview-hover { spring damping-ratio=0.8 stiffness=900 epsilon=0.0001; }
 }
 
 // The overview is the whole desktop zoomed out over one wallpaper: every window of
@@ -159,6 +162,24 @@ overview {
     on
     backdrop-dim 0.2
     offscreen-indicators true
+}
+
+// Looks for the overview: a soft wallpaper, a vignette, window shadows and more. Every
+// effect fades in as you zoom out, so the plain desktop is untouched. preset is "none",
+// "subtle", "default" or "showy"; a block below overrides that preset's keys for its
+// effect, and writing a block turns its effect on unless it says off.
+overview-effects {
+    preset "default"
+    // backdrop { blur 0.35; desaturate 0.15; tint "#000000"; tint-strength 0; parallax 0.03; }
+    // vignette { strength 0.3; radius 0.55; softness 0.75; shape "ellipse"; color "#000000"; over-windows false; }
+    // shadows { strength 0.4; radius 28; offset 10; }
+    // depth { fade 0.2; desaturate 0.25; reach 0.5; }
+    // hover { lift 0.03; glow 0.35; glow-radius 22; glow-color "accent"; pulse false; }
+    // selection { glide true; style "ring"; }
+    // edge-glow { strength 0.3; size 56; color "accent"; }
+    // separators { reveal true; }
+    // ambient { off; style "stars"; density 0.4; speed 0.3; size 1.5; twinkle 0.5; opacity 0.6; color "#ffffff"; }
+    // cascade { off; spread 0.25; origin "pointer"; }
 }
 
 // Hold Meta for delay-ms and a miniature of your windows shows in the bottom right of

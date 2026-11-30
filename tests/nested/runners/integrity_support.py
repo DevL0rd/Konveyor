@@ -10,7 +10,7 @@ LEFT_BUTTON = 0x110
 def blobs():
     array = pix.pixels(kit.snapshot("integrity"))
     height, width = array.shape[:2]
-    masks = pix.window_masks(array)
+    masks = pix.shaded_window_masks(array)
     return {title: pix.blob(mask, (0, 0, width, height)) for title, mask in masks.items()}
 
 

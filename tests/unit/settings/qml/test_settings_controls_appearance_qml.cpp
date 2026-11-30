@@ -98,7 +98,7 @@ void TestSettingsControlsAppearanceQml::controls_data()
         {"AppearancePage", "Cut app content to the rounded shape", "switched", "[false]", "window-rule/clip-to-geometry",
             R"({"args":[false]})"});
     addControl("animations off",
-        {"MotionPage", "Animate windows", "switched", "[false]", "animations", R"({"children":["overview-zoom","off"]})"});
+        {"MotionPage", "Animate windows", "switched", "[false]", "animations", R"({"children":["overview-zoom","overview-hover","off"]})"});
     addControl("slowdown", {"MotionPage", "Animation speed", "edited", "[2.46]", "animations/slowdown", R"({"args":[2.5]})"});
     addControl("open instantly", {"MotionPage", "Opening windows", "toggle;toggled", "[]", "animations/window-open/off", R"({"args":[]})"});
     addControl("open animated",

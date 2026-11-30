@@ -79,6 +79,8 @@ void addSimpleHandlers(NodeTable &table, LoadContext &context)
         decodeChildren(node, inner);
     });
     table.insert(QStringLiteral("overview"), [&config](const Kdl::Node &node) { decodeOverview(node, config.overview); });
+    table.insert(QStringLiteral("overview-effects"),
+        [&config, &context](const Kdl::Node &node) { decodeOverviewEffects(context, node, config.overviewEffects); });
     table.insert(QStringLiteral("minimap"), [&config, &context](const Kdl::Node &node) { decodeMinimap(context, node, config.minimap); });
     table.insert(QStringLiteral("zoom"), [&config](const Kdl::Node &node) { decodeZoom(node, config.zoom); });
     table.insert(QStringLiteral("config-notification"), [&config](const Kdl::Node &node) {
@@ -127,6 +129,7 @@ void processDocument(LoadContext &context, const Kdl::Document &document, const 
     }
     if (context.recursion == 0) {
         validateOverview(context);
+        validateOverviewEffects(context);
     }
 }
 

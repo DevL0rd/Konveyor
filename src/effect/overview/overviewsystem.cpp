@@ -146,6 +146,7 @@ void OverviewSystem::beginScreen(const KWin::Region &deviceRegion)
 
 void OverviewSystem::windowPainted(KWin::EffectWindow *window, const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport)
 {
+    m_renderer->windowPainted(window, OverlayTarget {renderTarget, viewport, m_overlayRegion});
     if (window == m_lastWindow) {
         paintOverlay(renderTarget, viewport);
     }
@@ -174,6 +175,23 @@ void OverviewSystem::flushed()
 void OverviewSystem::configChanged(const Config::Config &config)
 {
     forEachPart([&config](OverviewPart &part) { part.configChanged(config); });
+    m_reduceMotion = config.animations.reduceMotion || !config.animations.enabled;
+    applyHoldStill();
+}
+
+void OverviewSystem::setOnBattery(bool onBattery)
+{
+    m_onBattery = onBattery;
+    applyHoldStill();
+}
+
+void OverviewSystem::applyHoldStill()
+{
+    const bool still = m_reduceMotion || m_onBattery;
+    if (still == std::exchange(m_still, still)) {
+        return;
+    }
+    forEachPart([still](OverviewPart &part) { part.holdStill(still); });
 }
 
 void OverviewSystem::windowRemoved(Layout::WindowId id)

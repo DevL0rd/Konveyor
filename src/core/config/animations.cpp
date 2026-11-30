@@ -28,6 +28,7 @@ const QList<AnimationSlot> &animationSlots()
         {QStringLiteral("window-movement"), &Animations::windowMovement},
         {QStringLiteral("window-resize"), &Animations::windowResize},
         {QStringLiteral("overview-zoom"), &Animations::overviewZoom},
+        {QStringLiteral("overview-hover"), &Animations::overviewHover},
     };
     return entries;
 }
@@ -163,6 +164,7 @@ Animations defaultAnimations()
     animations.windowMovement.kind = SpringParams {1.0, 800, 0.0001};
     animations.windowResize.kind = SpringParams {1.0, 800, 0.0001};
     animations.overviewZoom.kind = SpringParams {1.0, 700, 0.0001};
+    animations.overviewHover.kind = SpringParams {0.8, 900, 0.0001};
     return animations;
 }
 

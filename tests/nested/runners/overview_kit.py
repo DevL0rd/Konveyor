@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 
 import seams
+from checks import config_path, load_config
 from keycodes import KEY_CODES, MODIFIER_CODES
 from kwinsession import konveyor, konveyor_action, konveyor_windows, qdbus, run_script, wait_for
 from screenshot import capture_workspace
@@ -257,3 +259,43 @@ def typed_lines():
 
 def workspace_order():
     return [workspace["id"] for workspace in sorted(workspaces(), key=lambda workspace: workspace["idx"])]
+
+
+EFFECTS_NODE = re.compile(r"^overview-effects[ \t]*\{", re.MULTILINE)
+
+
+def strip_effects(text):
+    match = EFFECTS_NODE.search(text)
+    if match is None:
+        return text
+    depth = 0
+    end = match.start()
+    for line in text[match.start() :].splitlines(keepends=True):
+        code = line.split("//", 1)[0]
+        depth += code.count("{") - code.count("}")
+        end += len(line)
+        if depth == 0:
+            return text[: match.start()] + text[end:]
+    raise RuntimeError("the overview-effects block of the config is never closed")
+
+
+def effects_block(preset, *lines):
+    body = "".join(f"    {line}\n" for line in lines)
+    return f'overview-effects {{\n    preset "{preset}"\n{body}}}\n'
+
+
+def set_effects(preset, *lines):
+    text = strip_effects(config_path().read_text()).rstrip("\n")
+    if not load_config(f"{text}\n\n{effects_block(preset, *lines)}"):
+        raise RuntimeError(f"the config with the overview-effects preset {preset} and {list(lines)} did not load")
+
+
+def replace_in_config(old, new):
+    text = config_path().read_text()
+    if old not in text:
+        raise RuntimeError(f"the config has no {old!r} to replace")
+    if not load_config(text.replace(old, new, 1)):
+        raise RuntimeError(f"the config with {new!r} did not load")
+
+
+set_effects(os.environ.get("KONVEYOR_TEST_EFFECTS", "none"))

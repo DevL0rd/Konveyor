@@ -32,15 +32,31 @@ Config::CornerRadius scaled(const Config::CornerRadius &radius, double scale, do
         radius.topLeft * scale + grow, radius.topRight * scale + grow, radius.bottomRight * scale + grow, radius.bottomLeft * scale + grow};
 }
 
-QRectF wallpaperSource(const QRectF &output, const QRectF &workArea, const QRectF &rect, double t)
+QPointF wallpaperPoint(const QRectF &output, const Layout::WallpaperShift &shift, QPointF point)
+{
+    const QPointF centre = output.center();
+    const QPointF wallpaper = centre + (point - centre - shift.offset) / shift.scale - output.topLeft();
+    return {wallpaper.x() / output.width(), wallpaper.y() / output.height()};
+}
+
+QRectF wallpaperSource(const QRectF &output, const QRectF &workArea, const Layout::WallpaperShift &shift, const QRectF &rect, double t)
 {
     const double fill = std::max(rect.width() / output.width(), rect.height() / output.height());
     const double width = rect.width() / (fill * output.width());
     const double height = rect.height() / (fill * output.height());
     const QRectF fitted((1.0 - width) / 2.0, (1.0 - height) / 2.0, width, height);
-    const QRectF grown((workArea.left() - output.left()) / output.width(), (workArea.top() - output.top()) / output.height(),
-        workArea.width() / output.width(), workArea.height() / output.height());
+    const QRectF grown(wallpaperPoint(output, shift, workArea.topLeft()), wallpaperPoint(output, shift, workArea.bottomRight()));
     return Layout::morphRect(fitted, grown, t);
+}
+
+QRectF cardRect(const QRectF &output, const Layout::WallpaperShift &shift, const QRectF &rect, const QRectF &source)
+{
+    const auto onCard = [&](QPointF point) {
+        const QPointF normal = wallpaperPoint(output, shift, point);
+        return QPointF(rect.left() + (normal.x() - source.left()) / source.width() * rect.width(),
+            rect.top() + (normal.y() - source.top()) / source.height() * rect.height());
+    };
+    return {onCard(output.topLeft()), onCard(output.bottomRight())};
 }
 
 double shownScale(const KWin::EffectWindow *window, const QRectF &rect)
@@ -68,7 +84,7 @@ void StackMinimap::draw(const OverlayTarget &target, const Map &map, bool onHost
     const Look look {ringLookFrom(host().config(), m_accent).color, text, colorOf(host().config().layout.border.inactive)};
     KWin::EffectWindow *desktop = onHost ? desktopOf(map.layout.output) : nullptr;
     KWin::GLTexture *wallpaper = desktop ? m_painter.wallpaper(target, desktop) : nullptr;
-    const Backdrop backdrop {wallpaper, desktop ? QRectF(desktop->frameGeometry()) : QRectF()};
+    const Backdrop backdrop {wallpaper, desktop, desktop ? QRectF(desktop->frameGeometry()) : QRectF()};
     if (onHost) {
         drawBackground(target, map, backdrop, text);
         drawSeparators(target, map);
@@ -110,12 +126,43 @@ void StackMinimap::drawBackground(const OverlayTarget &target, const Map &map, c
     const QRectF shadow = rect.translated(0, kShadowDrop);
     const double reach = kShadowFeather;
     m_painter.shape(target,
-        {shadow, map.radius, 0, kShadowFeather, QColor(Qt::black), kShadowAlpha * opacity, shadow.adjusted(-reach, -reach, reach, reach)});
-    if (backdrop.texture) {
-        const QRectF source = wallpaperSource(backdrop.geometry, map.workArea, rect, progress);
-        m_painter.texture(target, *backdrop.texture, {rect, source, map.radius, 1.0 - m_dim, opacity});
+        {shadow, map.radius, 0, kShadowFeather, QColor(Qt::black), kShadowAlpha * (1.0 - progress),
+            shadow.adjusted(-reach, -reach, reach, reach)});
+    if (backdrop.texture && !drawCard(target, map, backdrop, rect, opacity)) {
+        const QRectF source = wallpaperSource(backdrop.geometry, map.workArea, map.look.wallpaper, rect, progress);
+        m_painter.texture(target, *backdrop.texture, {rect, source, map.radius, 1.0 - m_dim * map.look.shown, opacity});
     }
     m_painter.shape(target, {rect, map.radius, 1, 1, text, kOutlineAlpha * opacity, rect});
+}
+
+bool StackMinimap::drawCard(const OverlayTarget &target, const Map &map, const Backdrop &backdrop, const QRectF &rect, double opacity)
+{
+    const Config::OverviewEffects &looks = host().config().overviewEffects;
+    const Layout::LookRamps &ramps = map.look.ramps;
+    const bool backdropOn = looks.backdrop.enabled && !m_cardBroken;
+    const double blur
+        = backdropOn && looks.backdrop.blur > 0.0 ? std::min(1.0, (looks.backdrop.blur + 0.25 * ramps.depth) * ramps.backdrop) : 0.0;
+    const double desaturate = backdropOn ? looks.backdrop.desaturate * ramps.backdrop : 0.0;
+    const double tint = backdropOn ? looks.backdrop.tintStrength * ramps.backdrop : 0.0;
+    const double shade
+        = looks.vignette.enabled && !m_cardBroken ? looks.vignette.strength * ramps.backdrop * (1.0 + 0.3 * ramps.depth) : 0.0;
+    if (blur <= 0.0 && desaturate <= 0.0 && tint <= 0.0 && shade <= 0.0) {
+        return false;
+    }
+    const double progress = Layout::morphProgress(map.t);
+    const QRectF source = wallpaperSource(backdrop.geometry, map.workArea, map.look.wallpaper, rect, progress);
+    const QRectF output = Layout::morphRect(cardRect(backdrop.geometry, map.look.wallpaper, rect, source), backdrop.geometry, progress);
+    const OverlayVignette vignette {
+        output, shade, looks.vignette.radius, looks.vignette.softness, looks.vignette.shape, colorOf(looks.vignette.color)};
+    const OverlayCard card {rect, source, map.radius, opacity, blur, 1.0 - m_dim * map.look.shown, 1.0 - desaturate,
+        colorOf(looks.backdrop.tint), tint, vignette};
+    if (m_painter.wallpaperCard(target, backdrop.window, card)) {
+        return true;
+    }
+    m_cardBroken = true;
+    qCWarning(lcKonveyor) << "konveyor: the minimap could not draw its overview backdrop, so it shows the plain wallpaper until the "
+                             "effects are configured again";
+    return false;
 }
 
 void StackMinimap::drawSeparators(const OverlayTarget &target, const Map &map)

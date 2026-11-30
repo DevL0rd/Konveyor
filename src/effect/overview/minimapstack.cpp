@@ -133,7 +133,9 @@ std::optional<StackMinimap::Map> StackMinimap::heldMap(const QList<Layout::Works
     if (outputBlocked(*home)) {
         return std::nullopt;
     }
-    return mapOf(Layout::layoutMinimap(stacks, home->output, m_look), *home, stacks);
+    Map map = mapOf(Layout::layoutMinimap(stacks, home->output, m_look), *home, stacks);
+    map.look = cardLook(*home, 0.0);
+    return map;
 }
 
 QHash<Layout::WindowId, QRectF> StackMinimap::overviewRects(const QList<Layout::WorkspaceStack> &stacks, double &t) const
@@ -153,6 +155,23 @@ QHash<Layout::WindowId, QRectF> StackMinimap::overviewRects(const QList<Layout::
     return rects;
 }
 
+StackMinimap::CardLook StackMinimap::cardLook(const Layout::WorkspaceStack &stack, double t) const
+{
+    const Config::OverviewBackdropLook &backdrop = host().config().overviewEffects.backdrop;
+    const double shown = t + (1.0 - t) * (1.0 - Layout::morphProgress(t));
+    const std::optional<Layout::ZoomLimits> limits = m_zoom.model().limits();
+    if (!limits) {
+        return {shown, {}, {}};
+    }
+    CardLook look {shown, Layout::lookRamps(shown, m_zoom.model().state().u, *limits), {}};
+    if (backdrop.enabled) {
+        const std::optional<Layout::ZoomFrame> frame = m_zoom.model().frame(stack.output);
+        const QPointF pan = frame ? Layout::wallpaperPan(stack, Layout::canvasView(stack, frame->camera, frame->z)) : QPointF();
+        look.wallpaper = Layout::parallaxShift(pan, stack.geometry.size(), backdrop.parallax, look.ramps.backdrop);
+    }
+    return look;
+}
+
 std::optional<StackMinimap::Map> StackMinimap::expandMap(const QList<Layout::WorkspaceStack> &stacks)
 {
     const auto home = std::ranges::find(stacks, m_expand->output, &Layout::WorkspaceStack::output);
@@ -166,6 +185,7 @@ std::optional<StackMinimap::Map> StackMinimap::expandMap(const QList<Layout::Wor
     Map map = mapOf(*m_expand, *home, stacks);
     map.expanding = true;
     map.t = t;
+    map.look = cardLook(*home, t);
     QList<Copy> copies;
     for (Copy copy : std::as_const(map.copies)) {
         const auto target = targets.constFind(copy.id);

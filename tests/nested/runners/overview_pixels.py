@@ -8,11 +8,13 @@ COLORS = {
     "E": (0, 200, 200),
     "F": (200, 100, 0),
     "G": (100, 0, 200),
-    "H": (140, 90, 40),
+    "H": (90, 140, 40),
     "P": (200, 100, 140),
 }
 MATCH = 22
 MIN_AREA = 12
+SHADE_MATCH = 0.12
+SHADE_CHROMA = 60
 
 
 def pixels(image):
@@ -25,6 +27,19 @@ def colour_mask(array, rgb, tolerance=MATCH):
 
 def window_masks(array):
     return {title: colour_mask(array, rgb) for title, rgb in COLORS.items()}
+
+
+def chroma_shape(array):
+    low = array.min(axis=-1, keepdims=True)
+    span = array.max(axis=-1, keepdims=True) - low
+    return (array - low) / np.maximum(span, 1), span[..., 0]
+
+
+def shaded_window_masks(array):
+    shape, span = chroma_shape(array.astype(np.float32))
+    strong = span >= SHADE_CHROMA
+    references = {title: chroma_shape(np.array(rgb, dtype=np.float32))[0] for title, rgb in COLORS.items()}
+    return {title: strong & (np.abs(shape - reference).max(axis=2) <= SHADE_MATCH) for title, reference in references.items()}
 
 
 def dilate(mask, radius):

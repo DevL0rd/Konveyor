@@ -6,6 +6,7 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import "../components"
 import "../previews"
+import "../sections"
 import "../catalog/BindKeys.js" as BindKeys
 import org.kde.konveyor.settings
 
@@ -23,6 +24,7 @@ SettingsPage {
     readonly property var overviewBinds: binds.filter(bind => bind.children && bind.children.length > 0 && bind.children[0].name === "toggle-overview")
     readonly property var conflicts: BindKeys.conflicts(binds.map(bind => bind.name), modKey)
     property string emphasis: ""
+    property string triedPreset: ""
 
     function fraction(value) {
         return Math.round(value * 100) / 100;
@@ -42,6 +44,7 @@ SettingsPage {
             minimapShown: page.emphasis === "minimap"
             minimapSize: page.minimap.size
             minimapOutlines: page.minimap.windows === "outlines"
+            effects: page.triedPreset.length > 0 ? SettingsStore.values["overview-effects"].presets[page.triedPreset] : SettingsStore.values["overview-effects"]
         }
     }
 
@@ -100,6 +103,13 @@ SettingsPage {
             enabled: page.overview.enabled === true
             isOn: page.overview["offscreen-indicators"] === true
             onSwitched: on => SettingsStore.setValue("overview/offscreen-indicators", [on])
+        }
+    }
+
+    LaterSection {
+        enabled: page.overview.enabled === true
+        sourceComponent: OverviewEffectsSection {
+            onPresetTried: (name, on) => page.triedPreset = on ? name : ""
         }
     }
 

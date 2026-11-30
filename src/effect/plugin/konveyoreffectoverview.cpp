@@ -99,6 +99,8 @@ void KonveyorEffect::connectOverviewLifecycle()
     connect(&d->desktops, &DesktopSync::aboutToSwitch, this, [this] { d->overview->transitions().desktopSwitching(); });
     connect(KWin::waylandServer(), &KWin::WaylandServer::lockStateChanged, this,
         [this] { d->overview->screenLocked(KWin::waylandServer()->isScreenLocked()); });
+    connect(&d->decorations.battery(), &BatteryMonitor::onBatteryChanged, this,
+        [this](bool onBattery) { d->overview->setOnBattery(onBattery); });
 }
 
 }

@@ -96,6 +96,7 @@ void ZoomTrace::paint(const TracedPaint &paint)
     if (paint.canvas) {
         traced.insert(QStringLiteral("row"), paint.canvas->row);
         traced.insert(QStringLiteral("screen"), rectJson(paint.canvas->screen));
+        traced.insert(QStringLiteral("lift"), paint.canvas->lift);
     }
     m_paints.append(traced);
     m_overhead += threadCpuTime() - start;

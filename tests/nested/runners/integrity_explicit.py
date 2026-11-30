@@ -1,7 +1,7 @@
 import overview_kit as kit
 import overview_state as state
 from fakepointer import Held, click, keys, move, wheel
-from integrity_support import LEFT_BUTTON, blobs, centre, index_of, restore, same_as_plain, unchanged
+from integrity_support import LEFT_BUTTON, centre, index_of, restore, same_as_plain, unchanged
 from keycodes import KEY_CODES
 from kwinsession import activate, konveyor_action, konveyor_windows, wait_for
 
@@ -91,8 +91,7 @@ def drag_a_window(checks):
     checks.expect(after["windows"]["B"]["workspace"] == after["windows"]["D"]["workspace"], "B moved to D's workspace")
 
 
-def separator_label_point(upper, lower):
-    rects = blobs()
+def separator_label_point(rects, upper, lower):
     y = round((rects[upper][1] + rects[upper][3] + rects[lower][1]) / 2)
     screen = next(geometry for geometry in kit.outputs().values() if geometry[0] <= rects[upper][0] < geometry[0] + geometry[2])
     content = min(rect[0] for rect in rects.values() if rect is not None and screen[0] <= rect[0] < screen[0] + screen[2])
@@ -100,9 +99,11 @@ def separator_label_point(upper, lower):
 
 
 def drag_label(destination, cancel):
+    kit.start_recording()
     kit.open_overview()
-    source = separator_label_point("A", "D")
-    target = (source[0], round(blobs()["A"][1] - 2)) if destination == "top" else source
+    rects = kit.shown_rects(kit.finish_recording())
+    source = separator_label_point(rects, "A", "D")
+    target = (source[0], round(rects["A"][1] - 2)) if destination == "top" else source
     with Held() as pointer:
         pointer.send(f"move:{source[0]}:{source[1]}", f"button:{LEFT_BUTTON}:1")
         pointer.glide(source, target, steps=16)

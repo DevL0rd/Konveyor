@@ -65,6 +65,14 @@ std::optional<ZoomLimits> ZoomModel::limits() const
     return m_limits;
 }
 
+std::optional<SettleSpan> ZoomModel::settleSpan() const
+{
+    if (m_phase != ZoomPhase::Settling || !m_spring) {
+        return std::nullopt;
+    }
+    return SettleSpan {m_settleFrom, m_settleTo, m_settleKeyed};
+}
+
 bool ZoomModel::isActive() const
 {
     return m_phase != ZoomPhase::Rest || m_u < -ZoomEpsilon || std::abs(m_carry) > ZoomEpsilon || m_pendingLanding || animating();
@@ -112,7 +120,7 @@ void ZoomModel::setSettings(const ZoomSettings &settings, Anim::Duration now)
 {
     m_settings = settings;
     if (m_phase == ZoomPhase::Settling) {
-        startSettle(m_settleKind, m_settleValue, m_spring ? m_spring->velocityAt(now) : 0.0, now);
+        startSettle(m_settleKind, m_settleValue, m_spring ? m_spring->velocityAt(now) : 0.0, now, m_settleKeyed);
     }
 }
 
@@ -181,8 +189,9 @@ double ZoomModel::settleTarget(SettleKind kind, double value) const
     return 0.0;
 }
 
-void ZoomModel::startSettle(SettleKind kind, double value, double velocity, Anim::Duration now)
+void ZoomModel::startSettle(SettleKind kind, double value, double velocity, Anim::Duration now, bool keyed)
 {
+    m_settleKeyed = keyed;
     m_settleKind = kind;
     m_settleValue = value;
     m_target = kind == SettleKind::Workspace ? ZoomTarget::Workspace : ZoomTarget::Overview;
@@ -239,7 +248,7 @@ void ZoomModel::zoomTo(ZoomTarget target, Anim::Duration now)
         m_pointerLanding = false;
     }
     const double velocity = m_spring ? m_spring->velocityAt(now) : 0.0;
-    startSettle(target == ZoomTarget::Overview ? SettleKind::Overview : SettleKind::Workspace, 0.0, velocity, now);
+    startSettle(target == ZoomTarget::Overview ? SettleKind::Overview : SettleKind::Workspace, 0.0, velocity, now, true);
 }
 
 void ZoomModel::stepSettle(Anim::Duration now)
@@ -269,7 +278,7 @@ void ZoomModel::conformToLimits(Anim::Duration now)
     }
     const bool bound = m_settleKind == SettleKind::Overview || m_settleKind == SettleKind::Floor;
     if (m_phase == ZoomPhase::Settling && bound && std::abs(settleTarget(m_settleKind, 0.0) - m_settleTo) > ZoomEpsilon) {
-        startSettle(m_settleKind, 0.0, m_spring ? m_spring->velocityAt(now) : 0.0, now);
+        startSettle(m_settleKind, 0.0, m_spring ? m_spring->velocityAt(now) : 0.0, now, m_settleKeyed);
     }
 }
 

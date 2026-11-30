@@ -95,6 +95,7 @@ public:
     virtual void outputRemoved(const QString &name) { Q_UNUSED(name) }
     virtual void screenLocked(bool locked) { Q_UNUSED(locked) }
     virtual void teardown(bool compositorQuitting) { Q_UNUSED(compositorQuitting) }
+    virtual void holdStill(bool still) { Q_UNUSED(still) }
 
 protected:
     OverviewHost &host() const { return m_host; }
@@ -123,6 +124,11 @@ public:
     {
         Q_UNUSED(paint)
         return true;
+    }
+    virtual void windowPainted(KWin::EffectWindow *window, const OverlayTarget &target)
+    {
+        Q_UNUSED(window)
+        Q_UNUSED(target)
     }
     virtual void paintOverlay(const OverlayTarget &target) { Q_UNUSED(target) }
     virtual void postPaintScreen() { }
@@ -285,6 +291,7 @@ public:
     void outputRemoved(const QString &name);
     void screenLocked(bool locked);
     void teardown(bool compositorQuitting);
+    void setOnBattery(bool onBattery);
 
     void requestOverview(Layout::OverviewRequest request);
     bool borderActivated(KWin::ElectricBorder border);
@@ -318,6 +325,7 @@ public:
 private:
     template<typename Visitor> void forEachPart(Visitor &&visit) const;
     void paintOverlay(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport);
+    void applyHoldStill();
 
     OverviewHost m_host;
     KWin::AnimationClock m_clock;
@@ -331,6 +339,9 @@ private:
     KWin::Region m_overlayRegion;
     bool m_overlayPainted = true;
     bool m_swipeSwallowed = false;
+    bool m_reduceMotion = false;
+    bool m_onBattery = false;
+    bool m_still = false;
 };
 
 class CpuSpan

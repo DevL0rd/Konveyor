@@ -1,6 +1,8 @@
 #pragma once
 
 #include "config/types.h"
+#include "overview/overlayeffectshaders.h"
+#include "overview/wallpaperblur.h"
 
 #include <core/region.h>
 
@@ -10,6 +12,7 @@
 #include <QPointF>
 #include <QRectF>
 
+#include <cstdint>
 #include <memory>
 #include <unordered_map>
 
@@ -65,6 +68,65 @@ struct OverlayTexture
     double opacity = 1;
 };
 
+struct OverlayGlow
+{
+    QRectF rect;
+    Config::CornerRadius radius;
+    double reach = 0;
+    QColor color;
+    double alpha = 1;
+    bool inside = false;
+    QRectF clip;
+};
+
+struct OverlayVignette
+{
+    QRectF output;
+    double strength = 0;
+    double radius = 0;
+    double softness = 1;
+    Config::VignetteShape shape = Config::VignetteShape::Ellipse;
+    QColor color;
+};
+
+struct OverlayAmbient
+{
+    QRectF output;
+    QPointF pan;
+    double seconds = 0;
+    Config::AmbientStyle style = Config::AmbientStyle::Stars;
+    double density = 0;
+    double speed = 0;
+    double size = 1;
+    double twinkle = 0;
+    QColor color;
+    double opacity = 0;
+};
+
+struct OverlayBackdrop
+{
+    QRectF rect;
+    double blur = 0;
+    double brightness = 1;
+    double saturation = 1;
+    QColor tint;
+    double tintAlpha = 0;
+};
+
+struct OverlayCard
+{
+    QRectF rect;
+    QRectF source;
+    Config::CornerRadius radius;
+    double opacity = 1;
+    double blur = 0;
+    double brightness = 1;
+    double saturation = 1;
+    QColor tint;
+    double tintAlpha = 0;
+    OverlayVignette vignette;
+};
+
 struct RingLook
 {
     QColor color;
@@ -87,6 +149,11 @@ public:
     void texture(const OverlayTarget &target, KWin::GLTexture &texture, const OverlayTexture &look);
     void window(const OverlayTarget &target, KWin::EffectWindow *window, const QRectF &rect, const QRectF &clip, double opacity);
     KWin::GLTexture *wallpaper(const OverlayTarget &target, KWin::EffectWindow *desktop);
+    void glow(const OverlayTarget &target, const OverlayGlow &glow);
+    void vignette(const OverlayTarget &target, const OverlayVignette &vignette);
+    void ambient(const OverlayTarget &target, const OverlayAmbient &ambient);
+    bool blurredWallpaper(const OverlayTarget &target, KWin::EffectWindow *desktop, const OverlayBackdrop &look);
+    bool wallpaperCard(const OverlayTarget &target, KWin::EffectWindow *desktop, const OverlayCard &card);
     void release();
 
 private:
@@ -96,14 +163,20 @@ private:
         std::unique_ptr<KWin::GLFramebuffer> framebuffer;
         QMetaObject::Connection damage;
         bool dirty = true;
+        std::uint64_t generation = 0;
+        std::unique_ptr<WallpaperBlur> blur;
     };
 
+    Wallpaper *captured(const OverlayTarget &target, KWin::EffectWindow *desktop);
     bool capture(const OverlayTarget &target, KWin::EffectWindow *desktop, Wallpaper &wallpaper);
+    WallpaperBlur *blurOf(Wallpaper &wallpaper);
     void forget(KWin::EffectWindow *window);
 
     std::unique_ptr<KWin::GLShader> m_shapeShader;
     std::unique_ptr<KWin::GLShader> m_textureShader;
     std::unordered_map<KWin::EffectWindow *, Wallpaper> m_wallpapers;
+    OverlayEffectShaders m_effects;
+    std::uint64_t m_captures = 0;
     QMetaObject::Connection m_deleted;
     bool m_failed = false;
 };

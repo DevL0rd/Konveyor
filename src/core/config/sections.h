@@ -24,6 +24,7 @@ struct LoadContext
     int recursion = 0;
     std::optional<Kdl::Location> minimapDelayAt;
     std::optional<Kdl::Location> peekDelayAt;
+    std::optional<Kdl::Location> overviewStyleAt;
 };
 
 BorderRule decodeBorderRule(const Kdl::Node &node);
@@ -54,6 +55,8 @@ void decodePeekDesktop(LoadContext &context, const Kdl::Node &node, PeekDesktop 
 void decodeOverview(const Kdl::Node &node, Overview &overview);
 void decodeMinimap(LoadContext &context, const Kdl::Node &node, Minimap &minimap);
 void decodeZoom(const Kdl::Node &node, Zoom &zoom);
+void decodeOverviewEffects(LoadContext &context, const Kdl::Node &node, OverviewEffects &effects);
+void validateOverviewEffects(const LoadContext &context);
 void validateOverview(const LoadContext &context);
 void decodeOutput(LoadContext &context, const Kdl::Node &node);
 void decodeMonitorProfile(LoadContext &context, const Kdl::Node &node);

@@ -16,6 +16,12 @@ namespace Konveyor
 
 KWin::GLTexture *OverlayPainter::wallpaper(const OverlayTarget &target, KWin::EffectWindow *desktop)
 {
+    Wallpaper *wallpaper = captured(target, desktop);
+    return wallpaper ? wallpaper->texture.get() : nullptr;
+}
+
+OverlayPainter::Wallpaper *OverlayPainter::captured(const OverlayTarget &target, KWin::EffectWindow *desktop)
+{
     auto [found, added] = m_wallpapers.try_emplace(desktop);
     Wallpaper &wallpaper = found->second;
     if (added) {
@@ -29,7 +35,7 @@ KWin::GLTexture *OverlayPainter::wallpaper(const OverlayTarget &target, KWin::Ef
     if (!capture(target, desktop, wallpaper)) {
         return nullptr;
     }
-    return wallpaper.texture.get();
+    return &wallpaper;
 }
 
 bool OverlayPainter::capture(const OverlayTarget &target, KWin::EffectWindow *desktop, Wallpaper &wallpaper)
@@ -76,6 +82,7 @@ bool OverlayPainter::capture(const OverlayTarget &target, KWin::EffectWindow *de
         return false;
     }
     wallpaper.dirty = false;
+    wallpaper.generation = ++m_captures;
     return true;
 }
 

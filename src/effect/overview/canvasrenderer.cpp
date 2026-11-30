@@ -1,5 +1,6 @@
 #include "overview/canvasrenderer.h"
 
+#include "decorations/decorationlayer.h"
 #include "kwin/windowregistry.h"
 
 #include <core/output.h>
@@ -53,6 +54,13 @@ void CanvasRenderer::configChanged(const Config::Config &config)
 {
     m_dim = config.overview.backdropDim;
     m_indicators = config.overview.offscreenIndicators;
+    m_looks = config.overviewEffects;
+    m_motion.configure(config.animations, m_looks.hover.enabled || m_looks.depth.enabled, m_looks.selection.glide);
+    m_backdropBroken = false;
+    m_warnedDesktops.clear();
+    if (m_engaged) {
+        KWin::effects->addRepaintFull();
+    }
 }
 
 void CanvasRenderer::screenLocked(bool locked)
@@ -78,6 +86,12 @@ void CanvasRenderer::prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Durati
         m_trace.beginFrame(viewName(data), zoomTime, m_zoom.state(), KWin::effects->isEffectActive(QStringLiteral("zoom")),
             KWin::effects->activeFullScreenEffect() == &host().effect);
     }
+    m_time = zoomTime;
+    m_motion.setTime(zoomTime);
+    m_motion.select(m_selection);
+    m_sceneAnchors.clear();
+    m_backdropsDone.clear();
+    m_scenesDone.clear();
     rebuild();
     if (m_engaged) {
         data.mask = withFlag(data.mask, KWin::Effect::PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS);
@@ -100,9 +114,13 @@ void CanvasRenderer::rebuild()
         disengage();
         return;
     }
-    m_engaged = true;
+    if (!std::exchange(m_engaged, true)) {
+        m_engagedAt = m_time;
+    }
     placeTransients();
+    elevateSelection();
     collectBackdrops();
+    checkDesktops();
     updateHolds();
 }
 
@@ -113,8 +131,15 @@ void CanvasRenderer::addPass(const Layout::WorkspaceStack &stack)
         return;
     }
     const Layout::CanvasView view = Layout::canvasView(stack, frame->camera, frame->z);
-    const Pass &pass = *m_passes.insert(stack.output, {stack, Layout::placeCanvas(stack, view, frame->t, activeRow(stack))});
-    placeCanvas(pass);
+    Pass pass {stack, Layout::placeCanvas(stack, view, frame->t, activeRow(stack)), {}, {}, Layout::viewRow(stack, view)};
+    if (const std::optional<Layout::ZoomLimits> limits = m_zoom.limits()) {
+        pass.ramps = Layout::lookRamps(frame->t, frame->u, *limits);
+    }
+    if (m_looks.backdrop.enabled) {
+        pass.shift = Layout::parallaxShift(
+            Layout::wallpaperPan(stack, view), stack.geometry.size(), m_looks.backdrop.parallax, pass.ramps.backdrop);
+    }
+    placeCanvas(*m_passes.insert(stack.output, pass));
 }
 
 void CanvasRenderer::placeCanvas(const Pass &pass)
@@ -125,17 +150,22 @@ void CanvasRenderer::placeCanvas(const Pass &pass)
             continue;
         }
         KWin::EffectWindow *effectWindow = window->effectWindow();
+        const std::optional<Layout::WindowState> state = host().readEngine().windowState(placed.id);
         Placement placement;
         placement.output = pass.stack.output;
-        placement.zoom = pass.frame.view.zoom;
+        placement.id = placed.id;
         placement.row = placed.row;
+        placement.rest = placed.screen;
         placement.screen = placed.screen;
+        placement.zoom = pass.frame.view.zoom;
         placement.base = effectWindow;
         placement.baseScreen = placed.screen.topLeft();
         placement.anchor = placement.baseScreen - placement.zoom * QPointF(effectWindow->frameGeometry().topLeft());
-        placement.clip = pass.stack.geometry;
         placement.painted = mapped(placement.anchor, placement.zoom, effectWindow->expandedGeometry());
+        placement.clip = pass.stack.geometry;
+        placement.radius = DecorationLayer::radiusFor(window, state ? state->cornerRadius : std::nullopt);
         placement.visible = placed.visible;
+        liftPlacement(placement, pass);
         m_placements.insert(effectWindow, placement);
     }
 }
@@ -163,8 +193,12 @@ void CanvasRenderer::placeTransients()
             continue;
         }
         Placement placement = m_placements.value(parent);
+        const QRectF parentScreen = placement.screen;
         placement.painted = mapped(placement.anchor, placement.zoom, window->expandedGeometry());
         placement.screen = mapped(placement.anchor, placement.zoom, window->frameGeometry());
+        placement.rest = placement.screen;
+        placement.reach = placement.reach.united(placement.painted).united(parentScreen);
+        placement.radius = DecorationLayer::radiusFor(window->window(), std::nullopt);
         placement.visible = placement.visible && placement.painted.intersects(placement.clip);
         m_placements.insert(window, placement);
     }
@@ -198,6 +232,9 @@ void CanvasRenderer::disengage()
     m_passes.clear();
     m_placements.clear();
     m_backdrops.clear();
+    m_sceneAnchors.clear();
+    releaseElevation();
+    m_motion.reset();
     m_holds.release(HoldOwner::Overview);
     m_hooks.release(HoldOwner::Overview);
     m_painter.release();
@@ -234,10 +271,22 @@ void CanvasRenderer::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *
     if (!m_engaged) {
         return;
     }
-    if (m_placements.contains(window)) {
+    const auto placement = m_placements.constFind(window);
+    const auto backdrop = m_backdrops.constFind(window);
+    if (placement != m_placements.constEnd()) {
         data.setTransformed();
+    } else if (backdrop != m_backdrops.constEnd()) {
+        if (m_passes.constFind(*backdrop)->shift.scale != 1.0) {
+            data.setTransformed();
+        }
+        return;
     } else if (fadeOf(window)) {
         data.setTranslucent();
+    } else {
+        return;
+    }
+    if (window->window()->layer() == KWin::NormalLayer) {
+        m_sceneAnchors.insert(placement != m_placements.constEnd() ? placement->output : window->screen()->name(), window);
     }
 }
 
@@ -249,8 +298,7 @@ bool CanvasRenderer::placeWindow(WindowPaint &paint)
     }
     const auto backdrop = m_backdrops.constFind(paint.window);
     if (backdrop != m_backdrops.constEnd()) {
-        paint.data.multiplyBrightness(1.0 - m_dim * m_passes.value(*backdrop).frame.t);
-        return true;
+        return placeBackdrop(paint, *m_passes.constFind(*backdrop));
     }
     const auto placement = m_placements.constFind(paint.window);
     if (placement != m_placements.constEnd()) {
@@ -281,6 +329,7 @@ bool CanvasRenderer::placeTransformed(WindowPaint &paint, const Placement &place
     data.setXTranslation(translation.x());
     data.setYTranslation(translation.y());
     paint.mask = withFlag(paint.mask, KWin::Effect::PAINT_WINDOW_TRANSFORMED);
+    fadeByDepth(data, placement);
     tracePaint(paint, placement.clip, &placement);
     return true;
 }
@@ -309,7 +358,7 @@ void CanvasRenderer::tracePaint(const WindowPaint &paint, const QRectF &clip, co
     TracedPaint traced {*id, QPointF(data.xScale(), data.yScale()), QPointF(data.xTranslation(), data.yTranslation()),
         paint.window->frameGeometry(), clip, {}};
     if (placement) {
-        traced.canvas = TracedCanvas {placement->row, placement->screen};
+        traced.canvas = TracedCanvas {placement->row, placement->rest, placement->lift};
     }
     m_trace.paint(traced);
 }

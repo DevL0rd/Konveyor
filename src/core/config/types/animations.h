@@ -55,6 +55,7 @@ struct Animations
     AnimationParams windowMovement;
     AnimationParams windowResize;
     AnimationParams overviewZoom;
+    AnimationParams overviewHover;
     bool reduceMotion = false;
     bool operator==(const Animations &) const = default;
 };

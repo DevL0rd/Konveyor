@@ -304,6 +304,37 @@ overview {
 
 `backdrop-dim` darkens the wallpaper (0 to 1) and `offscreen-indicators` marks the sides of the screen where windows continue past the edge.
 
+`overview-effects` sets how the overview looks: a calm wallpaper, a vignette, window shadows and a few more touches. Every effect fades in as you zoom out, so with the overview closed the desktop is exactly as it was, and an effect that is off costs nothing. `preset` picks the base look: `"none"` (every effect off), `"subtle"`, `"default"` (the default) or `"showy"`. Each block below changes only the keys it names on top of the preset, and writing a block turns its effect on unless it contains `off`; `on` and `off` work in every block except `selection` and `separators`. Colors take `"accent"`, a system color name or a `#rrggbb` value. Values outside their range, unknown keywords and unknown preset names fail loading with the node named.
+
+```kdl
+overview-effects {
+    preset "default"
+    backdrop { blur 0.35; desaturate 0.15; tint "#000000"; tint-strength 0; parallax 0.03; }
+    vignette { strength 0.3; radius 0.55; softness 0.75; shape "ellipse"; color "#000000"; over-windows false; }
+    shadows { strength 0.4; radius 28; offset 10; }
+    depth { fade 0.2; desaturate 0.25; reach 0.5; }
+    hover { lift 0.03; glow 0.35; glow-radius 22; glow-color "accent"; pulse false; }
+    selection { glide true; style "ring"; }
+    edge-glow { strength 0.3; size 56; color "accent"; }
+    separators { reveal true; }
+    ambient { off; style "stars"; density 0.4; speed 0.3; size 1.5; twinkle 0.5; opacity 0.6; color "#ffffff"; }
+    cascade { off; spread 0.25; origin "pointer"; }
+}
+```
+
+- `backdrop` softens and desaturates the wallpaper (`blur` and `desaturate`, 0 to 1), optionally washes it with `tint` at `tint-strength` (0 to 1), and `parallax` (0 to 0.1) lets it drift a little against the windows when you pan; 0 keeps it still. `overview { backdrop-dim; }` keeps working next to it.
+- `vignette` darkens the corners of each screen: `strength` (0 to 1), `radius` (0 to 1.5, where the darkening starts), `softness` (0.05 to 1.5, how gradually), `shape` `"ellipse"` (follows the screen's proportions) or `"edges"` (an even band along every border), `color`, and `over-windows` to draw it above the windows instead of behind them. Panels and docks are never darkened.
+- `shadows` gives every window a soft shadow of constant screen size: `strength` (0 to 1), `radius` (0 to 128 px) and `offset` (-64 to 64 px, downward when positive).
+- `depth` makes rows away from the centre of the view darker and greyer: `fade` and `desaturate` (0 to 1) and `reach` (0 to 4 rows kept at full strength around the view). The selected window stays full.
+- `hover` raises the window under the pointer or the keyboard selection by `lift` (0 to 0.1, 0.03 is 3 percent) and blooms a halo around it: `glow` (0 to 1), `glow-radius` (0 to 96 px) and `glow-color`; `pulse` makes the halo breathe, the only effect besides `ambient` that keeps repainting. The spring is `animations { overview-hover { spring damping-ratio=0.8 stiffness=900 epsilon=0.0001; }; }`.
+- `selection` with `glide true` slides the selection ring from the old window to the new one. `style` is `"ring"`, `"focus-ring"` or the name of a `border-style`; any other name fails loading.
+- `edge-glow` lights each edge of the screen past which more windows continue: `strength` (0 to 1), `size` (8 to 256 px) and `color`. The chevrons of `overview { offscreen-indicators; }` stay.
+- `separators` with `reveal true` draws the workspace lines outward from the centre and fades the labels in as you zoom out.
+- `ambient` adds a slow field of `"stars"` or soft `"motes"` over the wallpaper: `density` (0 to 1), `speed` (0 to 2), `size` (0.5 to 6 px), `twinkle` (0 to 1), `opacity` (0 to 1) and `color`. It is off by default (and in every preset but `"showy"`) because it repaints continuously while the overview shows.
+- `cascade` starts the windows moving in order of their distance from the `"pointer"` or the `"selection"` when the overview opens or closes by key: `spread` (0 to 0.6) is how much later the farthest window starts. Pinch, touchpad and wheel zooms follow your fingers and never cascade.
+
+With `animations { reduce-motion; }`, `animations { off; }` or while the machine runs on battery, the animated effects draw one still frame and stop repainting, and the springs jump to their end.
+
 `minimap` shows the same canvas as a true miniature in the bottom right of the focused screen whenever you hold <kbd>Meta</kbd> for `delay-ms` (200 by default), every window of each shown workspace on every screen at its real place, including columns scrolled off screen and floating windows. Shortcuts you press during the hold, such as <kbd>Meta</kbd>+<kbd>Right</kbd>, work as always and the minimap follows them; it hides when you release <kbd>Meta</kbd>. Workspace rows name the shortcut that focuses them, taken from your `focus-workspace` binds. Clicking it expands it into the overview in one motion. A tap of <kbd>Meta</kbd> still opens the launcher; a longer hold that showed the minimap does not. It never shows over a fullscreen window. While `peek-desktop` is on, `delay-ms` must not exceed its `delay-ms`, because both start from the same <kbd>Meta</kbd> hold.
 
 ```kdl

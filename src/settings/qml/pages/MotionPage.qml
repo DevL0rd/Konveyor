@@ -17,7 +17,8 @@ SettingsPage {
         { name: "window-movement", title: "Moving windows", description: "When a window changes place, like moving a column or pulling a window into one.", icon: "transform-move" },
         { name: "window-resize", title: "Resizing windows", description: "When a column changes width or a window changes height.", icon: "transform-scale" },
         { name: "window-open", title: "Opening windows", description: "When a new window appears in the row.", icon: "window-new" },
-        { name: "workspace-switch", title: "Switching workspaces", description: "When the view slides up or down to another workspace.", icon: "virtual-desktops" }
+        { name: "workspace-switch", title: "Switching workspaces", description: "When the view slides up or down to another workspace.", icon: "virtual-desktops" },
+        { name: "overview-hover", title: "Lifting windows in the overview", description: "When the window under the pointer or the selection rises in the overview, and the selection ring glides to the next window.", icon: "transform-scale" }
     ]
 
     title: "Motion"

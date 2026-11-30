@@ -23,6 +23,7 @@ struct TracedCanvas
 {
     int row = 0;
     QRectF screen;
+    double lift = 1;
 };
 
 struct TracedPaint

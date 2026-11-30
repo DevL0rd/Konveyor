@@ -15,6 +15,13 @@
 namespace Konveyor::Layout
 {
 
+struct SettleSpan
+{
+    double from = 0;
+    double to = 0;
+    bool keyed = false;
+};
+
 struct ZoomState
 {
     double u = 0;
@@ -57,6 +64,7 @@ public:
     ZoomState state() const;
     std::optional<ZoomFrame> frame(const QString &output) const;
     std::optional<ZoomLimits> limits() const;
+    std::optional<SettleSpan> settleSpan() const;
     std::vector<double> takeMagnifierTargets();
     std::optional<ReturnWorkspace> takeLanding();
     bool isActive() const;
@@ -122,7 +130,7 @@ private:
     void applyDisplacement(double displacement, Anim::Duration now);
     void emitSteps(double displacement);
     void setShown(double u, Anim::Duration now);
-    void startSettle(SettleKind kind, double value, double velocity, Anim::Duration now);
+    void startSettle(SettleKind kind, double value, double velocity, Anim::Duration now, bool keyed = false);
     double settleTarget(SettleKind kind, double value) const;
     void finishRest();
     void restHere();
@@ -181,6 +189,7 @@ private:
     double m_settleValue = 0;
     double m_settleFrom = 0;
     double m_settleTo = 0;
+    bool m_settleKeyed = false;
     bool m_settleFresh = false;
     bool m_settledNow = false;
     GestureSide m_side = GestureSide::Undecided;

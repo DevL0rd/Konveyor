@@ -47,6 +47,7 @@ void insertAnimations(QVariantMap &values, const Config::Animations &animations)
         {QStringLiteral("window-movement"), &animations.windowMovement},
         {QStringLiteral("window-resize"), &animations.windowResize},
         {QStringLiteral("overview-zoom"), &animations.overviewZoom},
+        {QStringLiteral("overview-hover"), &animations.overviewHover},
     };
     for (const auto &[name, params] : entries) {
         values.insert(QStringLiteral("animations/") + name, animationValue(*params));
@@ -139,6 +140,7 @@ QVariantMap globalValues(const Config::Config &config)
                 {QStringLiteral("delay-ms"), config.experiments.peekDesktop.delayMs}}},
         {QStringLiteral("overview"), overviewValue(config.overview)},
         {QStringLiteral("minimap"), minimapValue(config.minimap)},
+        {QStringLiteral("overview-effects"), overviewEffectsValues(config.overviewEffects)},
         {QStringLiteral("zoom"),
             QVariantMap {
                 {QStringLiteral("magnifier"), config.zoom.magnifier}, {QStringLiteral("touchpad-speed"), config.zoom.touchpadSpeed}}},

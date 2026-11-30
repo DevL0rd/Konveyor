@@ -1,6 +1,7 @@
 #pragma once
 
 #include "decorations/accentcolor.h"
+#include "layout/overview/look.h"
 #include "layout/overview/minimapgeometry.h"
 #include "layout/overview/zoommodel.h"
 #include "overview/damagehooks.h"
@@ -61,6 +62,13 @@ private:
         LabelLook look;
     };
 
+    struct CardLook
+    {
+        double shown = 1;
+        Layout::LookRamps ramps;
+        Layout::WallpaperShift wallpaper;
+    };
+
     struct Map
     {
         Layout::MinimapLayout layout;
@@ -73,6 +81,7 @@ private:
         QList<RowKey> keys;
         double t = 0;
         bool expanding = false;
+        CardLook look;
         QRectF bounds;
     };
 
@@ -86,6 +95,7 @@ private:
     struct Backdrop
     {
         KWin::GLTexture *texture = nullptr;
+        KWin::EffectWindow *window = nullptr;
         QRectF geometry;
     };
 
@@ -101,6 +111,7 @@ private:
     std::optional<Map> expandMap(const QList<Layout::WorkspaceStack> &stacks);
     Map mapOf(const Layout::MinimapLayout &layout, const Layout::WorkspaceStack &home, const QList<Layout::WorkspaceStack> &stacks);
     QList<Copy> copiesOf(const Layout::MinimapLayout &layout);
+    CardLook cardLook(const Layout::WorkspaceStack &stack, double t) const;
     QHash<Layout::WindowId, QRectF> overviewRects(const QList<Layout::WorkspaceStack> &stacks, double &t) const;
     void updateHolds();
     bool expandOver() const;
@@ -112,6 +123,7 @@ private:
 
     void draw(const OverlayTarget &target, const Map &map, bool onHost);
     void drawBackground(const OverlayTarget &target, const Map &map, const Backdrop &backdrop, const QColor &text);
+    bool drawCard(const OverlayTarget &target, const Map &map, const Backdrop &backdrop, const QRectF &rect, double opacity);
     void drawSeparators(const OverlayTarget &target, const Map &map);
     void drawCopies(const OverlayTarget &target, const Map &map, const Look &look);
     void drawRing(const OverlayTarget &target, const Map &map, const Look &look);
@@ -133,6 +145,7 @@ private:
     bool m_reportedNoOverview = false;
     bool m_reportedNoOpenGL = false;
     bool m_reportedNoFocus = false;
+    bool m_cardBroken = false;
     AccentColor m_accent;
     VisibilityHolds m_holds;
     DamageHooks m_hooks;

@@ -30,6 +30,7 @@ add_library(konveyor_settings_model STATIC
     values/layoutvalues.cpp
     values/livematching.cpp
     values/livematching.h
+    values/overvieweffectsvalues.cpp
     values/paintvalues.cpp
 )
 target_include_directories(konveyor_settings_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -258,6 +259,8 @@ ecm_target_qml_sources(konveyor_settings PATH sections SOURCES
     qml/sections/InsertHintSection.qml
     qml/sections/LayoutKeys.js
     qml/sections/LayoutOverrides.qml
+    qml/sections/OverviewEffectRows.qml
+    qml/sections/OverviewEffectsSection.qml
     qml/sections/PlacementSection.qml
     qml/sections/RingSection.qml
     qml/sections/ScopedRow.qml
