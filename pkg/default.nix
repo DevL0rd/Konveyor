@@ -133,6 +133,12 @@ stdenv.mkDerivation {
     # so the Python in nativeBuildInputs is missed. Force a build-PATH lookup
     # so every collector resolves to the store python with NVIDIA/D-Bus bindings.
     patchShebangs --build "$out/share/konveyor/widgets"
+
+    # The cheatsheet helper is installed by CMake outside the widgets tree, so
+    # patchShebangs above misses it. Point it at widgetPython explicitly: it
+    # imports dbus, and the desktop session PATH need not contain python3.
+    substituteInPlace "$out/bin/konveyor-cheatsheet" \
+      --replace-fail '#!/usr/bin/env python3' "#!${widgetPython}/bin/python3"
   '';
 
   # These are passed in by the flake and are available at evaluation time.
