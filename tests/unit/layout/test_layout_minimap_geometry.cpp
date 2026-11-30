@@ -40,93 +40,116 @@ class TestLayoutMinimapGeometry : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void everyWindowOfEveryOutputFitsInsideTheMiniatureAtTheBottomRight()
+    void everyWindowOfTheCurrentWorkspacesFitsInsideTheMiniatureAtTheBottomRight()
     {
         const QList<WorkspaceStack> stacks = twoOutputs();
-        const MinimapLayout layout = layoutMinimap(stacks, First, zoomLimits(stacks, First), MinimapLook {0.2, 16});
+        const MinimapLayout layout = layoutMinimap(stacks, First, MinimapLook {});
         const QRectF workArea = stacks.first().workArea;
         QVERIFY(within(workArea, layout.rect));
         QVERIFY(std::abs(layout.rect.right() - (workArea.right() - 16)) < 1e-6);
         QVERIFY(std::abs(layout.rect.bottom() - (workArea.bottom() - 16)) < 1e-6);
-        QCOMPARE(layout.windows.size(), 5 + 6);
+        QCOMPARE(layout.windows.size(), 4 + 5);
+        QCOMPARE(layout.rows.size(), 2);
+        QVERIFY(layout.separators.isEmpty());
         for (const MinimapWindow &window : layout.windows) {
+            QCOMPARE(window.row, 1);
             QVERIFY2(within(layout.rect, window.mini), qPrintable(QString::number(window.id)));
         }
     }
 
-    void theMiniatureIsFittedToTheContentAspect()
+    void theWorkspacesSettingPicksTheRows()
     {
-        const QList<WorkspaceStack> stacks = twoOutputs();
-        const MinimapLayout layout = layoutMinimap(stacks, First, zoomLimits(stacks, First), MinimapLook {0.2, 16});
-        const QRectF workArea = stacks.first().workArea;
-        QVERIFY(layout.rect.height() <= 0.2 * workArea.height() + 1e-6);
-        QVERIFY(layout.rect.width() <= workArea.width() - 32 + 1e-6);
-        const bool fullHeight = std::abs(layout.rect.height() - 0.2 * workArea.height()) < 1e-6;
-        const bool fullWidth = std::abs(layout.rect.width() - (workArea.width() - 32)) < 1e-6;
-        QVERIFY(fullHeight || fullWidth);
-        QVERIFY(std::abs(layout.rect.width() / layout.rect.height() - layout.frame.width() / layout.frame.height()) < 1e-6);
+        const WorkspaceStack stack = makeStack(First, QPointF(), 5, 3);
+        QCOMPARE(minimapRows(stack, Konveyor::Config::MinimapWorkspaces::Current), std::pair(2, 2));
+        QCOMPARE(minimapRows(stack, Konveyor::Config::MinimapWorkspaces::Adjacent), std::pair(1, 3));
+        QCOMPARE(minimapRows(stack, Konveyor::Config::MinimapWorkspaces::All), std::pair(0, 4));
+        const WorkspaceStack top = makeStack(First, QPointF(), 3, 1);
+        QCOMPARE(minimapRows(top, Konveyor::Config::MinimapWorkspaces::Adjacent), std::pair(0, 1));
+        const MinimapLayout all = layoutMinimap({stack}, First, MinimapLook {0.2, 1.0, Konveyor::Config::MinimapWorkspaces::All});
+        QCOMPARE(all.rows.size(), 5);
+        QCOMPARE(all.separators.size(), 4);
+        const MinimapLayout adjacent = layoutMinimap({stack}, First, MinimapLook {0.2, 1.0, Konveyor::Config::MinimapWorkspaces::Adjacent});
+        QCOMPARE(adjacent.rows.size(), 3);
+        QCOMPARE(adjacent.rows.first().index, 2);
+        QCOMPARE(adjacent.separators.size(), 2);
     }
 
-    void aWindowLandsWhereTheFitWouldPaintIt()
+    void aNarrowWorkspaceKeepsTheWindowScale()
     {
         const QList<WorkspaceStack> stacks {makeStack(First)};
-        const ZoomLimits limits = zoomLimits(stacks, First);
-        const MinimapLayout layout = layoutMinimap(stacks, First, limits, MinimapLook {});
-        const WorkspaceStack &stack = stacks.first();
-        const CanvasView view = canvasView(stack, fitCamera(stack, limits.fit), limits.fit);
-        const QRectF expected = toScreen(stack, view, canvasRect(stack, 1, stack.workspaces.at(1).windows.at(2).frame));
-        QVERIFY(std::abs(windowOf(layout, 203).world.left() - expected.left()) < 1e-6);
-        QVERIFY(std::abs(windowOf(layout, 203).world.top() - expected.top()) < 1e-6);
-        QVERIFY(std::abs(windowOf(layout, 203).mini.width() - expected.width() * layout.scale) < 1e-6);
+        const MinimapLayout layout = layoutMinimap(stacks, First, MinimapLook {0.2, 0.3});
+        QCOMPARE(layout.scale, 0.2);
+        QVERIFY(layout.rect.width() < 0.3 * stacks.first().workArea.width());
+        QVERIFY(std::abs(windowOf(layout, 201).mini.width() - windowOf(layout, 201).world.width() * 0.2) < 1e-6);
     }
 
-    void aScrolledOffColumnIsInsideTheFrame()
+    void aWideWorkspaceGrowsToTheMaximumWidthThenShrinksTheScale()
+    {
+        WorkspaceStack stack = makeStack(First, QPointF(), 1, 1);
+        stack.workspaces[0].windows.clear();
+        for (int index = 0; index < 20; ++index) {
+            stack.workspaces[0].windows.append(window(500 + index, QRectF(Gap + index * 700, Gap, 680, stack.tileArea.height())));
+        }
+        const MinimapLayout layout = layoutMinimap({stack}, First, MinimapLook {0.2, 0.3});
+        QCOMPARE(layout.windows.size(), 20);
+        QVERIFY(layout.scale < 0.2);
+        QVERIFY(std::abs(layout.rect.width() - 0.3 * stack.workArea.width()) < 1e-6);
+        for (const MinimapWindow &window : layout.windows) {
+            QVERIFY(within(layout.rect, window.mini));
+        }
+    }
+
+    void aScrolledOffColumnAndAFloatingWindowAreInsideTheFrame()
     {
         const QList<WorkspaceStack> stacks {makeWide(First)};
-        const MinimapLayout layout = layoutMinimap(stacks, First, zoomLimits(stacks, First), MinimapLook {});
-        const MinimapWindow &spilled = windowOf(layout, 299);
-        QVERIFY(within(layout.rect, spilled.mini));
-        QVERIFY(layout.frame.right() >= spilled.world.right() - 1e-6);
+        const MinimapLayout layout = layoutMinimap(stacks, First, MinimapLook {});
+        QVERIFY(within(layout.rect, windowOf(layout, 299).mini));
+        QVERIFY(within(layout.rect, windowOf(layout, 204).mini));
+        QVERIFY(layout.frame.right() >= windowOf(layout, 299).world.right() - 1e-6);
     }
 
-    void everyRowOfAManyRowStackIsFramedWithNoEmptyBandAboveOrBelow()
+    void aTallStackShrinksToFitTheScreenHeight()
     {
-        WorkspaceStack stack = makeStack(First, QPointF(), 6, 2);
-        stack.workspaces[5].windows.append(window(601, QRectF(Gap, Gap, 800, 600)));
-        const QList<WorkspaceStack> stacks {stack};
-        const MinimapLayout layout = layoutMinimap(stacks, First, zoomLimits(stacks, First), MinimapLook {});
-        QVERIFY(within(layout.rect, windowOf(layout, 601).mini));
-        QVERIFY(within(layout.rect, windowOf(layout, 101).mini));
-        const double edge = Gap * 2 * layout.scale * zoomLimits(stacks, First).floor + 1e-6;
-        QVERIFY(windowOf(layout, 101).mini.top() - layout.rect.top() <= edge);
-        QCOMPARE(layout.separators.size(), 5);
-        QVERIFY(layout.separators.last().y1() < layout.rect.bottom());
+        WorkspaceStack stack = makeStack(First, QPointF(), 9, 2);
+        const MinimapLayout layout = layoutMinimap({stack}, First, MinimapLook {0.5, 1.0, Konveyor::Config::MinimapWorkspaces::All});
+        QVERIFY(layout.rect.height() <= stack.workArea.height() - 32 + 1e-6);
+        QVERIFY(layout.rect.top() >= stack.workArea.top() + 16 - 1e-6);
     }
 
-    void outputsKeepTheirRealRelativePosition()
+    void outputsKeepTheirRelativePositionWithoutOverlapping()
     {
         const QList<WorkspaceStack> stacks = twoOutputs();
-        const MinimapLayout layout = layoutMinimap(stacks, First, zoomLimits(stacks, First), MinimapLook {});
-        QVERIFY(windowOf(layout, 101).mini.right() < layout.toMini(stacks.last().geometry).left());
-        QVERIFY(windowOf(layout, 299).mini.left() > layout.toMini(stacks.first().geometry).right());
-        QVERIFY(within(layout.toMini(stacks.last().geometry), windowOf(layout, 299).mini));
+        const MinimapLayout layout = layoutMinimap(stacks, First, MinimapLook {});
+        QVERIFY(windowOf(layout, 299).mini.left() > windowOf(layout, 202).mini.right());
+        double firstRight = 0;
+        for (const MinimapWindow &window : layout.windows) {
+            if (window.output == First) {
+                firstRight = std::max(firstRight, window.mini.right());
+            }
+        }
+        for (const MinimapWindow &window : layout.windows) {
+            if (window.output == Second) {
+                QVERIFY(window.mini.left() > firstRight);
+            }
+        }
     }
 
     void separatorsRunBetweenTheRowsOfTheMiniature()
     {
         const QList<WorkspaceStack> stacks {makeStack(First)};
-        const MinimapLayout layout = layoutMinimap(stacks, First, zoomLimits(stacks, First), MinimapLook {});
+        const MinimapLayout layout = layoutMinimap(stacks, First, MinimapLook {0.2, 1.0, Konveyor::Config::MinimapWorkspaces::All});
         QCOMPARE(layout.separators.size(), stacks.first().workspaces.size() - 1);
         const QLineF &line = layout.separators.first();
         QCOMPARE(line.y1(), line.y2());
         QVERIFY(line.y1() > windowOf(layout, 101).mini.bottom());
         QVERIFY(line.y1() < windowOf(layout, 201).mini.top());
+        QVERIFY(std::abs(layout.rows.at(1).mini.top() - line.y1()) < 1e-6);
     }
 
     void aMissingOutputFailsLoudly()
     {
         const QList<WorkspaceStack> stacks {makeStack(First)};
-        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, layoutMinimap(stacks, Second, zoomLimits(stacks, First), MinimapLook {}));
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, layoutMinimap(stacks, Second, MinimapLook {}));
     }
 
     void theMorphInterpolatesRectsAndFadesTheCopiesOverTheLastFortyPercent()

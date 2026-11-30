@@ -3,6 +3,7 @@
 #include "config/log.h"
 #include "decorations/decorationlayer.h"
 #include "kwin/windowregistry.h"
+#include "layout/overview/hints.h"
 #include "overview/zoomcontroller.h"
 
 #include <effect/effecthandler.h>
@@ -20,6 +21,8 @@ namespace
 {
 
 constexpr double kHintGap = 8;
+constexpr double kRowKeyGap = 6;
+constexpr double kRowKeyScale = 0.85;
 
 QRectF screensOf(const QList<Layout::WorkspaceStack> &stacks)
 {
@@ -93,8 +96,28 @@ StackMinimap::Map StackMinimap::mapOf(
         map.focus = *focus;
         map.radius = radiusOf(*focus);
     }
+    map.keys = rowKeysOf(layout);
     map.bounds = layout.rect.united(hintRect(layout.rect));
+    for (const RowKey &key : std::as_const(map.keys)) {
+        map.bounds = map.bounds.united(key.rect);
+    }
     return map;
+}
+
+QList<StackMinimap::RowKey> StackMinimap::rowKeysOf(const Layout::MinimapLayout &layout) const
+{
+    QList<RowKey> keys;
+    for (const Layout::MinimapRow &row : layout.rows) {
+        const std::optional<QString> shortcut = Layout::workspaceShortcut(host().config().binds, row.row, row.name);
+        if (!shortcut) {
+            continue;
+        }
+        const LabelLook look {{}, *shortcut, QColor(255, 255, 255, 240), kRowKeyScale};
+        const QSizeF size = OverlayArt::labelSize(look);
+        const QPointF at(layout.rect.left() - kRowKeyGap - size.width(), row.mini.center().y() - size.height() / 2);
+        keys.append(RowKey {QRectF(at, size), look});
+    }
+    return keys;
 }
 
 std::optional<StackMinimap::Map> StackMinimap::heldMap(const QList<Layout::WorkspaceStack> &stacks)
@@ -110,8 +133,7 @@ std::optional<StackMinimap::Map> StackMinimap::heldMap(const QList<Layout::Works
     if (outputBlocked(*home)) {
         return std::nullopt;
     }
-    const Layout::ZoomLimits limits = Layout::zoomLimits(stacks, home->output);
-    return mapOf(Layout::layoutMinimap(stacks, home->output, limits, m_look), *home, stacks);
+    return mapOf(Layout::layoutMinimap(stacks, home->output, m_look), *home, stacks);
 }
 
 QHash<Layout::WindowId, QRectF> StackMinimap::overviewRects(const QList<Layout::WorkspaceStack> &stacks, double &t) const

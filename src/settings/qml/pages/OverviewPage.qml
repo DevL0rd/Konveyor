@@ -150,7 +150,7 @@ SettingsPage {
     Card {
         SwitchRow {
             label: "Show a minimap while holding Meta"
-            description: "Hold Meta on its own and a small map of every window appears in the corner. It stays while you press other Meta shortcuts, so switching workspaces updates it live. Click it to open the overview. A quick tap still opens the launcher."
+            description: "Hold Meta and a small map of your windows appears in the corner. It stays while you press other Meta shortcuts, so switching windows or workspaces updates it live, and each workspace names its shortcut. Click it to open the overview. A quick tap still opens the launcher."
             iconName: "view-preview"
             resetPaths: ["minimap/on", "minimap/off"]
             isOn: page.minimap.enabled === true
@@ -160,7 +160,7 @@ SettingsPage {
 
         SliderRow {
             label: "Hold before the minimap shows"
-            description: "How long Meta has to be held on its own. While the desktop peek in Experiments is on, it can't be longer than the peek delay, so the minimap always shows first."
+            description: "How long Meta has to be held. While the desktop peek in Experiments is on, it can't be longer than the peek delay, so the minimap always shows first."
             resetPaths: ["minimap/delay-ms"]
             enabled: page.minimap.enabled === true
             from: 0
@@ -176,7 +176,7 @@ SettingsPage {
 
         SliderRow {
             label: "Minimap size"
-            description: "How tall the minimap is, as a share of the screen's height."
+            description: "How large the windows are in the minimap, as a share of their real size."
             resetPaths: ["minimap/size"]
             enabled: page.minimap.enabled === true
             from: 5
@@ -188,6 +188,41 @@ SettingsPage {
             value: page.minimap.size * 100
             onEdited: value => SettingsStore.setValue("minimap/size", [page.fraction(value / 100)])
             onHoveredChanged: page.emphasis = hovered ? "minimap" : ""
+        }
+
+        SliderRow {
+            label: "Minimap width"
+            description: "How wide the minimap may grow, as a share of the screen's width. Past this it shrinks the windows so every one still fits."
+            resetPaths: ["minimap/max-width"]
+            enabled: page.minimap.enabled === true
+            from: 10
+            to: 100
+            stepSize: 1
+            unit: "%"
+            lowLabel: "Narrow"
+            highLabel: "Wide"
+            value: page.minimap["max-width"] * 100
+            onEdited: value => SettingsStore.setValue("minimap/max-width", [page.fraction(value / 100)])
+            onHoveredChanged: page.emphasis = hovered ? "minimap" : ""
+        }
+
+        SettingRow {
+            label: "Workspaces in the minimap"
+            description: "Only the current workspace of each screen, the current one with the ones above and below, or every workspace."
+            iconName: "view-list-details"
+            resetPaths: ["minimap/workspaces"]
+            enabled: page.minimap.enabled === true
+            onHoveredChanged: page.emphasis = hovered ? "minimap" : ""
+
+            Segmented {
+                currentValue: page.minimap.workspaces
+                options: [
+                    { value: "current", label: "Current" },
+                    { value: "adjacent", label: "Nearby" },
+                    { value: "all", label: "All" }
+                ]
+                onChosen: value => SettingsStore.setValue("minimap/workspaces", [value])
+            }
         }
 
         SettingRow {

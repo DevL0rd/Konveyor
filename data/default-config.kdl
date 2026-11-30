@@ -161,15 +161,19 @@ overview {
     offscreen-indicators true
 }
 
-// Hold Meta on its own for delay-ms and a miniature of the whole desktop shows in the
-// bottom right of each screen; click it to expand it into the overview. It does not
-// show over a fullscreen window. While peek-desktop is on, delay-ms must not exceed its delay-ms
-// below. size is the fraction of the screen height (0.05 to 0.5), windows is "live"
-// or "outlines", and shortcut-hint names the overview shortcut under it.
+// Hold Meta for delay-ms and a miniature of your windows shows in the bottom right of
+// the focused screen; shortcuts pressed meanwhile still work and it follows them. Click
+// it to expand it into the overview. It does not show over a fullscreen window. While
+// peek-desktop is on, delay-ms must not exceed its delay-ms below. size is the window
+// scale (0.05 to 0.5); it grows up to max-width of the screen width (0.1 to 1) before
+// shrinking. workspaces is "current", "adjacent" or "all". windows is "live" or
+// "outlines", and shortcut-hint names the overview shortcut above it.
 minimap {
     on
     delay-ms 200
     size 0.2
+    max-width 0.3
+    workspaces "current"
     windows "live"
     shortcut-hint true
 }

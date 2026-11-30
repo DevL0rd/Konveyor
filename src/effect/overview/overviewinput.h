@@ -11,6 +11,7 @@
 #include <QPointF>
 #include <QPointer>
 #include <QSet>
+#include <QTimer>
 
 #include <functional>
 #include <optional>
@@ -45,6 +46,7 @@ public:
     void select(Layout::WindowId id) override;
     std::optional<Layout::WindowId> selection() const override { return m_selected; }
     std::optional<RowReorder> reorder() const override { return m_reorder; }
+    std::optional<OverviewHints> hints() const override { return m_hints; }
 
     bool key(KWin::KeyboardKeyEvent *event) override;
     bool axis(const KWin::PointerAxisEvent &event) override;
@@ -132,6 +134,17 @@ private:
     void panByChevron(const OverviewHit &hit);
     double revealMargin() const;
 
+    void startHints();
+    bool trackMeta(const KWin::KeyboardKeyEvent &event);
+    void syncMeta();
+    void metaHeld(bool held);
+    void showHints();
+    void dropHints();
+    QHash<Layout::WindowId, QString> assignHints() const;
+    bool hintKey(const KWin::KeyboardKeyEvent &event);
+    void landOnHint(Layout::WindowId id);
+    std::optional<Layout::ReturnWorkspace> workspaceOf(const Config::Action &action) const;
+
     void touchPanTo(Touch &touch, const QPointF &position);
     void dropTouch();
 
@@ -146,6 +159,11 @@ private:
     QHash<quint32, bool> m_keys;
     QSet<qint32> m_touches;
     std::optional<Touch> m_touch;
+    QTimer m_hintTimer;
+    QHash<Layout::WindowId, QString> m_codes;
+    QString m_typed;
+    std::optional<OverviewHints> m_hints;
+    bool m_metaHeld = false;
     bool m_enabled = false;
     bool m_wasShown = false;
     bool m_fingerPanning = false;

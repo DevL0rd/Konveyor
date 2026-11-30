@@ -32,6 +32,8 @@ public:
         Config::BindTrigger trigger, Config::BindModifiers modifiers, Config::MouseButton button, Config::ScrollDirection direction);
     bool triggerKeyPosition(quint32 keycode, Config::BindModifiers modifiers, bool repeat, xkb_keymap *keymap, xkb_layout_index_t layout);
     bool togglesOverview(quint32 keycode, Config::BindModifiers modifiers, xkb_keymap *keymap, xkb_layout_index_t layout) const;
+    std::optional<Config::Action> keyAction(
+        quint32 keycode, Config::BindModifiers modifiers, xkb_keymap *keymap, xkb_layout_index_t layout) const;
 
 private:
     static QString actionName(const Config::Bind &bind);

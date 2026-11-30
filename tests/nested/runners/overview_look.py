@@ -23,7 +23,7 @@ RING_RADIUS = 10
 CHEVRON_ZONE = 56
 CHEVRON_MARGIN = 24
 SEPARATOR_BAND = 3
-LABEL_ZONE = (120, 24)
+LABEL_BAND = 24
 STATE = {}
 
 
@@ -150,7 +150,7 @@ def skip_separators(skip, result, name, screen):
     for y in separator_rows(result, name):
         if top <= y < top + height:
             skip[max(int(y) - SEPARATOR_BAND, top) : int(y) + SEPARATOR_BAND + 1, left : left + width] = True
-            skip[max(int(y) - LABEL_ZONE[1], top) : int(y) + LABEL_ZONE[1], left : left + LABEL_ZONE[0]] = True
+            skip[max(int(y) - LABEL_BAND, top) : int(y) + LABEL_BAND, left : left + width] = True
 
 
 def wallpaper_only(checks, array, result, label, dim):
@@ -174,9 +174,12 @@ def separators_drawn(checks, array, result):
         for y in separator_rows(result, name):
             if not screen[1] + 4 <= y < screen[1] + screen[3] - 4:
                 continue
-            x = int(screen[0] + screen[2] - 8)
-            line = [abs(array[int(y) + dy, x] - expected[int(y) + dy, x]).max() for dy in (-1, 0, 1)]
+            x = int(screen[0] + screen[2] / 2)
+            line = [abs(array[int(y) + dy, x] - expected[int(y) + dy, x]).max() for dy in (-1, 0, 1, 2)]
             checks.expect(max(line) > 12, f"{name}: the workspace separator line is drawn at y {y:.0f}")
+            edge = int(screen[0] + screen[2] - 4)
+            faded = [abs(array[int(y) + dy, edge] - expected[int(y) + dy, edge]).max() for dy in (-1, 0, 1, 2)]
+            checks.expect(max(faded) <= 12, f"{name}: the separator fades out before the screen edge at y {y:.0f}")
 
 
 def chevrons(checks, array, result, dim):

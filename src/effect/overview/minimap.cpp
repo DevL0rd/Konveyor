@@ -76,6 +76,8 @@ StackMinimap::~StackMinimap() = default;
 void StackMinimap::apply(const Config::Config &config)
 {
     m_look.size = config.minimap.size;
+    m_look.maxWidth = config.minimap.maxWidth;
+    m_look.workspaces = config.minimap.workspaces;
     m_windows = config.minimap.windows;
     m_dim = config.overview.backdropDim;
     m_showHint = config.minimap.shortcutHint;
@@ -138,6 +140,7 @@ void StackMinimap::teardown(bool compositorQuitting)
     m_hooks.releaseAll();
     m_painter.release();
     m_hint.release();
+    m_art.release();
 }
 
 void StackMinimap::setHeld(bool held)

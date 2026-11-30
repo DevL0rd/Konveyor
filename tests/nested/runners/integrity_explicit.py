@@ -3,9 +3,9 @@ import overview_state as state
 from fakepointer import Held, click, keys, move, wheel
 from integrity_support import LEFT_BUTTON, blobs, centre, index_of, restore, same_as_plain, unchanged
 from keycodes import KEY_CODES
-from kwinsession import activate, konveyor_action
+from kwinsession import activate, konveyor_action, konveyor_windows, wait_for
 
-LABEL_INSET = 24
+LABEL_EDGE = 12 + 48 * 1.35
 
 
 def landing_on_another_row(checks):
@@ -95,7 +95,8 @@ def separator_label_point(upper, lower):
     rects = blobs()
     y = round((rects[upper][1] + rects[upper][3] + rects[lower][1]) / 2)
     screen = next(geometry for geometry in kit.outputs().values() if geometry[0] <= rects[upper][0] < geometry[0] + geometry[2])
-    return round(screen[0] + LABEL_INSET + 6), y
+    content = min(rect[0] for rect in rects.values() if rect is not None and screen[0] <= rect[0] < screen[0] + screen[2])
+    return round(max(screen[0] + LABEL_EDGE + 10, content - 34)), y
 
 
 def drag_label(destination, cancel):
@@ -132,3 +133,72 @@ def reorder_a_row(checks):
     first = next(entry["id"] for entry in kit.workspaces() if entry["idx"] == 1 and entry["output"] == before["windows"]["D"]["output"])
     checks.expect(first == moved, f"the dragged workspace is now first on its output ({before['order']} -> {after['order']})")
     move(*kit.CENTER)
+
+
+def held_hints(pointer):
+    pointer.send((kit.SUPER, 1))
+    shown = wait_for(lambda: kit.status()["hints_shown"], 5)
+    return shown, kit.status()["hints"]
+
+
+def hint_a_window(checks):
+    target = str(index_of("D"))
+    ids = {window["title"]: str(window["id"]) for window in konveyor_windows()}
+
+    def plain():
+        konveyor_action("focus-workspace", target)
+        kit.quiet()
+        activate("D")
+
+    def run():
+        kit.open_overview()
+        move(*kit.CENTER)
+        with Held() as pointer:
+            shown, hints = held_hints(pointer)
+            checks.expect(shown, "holding Meta in the overview shows the key hints")
+            code = hints.get(ids["D"], "")
+            checks.expect(bool(code), f"D has a key hint ({hints})")
+            for letter in code:
+                pointer.send((KEY_CODES[letter.upper()], 1), (KEY_CODES[letter.upper()], 0))
+            pointer.send((kit.SUPER, 0))
+        kit.settle_overview(False)
+
+    before, after = same_as_plain(checks, "a window's key hint does exactly what switching to its workspace and activating it does", plain, run)
+    checks.expect(after["focus"] == "D" and kit.workspace_of("D") in after["active"], f"D is focused in its workspace ({after['focus']})")
+    restore()
+
+
+def hint_a_workspace(checks):
+    target = index_of("D")
+
+    def plain():
+        konveyor_action("focus-workspace", str(target))
+
+    def run():
+        kit.open_overview()
+        move(*kit.CENTER)
+        with Held() as pointer:
+            shown, _ = held_hints(pointer)
+            checks.expect(shown, "holding Meta in the overview shows the key hints")
+            pointer.send((KEY_CODES[str(target)], 1), (KEY_CODES[str(target)], 0))
+            pointer.send((kit.SUPER, 0))
+        kit.settle_overview(False)
+
+    before, after = same_as_plain(checks, "a workspace's shortcut in the overview does exactly what that shortcut does", plain, run)
+    checks.expect(kit.workspace_of("D") in after["active"] and before["active"] != after["active"], f"it landed in D's workspace ({before['active']} -> {after['active']})")
+    restore()
+
+
+def hints_released(checks):
+    def run():
+        kit.open_overview()
+        move(*kit.CENTER)
+        with Held() as pointer:
+            shown, _ = held_hints(pointer)
+            checks.expect(shown, "holding Meta in the overview shows the key hints")
+            pointer.send((kit.SUPER, 0))
+        checks.expect(wait_for(lambda: not kit.status()["hints_shown"], 5), "releasing Meta hides the hints")
+        checks.expect(kit.overview_open(), "releasing Meta takes no action")
+        keys((KEY_CODES["Escape"], 1), (KEY_CODES["Escape"], 0))
+
+    unchanged(checks, "Meta held and released in the overview", run)

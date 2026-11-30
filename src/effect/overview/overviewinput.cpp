@@ -23,7 +23,9 @@ OverviewInteraction::OverviewInteraction(OverviewHost &host, const Layout::ZoomM
     , m_controls(std::move(controls))
     , m_hits(host, zoom)
     , m_pointer(host.effect, *this)
-{ }
+{
+    startHints();
+}
 
 OverviewInteraction::~OverviewInteraction() = default;
 
@@ -51,6 +53,7 @@ void OverviewInteraction::prePaintScreen()
         return;
     }
     m_wasShown = shown;
+    syncMeta();
     if (shown) {
         if (!m_selected) {
             setSelection(host().readEngine().focusedWindow());
@@ -134,6 +137,7 @@ void OverviewInteraction::leave()
     }
     m_follow.reset();
     m_pointer.release();
+    dropHints();
 }
 
 double OverviewInteraction::revealMargin() const

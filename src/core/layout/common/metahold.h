@@ -51,9 +51,12 @@ private:
         AwaitingDrop
     };
 
+    MetaHoldStep cancelPeek();
+
     MetaHoldOptions m_options;
     Phase m_phase = Phase::Idle;
     bool m_minimapStagePassed = false;
+    bool m_peekCancelled = false;
 };
 
 }

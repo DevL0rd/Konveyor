@@ -106,6 +106,7 @@ void OverviewSystem::prePaintScreen(KWin::ScreenPrePaintData &data)
     m_input->prePaintScreen();
     m_renderer->setSelection(m_input->selection());
     m_renderer->setReorder(m_input->reorder());
+    m_renderer->setHints(m_input->hints());
     m_transitions->prePaintScreen(data, m_zoomTime);
     m_renderer->prePaintScreen(data, m_zoomTime);
     m_minimap->prePaintScreen(data, m_zoomTime);
@@ -272,7 +273,16 @@ void OverviewSystem::touchCancel()
 
 QJsonDocument OverviewSystem::status() const
 {
+    QJsonObject hints;
+    const std::optional<OverviewHints> shown = m_input->hints();
+    if (shown) {
+        for (auto entry = shown->windows.cbegin(); entry != shown->windows.cend(); ++entry) {
+            hints.insert(QString::number(entry.key()), entry.value());
+        }
+    }
     return QJsonDocument(QJsonObject {
+        {QStringLiteral("hints_shown"), shown.has_value()},
+        {QStringLiteral("hints"), hints},
         {QStringLiteral("enabled"), m_host.config().overview.enabled},
         {QStringLiteral("kde_zoom"), kdeZoomUsable()},
         {QStringLiteral("kde_overview"), KWin::effects->findEffect(QStringLiteral("overview")) != nullptr},

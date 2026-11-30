@@ -19,11 +19,20 @@ enum class MinimapWindows
     Outlines
 };
 
+enum class MinimapWorkspaces
+{
+    Current,
+    Adjacent,
+    All
+};
+
 struct Minimap
 {
     bool enabled = true;
     int delayMs = 200;
     double size = 0.2;
+    double maxWidth = 0.3;
+    MinimapWorkspaces workspaces = MinimapWorkspaces::Current;
     MinimapWindows windows = MinimapWindows::Live;
     bool shortcutHint = true;
     bool operator==(const Minimap &) const = default;

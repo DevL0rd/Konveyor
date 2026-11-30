@@ -147,6 +147,9 @@ void TestSettingsControlsOverviewQml::controls_data()
     addControl(
         "minimap delay", {"OverviewPage", "Hold before the minimap shows", "edited", "[150.4]", "minimap/delay-ms", R"({"args":[150]})"});
     addControl("minimap size", {"OverviewPage", "Minimap size", "edited", "[33.4]", "minimap/size", R"({"args":[0.33]})"});
+    addControl("minimap width", {"OverviewPage", "Minimap width", "edited", "[45.4]", "minimap/max-width", R"({"args":[0.45]})"});
+    addControl("minimap workspaces",
+        {"OverviewPage", "Workspaces in the minimap", "chosen", R"(["all"])", "minimap/workspaces", R"({"args":["all"]})"});
     addControl("minimap outlines",
         {"OverviewPage", "Windows in the minimap", "chosen", R"(["outlines"])", "minimap/windows", R"({"args":["outlines"]})"});
     addControl("minimap hint off",

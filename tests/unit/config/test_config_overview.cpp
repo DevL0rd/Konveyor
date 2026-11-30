@@ -64,6 +64,8 @@ void TestConfigOverview::defaults()
     QCOMPARE(config.zoom, Zoom {});
     QCOMPARE(config.overview.backdropDim, 0.2);
     QCOMPARE(config.minimap.delayMs, 200);
+    QCOMPARE(config.minimap.maxWidth, 0.3);
+    QCOMPARE(config.minimap.workspaces, MinimapWorkspaces::Current);
     QCOMPARE(config.gestures.touchpad.pinch, PinchAction::Zoom);
     QCOMPARE(config.gestures.touchscreen.pinch, PinchAction::Zoom);
     QCOMPARE(config.layout.focusRingTransition, FocusRingTransition::Ride);
@@ -135,8 +137,12 @@ void TestConfigOverview::zoomRanges()
 
 void TestConfigOverview::minimapKeys()
 {
-    const Config config = parsed(QStringLiteral("minimap {\n delay-ms 150\n size 0.3\n windows \"outlines\"\n shortcut-hint false\n}\n"));
-    QCOMPARE(config.minimap, (Minimap {true, 150, 0.3, MinimapWindows::Outlines, false}));
+    const Config config = parsed(QStringLiteral(
+        "minimap {\n delay-ms 150\n size 0.3\n max-width 0.5\n workspaces \"all\"\n windows \"outlines\"\n shortcut-hint false\n}\n"));
+    QCOMPARE(config.minimap, (Minimap {true, 150, 0.3, 0.5, MinimapWorkspaces::All, MinimapWindows::Outlines, false}));
+    QCOMPARE(parsed(QStringLiteral("minimap { workspaces \"adjacent\"; }\n")).minimap.workspaces, MinimapWorkspaces::Adjacent);
+    QCOMPARE(parsed(QStringLiteral("minimap { workspaces \"current\"; }\n")).minimap.workspaces, MinimapWorkspaces::Current);
+    QVERIFY(mustFail(QStringLiteral("minimap {\n workspaces \"some\"\n}\n")).message.length() > 0);
     QVERIFY(!parsed(QStringLiteral("minimap { off; }\n")).minimap.enabled);
     QVERIFY(parsed(QStringLiteral("minimap { windows \"live\"; }\n")).minimap.enabled);
     QVERIFY(mustFail(QStringLiteral("minimap {\n on\n off\n}\n")).message.contains(QStringLiteral("cannot use both")));
@@ -155,6 +161,10 @@ void TestConfigOverview::minimapRanges_data()
     QTest::newRow("size high edge") << "size" << "0.5" << true;
     QTest::newRow("size below") << "size" << "0.04" << false;
     QTest::newRow("size above") << "size" << "0.6" << false;
+    QTest::newRow("max width low edge") << "max-width" << "0.1" << true;
+    QTest::newRow("max width high edge") << "max-width" << "1" << true;
+    QTest::newRow("max width below") << "max-width" << "0.05" << false;
+    QTest::newRow("max width above") << "max-width" << "1.2" << false;
 }
 
 void TestConfigOverview::minimapRanges()

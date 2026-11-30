@@ -4,9 +4,10 @@
 #include "layout/overview/canvas.h"
 #include "layout/overview/zoommodel.h"
 #include "overview/damagehooks.h"
+#include "overview/overlayart.h"
 #include "overview/overlaypainter.h"
+#include "overview/overviewhit.h"
 #include "overview/overviewsystem.h"
-#include "overview/textpill.h"
 #include "overview/visibilityholds.h"
 #include "overview/zoomtrace.h"
 
@@ -39,6 +40,7 @@ public:
     void paintOverlay(const OverlayTarget &target) override;
     void setSelection(std::optional<Layout::WindowId> window) override { m_selection = window; }
     void setReorder(const std::optional<RowReorder> &reorder) override { m_reorder = reorder; }
+    void setHints(const std::optional<OverviewHints> &hints) override;
     VisibilityHolds *holds() override { return &m_holds; }
     QString setTrace(bool on) override;
     QJsonDocument trace() const override;
@@ -77,7 +79,10 @@ private:
     bool placeTransformed(WindowPaint &paint, const Placement &placement);
     bool placeFaded(WindowPaint &paint, double t);
     void paintSeparators(const OverlayTarget &target, const Pass &pass, const RingLook &ring);
-    void paintLabel(const OverlayTarget &target, const Layout::WorkspaceStack &stack, int row, double y, double opacity);
+    void paintLine(const OverlayTarget &target, const SeparatorGeometry &geometry, const QRectF &label, const RingLook &ring, double t);
+    QRectF paintLabel(
+        const OverlayTarget &target, const Layout::WorkspaceStack &stack, int row, const SeparatorGeometry &geometry, double t);
+    void paintBadges(const OverlayTarget &target, const Pass &pass, const RingLook &ring);
     void paintDropHint(const OverlayTarget &target, const Pass &pass, const RingLook &ring);
     void paintSelection(const OverlayTarget &target, const Pass &pass, const RingLook &ring);
     void paintChevrons(const OverlayTarget &target, const Pass &pass);
@@ -96,7 +101,8 @@ private:
     QHash<KWin::EffectWindow *, QString> m_backdrops;
     std::optional<Layout::WindowId> m_selection;
     std::optional<RowReorder> m_reorder;
-    std::map<QString, std::unique_ptr<TextPill>> m_labels;
+    std::optional<OverviewHints> m_hints;
+    OverlayArt m_art;
     bool m_engaged = false;
 };
 

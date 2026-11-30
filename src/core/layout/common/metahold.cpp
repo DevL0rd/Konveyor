@@ -15,7 +15,7 @@ std::optional<Anim::Duration> MetaHold::nextDelay() const
         }
         return m_options.peekDelay;
     }
-    if (m_phase == Phase::Shown && m_options.peekDelay) {
+    if (m_phase == Phase::Shown && m_options.peekDelay && !m_peekCancelled) {
         const Anim::Duration shown = m_options.minimapDelay.value_or(Anim::Duration::zero());
         return std::max(Anim::Duration::zero(), *m_options.peekDelay - shown);
     }
@@ -28,23 +28,32 @@ MetaHoldStep MetaHold::metaPressed(bool alone)
         m_phase = Phase::Peeking;
         return {.showMinimap = m_options.minimapDelay.has_value()};
     }
-    if (m_phase == Phase::Idle && alone && (m_options.minimapDelay || m_options.peekDelay)) {
+    if (m_phase == Phase::Idle && (m_options.minimapDelay || (alone && m_options.peekDelay))) {
         m_phase = Phase::Armed;
         m_minimapStagePassed = false;
+        m_peekCancelled = !alone;
         return {.arm = true};
     }
     if (m_phase == Phase::Armed && !alone) {
-        m_phase = Phase::Idle;
-        return {.disarm = true};
+        return cancelPeek();
     }
     return {};
+}
+
+MetaHoldStep MetaHold::cancelPeek()
+{
+    m_peekCancelled = true;
+    if (m_options.minimapDelay) {
+        return {};
+    }
+    m_phase = Phase::Idle;
+    return {.disarm = true};
 }
 
 MetaHoldStep MetaHold::otherKeyPressed()
 {
     if (m_phase == Phase::Armed) {
-        m_phase = Phase::Idle;
-        return {.disarm = true};
+        return cancelPeek();
     }
     if (m_phase == Phase::Peeking) {
         m_phase = m_options.minimapDelay ? Phase::Shown : Phase::Idle;
@@ -58,8 +67,7 @@ MetaHoldStep MetaHold::pointerUsed()
     if (m_phase != Phase::Armed) {
         return {};
     }
-    m_phase = Phase::Idle;
-    return {.disarm = true};
+    return cancelPeek();
 }
 
 MetaHoldStep MetaHold::delayPassed(bool allowed)

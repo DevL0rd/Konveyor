@@ -164,6 +164,19 @@ bool ShortcutManager::togglesOverview(quint32 keycode, Config::BindModifiers mod
     });
 }
 
+std::optional<Config::Action> ShortcutManager::keyAction(
+    quint32 keycode, Config::BindModifiers modifiers, xkb_keymap *keymap, xkb_layout_index_t layout) const
+{
+    const auto found = std::ranges::find_if(m_binds, [&](const Config::Bind &bind) {
+        return bind.trigger == Config::BindTrigger::Key && bind.resolvedModifiers == modifiers
+            && (keyMatches(bind, keycode, keymap, layout) || typedKeycode(bind, keymap, layout) == keycode);
+    });
+    if (found == m_binds.cend()) {
+        return std::nullopt;
+    }
+    return found->action;
+}
+
 bool ShortcutManager::registersWithKde(const Config::Bind &bind)
 {
     const Config::BindModifiers levels = Config::BindModifier::IsoLevel3Shift | Config::BindModifier::IsoLevel5Shift;

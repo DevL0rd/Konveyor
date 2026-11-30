@@ -8,6 +8,7 @@
 #include <effect/effectwindow.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace Konveyor
 {
@@ -22,7 +23,8 @@ constexpr double kShadowFeather = 24;
 constexpr double kWindowFillAlpha = 0.12;
 constexpr double kWindowOutlineWidth = 1.5;
 constexpr double kRingWidth = 1.5;
-constexpr double kSeparatorAlpha = 0.3;
+constexpr double kSeparatorAlpha = 0.5;
+constexpr double kSeparatorShadowAlpha = 0.3;
 
 Config::CornerRadius scaled(const Config::CornerRadius &radius, double scale, double grow = 0)
 {
@@ -79,6 +81,7 @@ void StackMinimap::draw(const OverlayTarget &target, const Map &map, bool onHost
         drawRing(target, map, look);
     }
     drawHint(target, map);
+    drawRowKeys(target, map);
 }
 
 KWin::EffectWindow *StackMinimap::desktopOf(const QString &output)
@@ -120,9 +123,33 @@ void StackMinimap::drawSeparators(const OverlayTarget &target, const Map &map)
     if (map.expanding) {
         return;
     }
-    for (const QLineF &line : map.layout.separators) {
-        const QRectF rect(QPointF(line.x1(), line.y1() - 0.5), QPointF(line.x2(), line.y2() + 0.5));
-        m_painter.shape(target, {rect, {}, 0, 1, QColor(Qt::white), kSeparatorAlpha, map.layout.rect});
+    QColor light(Qt::white);
+    light.setAlphaF(kSeparatorAlpha);
+    KWin::GLTexture *line = m_art.line(light);
+    KWin::GLTexture *shadow = m_art.line(QColor(0, 0, 0, static_cast<int>(kSeparatorShadowAlpha * 255)));
+    if (!line || !shadow) {
+        return;
+    }
+    const double scale = target.viewport.scale();
+    const double width = 1.0;
+    for (const QLineF &segment : map.layout.separators) {
+        const double top = std::round((segment.y1() - width / 2) * scale) / scale;
+        const QRectF rect(QPointF(segment.x1(), top), QPointF(segment.x2(), top + width));
+        m_painter.texture(target, *shadow, {rect.translated(0, width), QRectF(0, 0, 1, 1), {}, 1, 1});
+        m_painter.texture(target, *line, {rect, QRectF(0, 0, 1, 1), {}, 1, 1});
+    }
+}
+
+void StackMinimap::drawRowKeys(const OverlayTarget &target, const Map &map)
+{
+    const double opacity = 1.0 - map.t;
+    if (opacity <= 0.0) {
+        return;
+    }
+    for (const RowKey &key : map.keys) {
+        if (KWin::GLTexture *texture = m_art.label(key.look, target.viewport.scale())) {
+            m_painter.texture(target, *texture, {key.rect, QRectF(0, 0, 1, 1), {}, 1, opacity});
+        }
     }
 }
 

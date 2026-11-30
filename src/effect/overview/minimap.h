@@ -5,6 +5,7 @@
 #include "layout/overview/zoommodel.h"
 #include "overview/damagehooks.h"
 #include "overview/minimappointerfilter.h"
+#include "overview/overlayart.h"
 #include "overview/overlaypainter.h"
 #include "overview/overviewsystem.h"
 #include "overview/textpill.h"
@@ -54,6 +55,12 @@ private:
         bool operator==(const Copy &) const = default;
     };
 
+    struct RowKey
+    {
+        QRectF rect;
+        LabelLook look;
+    };
+
     struct Map
     {
         Layout::MinimapLayout layout;
@@ -63,6 +70,7 @@ private:
         std::optional<Layout::WindowId> focus;
         QHash<QString, int> activeRows;
         QList<Copy> copies;
+        QList<RowKey> keys;
         double t = 0;
         bool expanding = false;
         QRectF bounds;
@@ -108,6 +116,8 @@ private:
     void drawCopies(const OverlayTarget &target, const Map &map, const Look &look);
     void drawRing(const OverlayTarget &target, const Map &map, const Look &look);
     void drawHint(const OverlayTarget &target, const Map &map);
+    void drawRowKeys(const OverlayTarget &target, const Map &map);
+    QList<RowKey> rowKeysOf(const Layout::MinimapLayout &layout) const;
     KWin::EffectWindow *desktopOf(const QString &output);
     QColor colorOf(const Config::Paint &paint) const;
 
@@ -128,6 +138,7 @@ private:
     DamageHooks m_hooks;
     OverlayPainter m_painter;
     TextPill m_hint;
+    OverlayArt m_art;
     QString m_hintText;
     std::optional<Map> m_map;
     std::optional<Layout::MinimapLayout> m_expand;

@@ -109,6 +109,8 @@ private:
     void requestOverview(Layout::OverviewRequest request);
     bool overviewShown() const;
     bool togglesOverview(const KWin::KeyboardKeyEvent &event) const;
+    bool hintKeyTaken(QChar letter) const;
+    std::optional<Config::Action> keyAction(const KWin::KeyboardKeyEvent &event) const;
     void startOverview();
     void connectOverviewLifecycle();
     void followActiveWindow();

@@ -13,7 +13,17 @@ import virtualtouchpad as touchpad
 from checks import Checks
 from fakepointer import Held, click, keys, move, tap, wheel
 from keycodes import KEY_CODES, MODIFIER_CODES
-from integrity_explicit import click_a_window, drag_a_window, drag_cancelled, landing_on_another_row, reorder_a_row, reorder_cancelled
+from integrity_explicit import (
+    click_a_window,
+    drag_a_window,
+    drag_cancelled,
+    hint_a_window,
+    hint_a_workspace,
+    hints_released,
+    landing_on_another_row,
+    reorder_a_row,
+    reorder_cancelled,
+)
 from integrity_support import LEFT_BUTTON, centre, empty_on_row, like_plain, run_actions, unchanged
 from kwinsession import activate, konveyor_action, qdbus
 
@@ -176,7 +186,7 @@ def shortcuts_inside(checks):
         for modifiers, dx, dy in (((kit.SUPER,), 0, 15), ((kit.SUPER,), 0, -15), ((kit.SUPER, CTRL, ALT), 0, 15), ((kit.SUPER, CTRL, ALT), 0, -15), ((kit.SUPER, CTRL), 15, 0), ((kit.SUPER, SHIFT), 0, 15)):
             wheel(dx, dy, modifiers)
             kit.quiet()
-        for modifiers, key in (((kit.SUPER,), "Page_Down"), ((kit.SUPER, CTRL), "Page_Down"), ((kit.SUPER, SHIFT), "Page_Down"), ((kit.SUPER,), "Left"), ((kit.SUPER,), "R"), ((kit.SUPER,), "2"), ((kit.SUPER, CTRL), "Right")):
+        for modifiers, key in (((kit.SUPER,), "Page_Down"), ((kit.SUPER, CTRL), "Page_Down"), ((kit.SUPER, SHIFT), "Page_Down"), ((kit.SUPER,), "Left"), ((kit.SUPER,), "R"), ((kit.SUPER, CTRL), "Right")):
             tap(modifiers, KEY_CODES[key])
             kit.quiet()
         checks.expect(kit.overview_open(), "modified scrolls and Konveyor key binds keep the overview open")
@@ -280,6 +290,9 @@ if __name__ == "__main__":
         switches_after_use,
         landing_on_another_row,
         click_a_window,
+        hint_a_window,
+        hint_a_workspace,
+        hints_released,
         drag_cancelled,
         reorder_cancelled,
         drag_a_window,

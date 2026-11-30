@@ -29,6 +29,16 @@ enum class HitKind
     Canvas
 };
 
+struct SeparatorGeometry
+{
+    double y = 0;
+    double edge = 0;
+    double left = 0;
+    double right = 0;
+    QRectF label;
+    double k = 1;
+};
+
 struct CanvasPick
 {
     Layout::WorkspaceStack stack;
@@ -56,7 +66,7 @@ public:
     static QRectF chevronRect(const Layout::WorkspaceStack &stack, Layout::EdgeSide side);
     static QString separatorText(const Layout::StackWorkspace &workspace);
     static double separatorScreenY(const Layout::WorkspaceStack &stack, const Layout::CanvasView &view, int row);
-    static QRectF separatorLabelRect(const Layout::WorkspaceStack &stack, int row, double y);
+    static SeparatorGeometry separatorGeometry(const Layout::WorkspaceStack &stack, const Layout::CanvasView &view, int row, double y);
 
     std::optional<CanvasPick> pickAt(const QPointF &global) const;
     std::optional<CanvasPick> pickOf(const QString &output) const;

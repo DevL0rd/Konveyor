@@ -52,6 +52,25 @@ bool KonveyorEffect::togglesOverview(const KWin::KeyboardKeyEvent &event) const
         || d->overview->magnifier().kdeOverviewKey(QKeyCombination(event.modifiersRelevantForGlobalShortcuts, event.key));
 }
 
+bool KonveyorEffect::hintKeyTaken(QChar letter) const
+{
+    static const QStringList guarded {QStringLiteral("toggle-overview"), QStringLiteral("open-overview"), QStringLiteral("close-overview"),
+        QStringLiteral("focus-workspace")};
+    const bool bound = std::ranges::any_of(d->shortcuts.binds(), [letter](const Config::Bind &bind) {
+        return bind.trigger == Config::BindTrigger::Key && bind.resolvedModifiers == Config::BindModifiers(Config::BindModifier::Super)
+            && bind.keysym == letter.unicode() && guarded.contains(bind.action.name);
+    });
+    const Qt::Key key = static_cast<Qt::Key>(Qt::Key_A + (letter.unicode() - u'a'));
+    return bound || d->overview->magnifier().kdeOverviewKey(QKeyCombination(Qt::MetaModifier, key));
+}
+
+std::optional<Config::Action> KonveyorEffect::keyAction(const KWin::KeyboardKeyEvent &event) const
+{
+    const KWin::Xkb *xkb = KWin::input()->keyboard()->xkb();
+    return d->shortcuts.keyAction(
+        event.nativeScanCode + 8, bindModifiersOf(event.modifiersRelevantForGlobalShortcuts), xkb->keymap(), xkb->currentLayout());
+}
+
 void KonveyorEffect::startOverview()
 {
     d->overview = std::make_unique<OverviewSystem>(OverviewHost {
@@ -65,6 +84,8 @@ void KonveyorEffect::startOverview()
         [this] { scheduleFlush(); },
         [this] { minimapClicked(); },
         [this](const KWin::KeyboardKeyEvent &event) { return togglesOverview(event); },
+        [this](QChar letter) { return hintKeyTaken(letter); },
+        [this](const KWin::KeyboardKeyEvent &event) { return keyAction(event); },
     });
     d->input->setOverviewKeys([this](KWin::KeyboardKeyEvent *event) { return d->overview->key(event); });
     d->gestureInput->setObserver(d->overview.get());

@@ -49,6 +49,12 @@ void decodeMinimap(LoadContext &context, const Kdl::Node &node, Minimap &minimap
         context.minimapDelayAt = child.location;
     });
     table.insert(QStringLiteral("size"), [&minimap](const Kdl::Node &child) { minimap.size = boundedFraction(child, 0.05, 0.5); });
+    table.insert(QStringLiteral("max-width"), [&minimap](const Kdl::Node &child) { minimap.maxWidth = boundedFraction(child, 0.1, 1.0); });
+    table.insert(QStringLiteral("workspaces"), [&minimap](const Kdl::Node &child) {
+        static const MinimapWorkspaces choices[] = {MinimapWorkspaces::Current, MinimapWorkspaces::Adjacent, MinimapWorkspaces::All};
+        minimap.workspaces
+            = choices[keywordArgument(child, {QStringLiteral("current"), QStringLiteral("adjacent"), QStringLiteral("all")})];
+    });
     table.insert(QStringLiteral("windows"), [&minimap](const Kdl::Node &child) {
         minimap.windows = keywordArgument(child, {QStringLiteral("live"), QStringLiteral("outlines")}) == 0 ? MinimapWindows::Live
                                                                                                             : MinimapWindows::Outlines;

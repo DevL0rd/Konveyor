@@ -292,7 +292,7 @@ monitor-profile "portrait" {
 
 ## Overview and minimap
 
-`overview` is the whole desktop zoomed out over one wallpaper: every window of every workspace on every monitor at its real place and size, workspaces as rows one window gap apart, with no boxes or frames around them. It is one continuous zoom: opening it with <kbd>Meta</kbd>+<kbd>W</kbd> (the shipped `Mod+W { toggle-overview; }` bind), a hot corner, a tap, KDE's own Overview screen edge or touchpad swipe, or the Overview action of a Plasma widget zooms out smoothly, and zooming back in lands in the workspace under the pointer. Inside it you can keep zooming out past the point where every window shows, pan by dragging empty space, scrolling or the wheel, and move window by window with the arrow keys; panning stops at the edges of the canvas. While it shows, it takes every key and scroll, so your other shortcuts wait until it closes; only its own keys and the overview toggles act. Zooming in stops at the workspace and lands there, and zooming out of KDE Zoom stops at the workspace too: a new pinch or scroll, or the wheel after a short pause, goes on past it. Nothing real changes until you act: clicking a window, dropping a dragged window or zooming into a row. While `overview` is on, those KDE entries open this overview instead of KDE's; `off` hands them back. The Meta+G grid of every desktop stays KDE's.
+`overview` is the whole desktop zoomed out over one wallpaper: every window of every workspace on every monitor at its real place and size, workspaces as rows one window gap apart, with no boxes or frames around them. It is one continuous zoom: opening it with <kbd>Meta</kbd>+<kbd>W</kbd> (the shipped `Mod+W { toggle-overview; }` bind), a hot corner, a tap, KDE's own Overview screen edge or touchpad swipe, or the Overview action of a Plasma widget zooms out smoothly, and zooming back in lands in the workspace under the pointer. Inside it you can keep zooming out past the point where every window shows, pan by dragging empty space, scrolling or the wheel, and move window by window with the arrow keys; panning stops at the edges of the canvas. While it shows, it takes every key and scroll, so your other shortcuts wait until it closes; only its own keys and the overview toggles act. Zooming in stops at the workspace and lands there, and zooming out of KDE Zoom stops at the workspace too: a new pinch or scroll, or the wheel after a short pause, goes on past it. Nothing real changes until you act: clicking a window, dropping a dragged window or zooming into a row. Hold <kbd>Meta</kbd> inside it for the minimap's `delay-ms` and every visible window shows a letter and every workspace label its `focus-workspace` shortcut: press <kbd>Meta</kbd> with a letter to land on that window, or the workspace shortcut to land on that workspace; releasing <kbd>Meta</kbd> just hides them. Letters skip any key the overview itself uses or lets through. While `overview` is on, those KDE entries open this overview instead of KDE's; `off` hands them back. The Meta+G grid of every desktop stays KDE's.
 
 ```kdl
 overview {
@@ -304,19 +304,21 @@ overview {
 
 `backdrop-dim` darkens the wallpaper (0 to 1) and `offscreen-indicators` marks the sides of the screen where windows continue past the edge.
 
-`minimap` shows the same canvas as a true miniature, every window of every workspace on every screen and no workspace sections, in the bottom right of every screen while you hold <kbd>Meta</kbd> on its own for `delay-ms` (200 by default). Clicking it expands it into the overview in one motion. A tap of <kbd>Meta</kbd> still opens the launcher; a longer hold that showed the minimap does not. Another key before the delay, such as <kbd>Meta</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, cancels it, and it never shows over a fullscreen window. While `peek-desktop` is on, `delay-ms` must not exceed its `delay-ms`, because both start from the same <kbd>Meta</kbd> hold.
+`minimap` shows the same canvas as a true miniature in the bottom right of the focused screen whenever you hold <kbd>Meta</kbd> for `delay-ms` (200 by default), every window of each shown workspace on every screen at its real place, including columns scrolled off screen and floating windows. Shortcuts you press during the hold, such as <kbd>Meta</kbd>+<kbd>Right</kbd>, work as always and the minimap follows them; it hides when you release <kbd>Meta</kbd>. Workspace rows name the shortcut that focuses them, taken from your `focus-workspace` binds. Clicking it expands it into the overview in one motion. A tap of <kbd>Meta</kbd> still opens the launcher; a longer hold that showed the minimap does not. It never shows over a fullscreen window. While `peek-desktop` is on, `delay-ms` must not exceed its `delay-ms`, because both start from the same <kbd>Meta</kbd> hold.
 
 ```kdl
 minimap {
     on
     delay-ms 200
     size 0.2
+    max-width 0.3
+    workspaces "current"
     windows "live"
     shortcut-hint true
 }
 ```
 
-`size` is the fraction of the screen height (0.05 to 0.5). `windows "outlines"` draws flat rectangles instead of live windows, which costs less on battery. `shortcut-hint` shows the overview shortcut under the minimap, taken from the first `toggle-overview` or `open-overview` bind.
+`size` is the scale of the windows in the minimap (0.05 to 0.5 of their real size). The minimap grows wider as its content needs up to `max-width`, the fraction of the screen width (0.1 to 1, 0.3 by default); only past that does it shrink the windows so everything fits. Its height follows the content. `workspaces` picks which workspaces it shows: `"current"` (each screen's current workspace, the default), `"adjacent"` (the current one plus the ones above and below) or `"all"`. `windows "outlines"` draws flat rectangles instead of live windows, which costs less on battery. `shortcut-hint` shows the overview shortcut under the minimap, taken from the first `toggle-overview` or `open-overview` bind.
 
 ```kdl
 zoom {

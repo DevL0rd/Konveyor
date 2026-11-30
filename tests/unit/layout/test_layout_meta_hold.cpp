@@ -31,7 +31,11 @@ private Q_SLOTS:
         MetaHold none = hold(std::nullopt, std::nullopt);
         QCOMPARE(none.metaPressed(true), MetaHoldStep {});
         MetaHold chord = hold(200ms, 400ms);
-        QCOMPARE(chord.metaPressed(false), MetaHoldStep {});
+        QVERIFY(chord.metaPressed(false).arm);
+        QVERIFY(chord.delayPassed(true).showMinimap);
+        QCOMPARE(chord.nextDelay(), std::nullopt);
+        MetaHold peekOnly = hold(std::nullopt, 400ms);
+        QCOMPARE(peekOnly.metaPressed(false), MetaHoldStep {});
     }
 
     void theFirstDelayIsTheMinimapDelayThenTheRemainderOfThePeekDelay()
@@ -70,20 +74,50 @@ private Q_SLOTS:
         QVERIFY(!machine.isMinimapShown());
     }
 
-    void anotherKeyBeforeTheMinimapDelayDisarmsAndLetsTheReleasePass()
+    void anotherKeyBeforeTheMinimapDelayStillShowsTheMinimapButNoPeek()
     {
         MetaHold machine = hold(200ms, 400ms);
+        machine.metaPressed(true);
+        QCOMPARE(machine.otherKeyPressed(), MetaHoldStep {});
+        QCOMPARE(machine.otherKeyPressed(), MetaHoldStep {});
+        QCOMPARE(machine.nextDelay(), std::optional<Duration>(200ms));
+        QVERIFY(machine.delayPassed(true).showMinimap);
+        QVERIFY(machine.isMinimapShown());
+        QCOMPARE(machine.nextDelay(), std::nullopt);
+        QVERIFY(machine.metaReleased(false).hideMinimap);
+    }
+
+    void anotherKeyWithoutAMinimapDisarmsThePeekAndLetsTheReleasePass()
+    {
+        MetaHold machine = hold(std::nullopt, 400ms);
         machine.metaPressed(true);
         QVERIFY(machine.otherKeyPressed().disarm);
         QCOMPARE(machine.metaReleased(false), MetaHoldStep {});
     }
 
-    void aPointerActionBeforeTheMinimapDelayDisarms()
+    void aPointerActionBeforeTheMinimapDelayCancelsOnlyThePeek()
     {
         MetaHold machine = hold(200ms, 400ms);
         machine.metaPressed(true);
-        QVERIFY(machine.pointerUsed().disarm);
         QCOMPARE(machine.pointerUsed(), MetaHoldStep {});
+        QVERIFY(machine.delayPassed(true).showMinimap);
+        QCOMPARE(machine.nextDelay(), std::nullopt);
+        MetaHold peekOnly = hold(std::nullopt, 400ms);
+        peekOnly.metaPressed(true);
+        QVERIFY(peekOnly.pointerUsed().disarm);
+        QCOMPARE(peekOnly.pointerUsed(), MetaHoldStep {});
+    }
+
+    void aNewHoldAfterACancelledPeekPeeksAgain()
+    {
+        MetaHold machine = hold(200ms, 400ms);
+        machine.metaPressed(true);
+        machine.otherKeyPressed();
+        machine.delayPassed(true);
+        machine.metaReleased(false);
+        machine.metaPressed(true);
+        machine.delayPassed(true);
+        QCOMPARE(machine.nextDelay(), std::optional<Duration>(200ms));
     }
 
     void aTapReleaseDisarmsWithoutSwallowingTheRelease()

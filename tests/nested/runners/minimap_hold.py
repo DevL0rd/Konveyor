@@ -4,7 +4,7 @@ import overview_kit as kit
 import minimap_support as support
 from checks import default_config, load_config
 from fakepointer import Held, move
-from kwinsession import konveyor_action, wait_for
+from kwinsession import activate, konveyor_action, wait_for
 
 STATE = support.STATE
 
@@ -58,13 +58,47 @@ def tap_opens_the_launcher(checks):
     checks.expect(wait_for(lambda: support.launcher_count() == launched + 1, 5), "a tap of Meta opens the launcher")
 
 
-def chord_never_shows_it(checks):
+def chord_still_shows_it(checks):
     with Held() as keys:
         keys.send((support.KEY_META, 1), (support.KEY_SHIFT, 1), (support.KEY_S, 1), (support.KEY_S, 0), (support.KEY_SHIFT, 0))
         time.sleep(support.AFTER_DELAY)
         shown = support.region_changed(STATE["baseline"]) > support.SHOWN
         keys.send((support.KEY_META, 0))
-    checks.expect(not shown, "Meta+Shift+S never shows the minimap")
+    kit.quiet()
+    checks.expect(shown, "Meta+Shift+S during the hold still shows the minimap after the delay")
+    checks.expect(support.region_changed(STATE["baseline"]) < support.SHOWN, "the minimap is gone after the release")
+
+
+def follows_shortcuts_during_the_hold(checks):
+    activate("A")
+    kit.quiet()
+    start = kit.focused_title()
+    seen = []
+    with Held() as keys:
+        keys.send((support.KEY_META, 1))
+        for _ in range(2):
+            keys.send((support.KEY_RIGHT, 1), (support.KEY_RIGHT, 0))
+            kit.quiet()
+            seen.append(kit.focused_title())
+        time.sleep(support.AFTER_DELAY)
+        first = kit.snapshot("hold-right-twice")
+        shown = support.region_changed(STATE["baseline"]) > support.SHOWN
+        keys.send((support.KEY_LEFT, 1), (support.KEY_LEFT, 0))
+        kit.quiet()
+        time.sleep(0.2)
+        moved_back = kit.focused_title()
+        second = kit.snapshot("hold-right-then-left")
+        keys.send((support.KEY_META, 0))
+    kit.quiet()
+    checks.expect(len(set([start] + seen)) == 3, f"Meta+Right twice moved the focus twice while Meta stayed held ({start} -> {seen})")
+    checks.expect(shown, "the minimap appears after the delay although Meta+Right was pressed during the hold")
+    checks.expect(moved_back == seen[0], f"Meta+Left still works while the minimap is up ({moved_back})")
+    checks.expect(kit.changed_fraction(first, second, support.REGION) > 0.002, "the minimap follows the new focus")
+    activate("A")
+    konveyor_action("focus-column-first")
+    kit.quiet()
+    time.sleep(0.5)
+    checks.expect(kit.changed_fraction(STATE["baseline"], kit.snapshot("after-hold-shortcuts")) < 0.02, "the minimap is gone after the release and the desktop is back")
 
 
 def follows_workspace_switches(checks):

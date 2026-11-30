@@ -10,6 +10,7 @@
 #include <effect/timeline.h>
 #include <input_event.h>
 
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointF>
@@ -46,6 +47,8 @@ struct OverviewHost
     std::function<void()> scheduleFlush;
     std::function<void()> minimapClicked;
     std::function<bool(const KWin::KeyboardKeyEvent &)> togglesOverview;
+    std::function<bool(QChar)> hintKeyTaken;
+    std::function<std::optional<Config::Action>(const KWin::KeyboardKeyEvent &)> keyAction;
     FullscreenClaim claim {};
 };
 
@@ -56,6 +59,13 @@ struct RowReorder
     int gap = 0;
     double y = 0;
     bool operator==(const RowReorder &) const = default;
+};
+
+struct OverviewHints
+{
+    QHash<Layout::WindowId, QString> windows;
+    QString typed;
+    bool operator==(const OverviewHints &) const = default;
 };
 
 struct WindowPaint
@@ -127,6 +137,7 @@ public:
     virtual void addFrameCpu(std::chrono::nanoseconds cpu) { Q_UNUSED(cpu) }
     virtual void setSelection(std::optional<Layout::WindowId> window) { Q_UNUSED(window) }
     virtual void setReorder(const std::optional<RowReorder> &reorder) { Q_UNUSED(reorder) }
+    virtual void setHints(const std::optional<OverviewHints> &hints) { Q_UNUSED(hints) }
 };
 
 class OverviewInput : public OverviewPart
@@ -169,6 +180,7 @@ public:
     virtual void select(Layout::WindowId id) { Q_UNUSED(id) }
     virtual std::optional<Layout::WindowId> selection() const { return std::nullopt; }
     virtual std::optional<RowReorder> reorder() const { return std::nullopt; }
+    virtual std::optional<OverviewHints> hints() const { return std::nullopt; }
 };
 
 class Minimap : public OverviewPart

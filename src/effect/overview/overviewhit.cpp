@@ -1,7 +1,7 @@
 #include "overview/overviewhit.h"
 
 #include "kwin/windowregistry.h"
-#include "overview/textpill.h"
+#include "overview/overlayart.h"
 
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
@@ -21,7 +21,9 @@ namespace
 constexpr double ChevronHitSize = 48;
 constexpr double ChevronHitInset = 8;
 constexpr double SeparatorGrab = 6;
-constexpr double LabelInset = 24;
+constexpr double SeparatorEdge = 12;
+constexpr double SeparatorLead = 40;
+constexpr double SeparatorSpace = 8;
 
 constexpr Layout::EdgeSide AllSides[] = {Layout::EdgeSide::Left, Layout::EdgeSide::Right, Layout::EdgeSide::Top, Layout::EdgeSide::Bottom};
 
@@ -57,7 +59,7 @@ QRectF OverviewHits::chevronRect(const Layout::WorkspaceStack &stack, Layout::Ed
 
 QString OverviewHits::separatorText(const Layout::StackWorkspace &workspace)
 {
-    return workspace.name.isEmpty() ? QString::number(workspace.index) : workspace.name;
+    return workspace.name.isEmpty() ? QStringLiteral("Workspace %1").arg(workspace.index) : workspace.name;
 }
 
 double OverviewHits::separatorScreenY(const Layout::WorkspaceStack &stack, const Layout::CanvasView &view, int row)
@@ -65,10 +67,23 @@ double OverviewHits::separatorScreenY(const Layout::WorkspaceStack &stack, const
     return Layout::toScreen(stack, view, QPointF(0, Layout::separatorY(stack, row))).y();
 }
 
-QRectF OverviewHits::separatorLabelRect(const Layout::WorkspaceStack &stack, int row, double y)
+SeparatorGeometry OverviewHits::separatorGeometry(const Layout::WorkspaceStack &stack, const Layout::CanvasView &view, int row, double y)
 {
-    const QSizeF size = textPillSize(separatorText(stack.workspaces.at(row)));
-    return QRectF(QPointF(stack.workArea.left() + LabelInset, y - size.height() / 2), size);
+    SeparatorGeometry geometry;
+    geometry.y = y;
+    geometry.k = OverlayArt::artScale(view.zoom);
+    const QRectF content = Layout::toScreen(stack, view, Layout::contentBounds(stack));
+    const double inset = stack.gap * view.zoom;
+    const double lead = SeparatorLead * geometry.k;
+    const double space = SeparatorSpace * geometry.k;
+    const QRectF area = stack.workArea;
+    const QSizeF size = OverlayArt::labelSize({separatorText(stack.workspaces.at(row)), {}, {}, geometry.k});
+    const double wanted = content.left() + inset - space - size.width() - space - lead;
+    geometry.edge = area.left() + SeparatorEdge;
+    geometry.left = std::max(geometry.edge, wanted);
+    geometry.right = std::min(area.right() - SeparatorEdge, content.right() - inset + lead);
+    geometry.label = QRectF(QPointF(geometry.left + lead + space, y - size.height() / 2), size);
+    return geometry;
 }
 
 std::optional<CanvasPick> OverviewHits::build(const Layout::WorkspaceStack &stack) const
@@ -173,9 +188,11 @@ std::optional<OverviewHit> OverviewHits::separatorHit(const CanvasPick &pick, co
         return std::nullopt;
     }
     for (int row = 1; row < pick.stack.workspaces.size(); ++row) {
-        const double y = separatorScreenY(pick.stack, pick.view, row);
-        const bool onLabel = separatorLabelRect(pick.stack, row, y).contains(global);
-        if (onLabel || (!labelsOnly && std::abs(global.y() - y) <= SeparatorGrab)) {
+        const SeparatorGeometry geometry = separatorGeometry(pick.stack, pick.view, row, separatorScreenY(pick.stack, pick.view, row));
+        const bool onLabel = geometry.label.contains(global);
+        const bool onLine
+            = global.x() >= geometry.left && global.x() <= geometry.right && std::abs(global.y() - geometry.y) <= SeparatorGrab;
+        if (onLabel || (!labelsOnly && onLine)) {
             return OverviewHit {HitKind::Separator, pick.stack.output, row, 0, std::nullopt};
         }
     }

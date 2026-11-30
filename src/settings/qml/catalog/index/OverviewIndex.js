@@ -12,6 +12,8 @@ const entries = [
     { page: "overview", section: "Minimap", label: "Show a minimap while holding Meta", keywords: "minimap map workspaces meta super hold overview" },
     { page: "overview", section: "Minimap", label: "Hold before the minimap shows", keywords: "minimap delay hold meta super ms launcher" },
     { page: "overview", section: "Minimap", label: "Minimap size", keywords: "minimap size height scale" },
+    { page: "overview", section: "Minimap", label: "Minimap width", keywords: "minimap width wide max scale fit" },
+    { page: "overview", section: "Minimap", label: "Workspaces in the minimap", keywords: "minimap workspaces current adjacent nearby all rows" },
     { page: "overview", section: "Minimap", label: "Windows in the minimap", keywords: "minimap windows live thumbnails outlines performance" },
     { page: "overview", section: "Minimap", label: "Show the overview shortcut", keywords: "minimap shortcut hint learn keys" },
     { page: "overview", section: "Shortcut", label: "Open or close the overview with a shortcut", keywords: "overview shortcut key bind toggle-overview meta w" }

@@ -95,12 +95,27 @@ QVariantMap overviewValue(const Config::Overview &overview)
     };
 }
 
+QString minimapWorkspacesName(Config::MinimapWorkspaces workspaces)
+{
+    switch (workspaces) {
+    case Config::MinimapWorkspaces::Current:
+        return QStringLiteral("current");
+    case Config::MinimapWorkspaces::Adjacent:
+        return QStringLiteral("adjacent");
+    case Config::MinimapWorkspaces::All:
+        return QStringLiteral("all");
+    }
+    Q_UNREACHABLE();
+}
+
 QVariantMap minimapValue(const Config::Minimap &minimap)
 {
     return {
         {QStringLiteral("enabled"), minimap.enabled},
         {QStringLiteral("delay-ms"), minimap.delayMs},
         {QStringLiteral("size"), minimap.size},
+        {QStringLiteral("max-width"), minimap.maxWidth},
+        {QStringLiteral("workspaces"), minimapWorkspacesName(minimap.workspaces)},
         {QStringLiteral("windows"), minimap.windows == Config::MinimapWindows::Live ? QStringLiteral("live") : QStringLiteral("outlines")},
         {QStringLiteral("shortcut-hint"), minimap.shortcutHint},
     };

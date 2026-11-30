@@ -201,7 +201,16 @@ void CanvasRenderer::disengage()
     m_holds.release(HoldOwner::Overview);
     m_hooks.release(HoldOwner::Overview);
     m_painter.release();
-    m_labels.clear();
+    m_art.release();
+}
+
+void CanvasRenderer::setHints(const std::optional<OverviewHints> &hints)
+{
+    if (hints == m_hints) {
+        return;
+    }
+    m_hints = hints;
+    KWin::effects->addRepaintFull();
 }
 
 std::optional<double> CanvasRenderer::fadeOf(KWin::EffectWindow *window) const

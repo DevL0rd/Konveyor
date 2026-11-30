@@ -12,7 +12,7 @@ import overview_kit as kit
 import overview_pixels as pix
 import overview_scene as scene
 import numpy as np
-from checks import Checks
+from checks import Checks, default_config, load_config
 from fakepointer import Held, keys, move
 from kwinsession import activate, frame, konveyor_action
 from keycodes import KEY_CODES
@@ -40,8 +40,15 @@ def setup(checks):
     checks.expect(kit.status()["enabled"], "the overview is on")
 
 
-def every_title(layout):
-    return set(layout.windows)
+def current_titles(layout):
+    return {title for title, placed in layout.windows.items() if placed.row == layout.active_rows[placed.output] or title == scene.STICKY}
+
+
+def drawn_titles(image, rect):
+    array = pix.pixels(image)
+    masks = pix.window_masks(array)
+    region = pix.region_of(rect)
+    return array, {title for title, mask in masks.items() if pix.area(mask, region) >= MIN_PIXELS}
 
 
 def every_window_is_drawn(checks):
@@ -50,16 +57,22 @@ def every_window_is_drawn(checks):
     rect = support.minimap_rect(image)
     if not checks.expect(rect is not None, "the minimap is found on the focused output"):
         return
-    array = pix.pixels(image)
-    masks = pix.window_masks(array)
-    region = pix.region_of(rect)
-    drawn = {title for title, mask in masks.items() if pix.area(mask, region) >= MIN_PIXELS}
-    wanted = every_title(layout)
-    checks.expect(wanted <= drawn, f"every window of every workspace on both outputs is drawn, off-screen column and floating window included (missing {sorted(wanted - drawn)})")
-    print(f"minimap {rect} draws {sorted(drawn)}, the outputs hold {sorted(wanted)}")
-    checks.expect(rect[3] <= 0.2 * support.SCREEN[1] + 8, f"the minimap is no taller than minimap.size ({rect[3]} px)")
+    array, drawn = drawn_titles(image, rect)
+    wanted = current_titles(layout)
+    checks.expect(wanted == drawn, f"by default the current workspace of each output is drawn, nothing else ({sorted(drawn)} against {sorted(wanted)})")
+    checks.expect(rect[2] <= 0.3 * support.SCREEN[0] + 2 * support.LINE_WIDTH + 8, f"the minimap is no wider than max-width ({rect[2]} px)")
     STATE["rect"] = rect
     STATE["held"] = array
+    checks.expect(load_config(default_config().replace('workspaces "current"', 'workspaces "all"')), "a config with every workspace loads")
+    kit.quiet()
+    every = support.held_snapshot("minimap-every-workspace")
+    every_rect = support.minimap_rect(every)
+    if checks.expect(every_rect is not None, "the minimap with every workspace is found"):
+        _, all_drawn = drawn_titles(every, every_rect)
+        missing = set(layout.windows) - all_drawn
+        checks.expect(not missing, f"with workspaces all every window of every workspace is drawn, off-screen column and floating window included (missing {sorted(missing)})")
+    load_config(default_config())
+    kit.quiet()
 
 
 def expected_miniature(rect, dim):
@@ -126,7 +139,8 @@ if __name__ == "__main__":
         hold.shows_on_the_focused_output,
         hold.under_the_software_cursor,
         hold.tap_opens_the_launcher,
-        hold.chord_never_shows_it,
+        hold.chord_still_shows_it,
+        hold.follows_shortcuts_during_the_hold,
         every_window_is_drawn,
         no_sections,
         hold.follows_workspace_switches,

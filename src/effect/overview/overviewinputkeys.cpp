@@ -115,6 +115,9 @@ void OverviewInteraction::escape()
 bool OverviewInteraction::key(KWin::KeyboardKeyEvent *event)
 {
     const quint32 code = event->nativeScanCode;
+    if (trackMeta(*event)) {
+        return false;
+    }
     if (event->state == KWin::KeyboardKeyState::Released) {
         return m_keys.remove(code) > 0;
     }
@@ -134,6 +137,8 @@ bool OverviewInteraction::key(KWin::KeyboardKeyEvent *event)
     const bool control = isControlKey(*event);
     if (control) {
         handleKey(event->key, false);
+    } else {
+        hintKey(*event);
     }
     m_keys.insert(code, control);
     return true;
