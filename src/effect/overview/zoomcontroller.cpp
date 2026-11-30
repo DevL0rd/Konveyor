@@ -224,7 +224,7 @@ void ZoomController::runGesture(const Command &command, Anim::Duration now)
         break;
     case Kind::Wheel:
         if (!refusedNow()) {
-            m_model.wheel(command.value, command.focus, kdeState(), now);
+            m_model.wheel(command.value, command.focus, kdeState(), now, command.inputTime);
         }
         break;
     default:

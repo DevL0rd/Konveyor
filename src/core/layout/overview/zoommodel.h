@@ -41,7 +41,7 @@ public:
     void scrollBy(double dy, Anim::Duration now);
     void endDirect(Anim::Duration now);
 
-    void wheel(double units, const ZoomFocus &focus, const KdeState &kde, Anim::Duration now);
+    void wheel(double units, const ZoomFocus &focus, const KdeState &kde, Anim::Duration now, Anim::Duration inputTime);
     void zoomTo(ZoomTarget target, Anim::Duration now);
     void kdeActivityChanged(bool active, Anim::Duration now);
     void setReturn(const ReturnWorkspace &target);
@@ -69,9 +69,11 @@ private:
         QPointF position;
         QPointF release;
         QPointF releaseVelocity;
+        QPointF dragFrom;
         bool valid = false;
         bool dragging = false;
         bool released = false;
+        std::optional<QPointF> goal;
         VelocityTracker trackX;
         VelocityTracker trackY;
         std::optional<Anim::Animation> animX;
@@ -90,6 +92,13 @@ private:
     {
         Workspace,
         Overview
+    };
+
+    enum class GestureSide
+    {
+        Undecided,
+        Overview,
+        Magnifier
     };
 
     enum class SettleKind
@@ -117,7 +126,11 @@ private:
     double settleTarget(SettleKind kind, double value) const;
     void finishRest();
     void restHere();
-    void notch(int direction, Anim::Duration now);
+    void notch(int direction, Anim::Duration now, Anim::Duration inputTime);
+    void armDetent(int direction, Anim::Duration inputTime);
+    bool heldAtOne(int direction, Anim::Duration inputTime);
+    void stopAtOne(Anim::Duration now);
+    void showOverviewSide(double raw, Anim::Duration now);
     void adoptKde(const KdeState &kde);
     void stepSettle(Anim::Duration now);
     void choosePointerLanding(const QList<WorkspaceStack> &stacks);
@@ -135,6 +148,7 @@ private:
     void fitTowardsFloor(const WorkspaceStack &stack, OutputCamera &camera) const;
     void restCameraStep(const WorkspaceStack &stack, OutputCamera &camera, Anim::Duration now);
     void startMomentum(const WorkspaceStack &stack, OutputCamera &camera);
+    void keepInBounds(const WorkspaceStack &stack, OutputCamera &camera, Anim::Duration now);
     void moveCamera(OutputCamera &camera, const QPointF &target, const QPointF &velocity);
 
     Anim::Clock m_clock;
@@ -169,7 +183,9 @@ private:
     double m_settleTo = 0;
     bool m_settleFresh = false;
     bool m_settledNow = false;
-    double m_awaitVelocity = 0;
+    GestureSide m_side = GestureSide::Undecided;
+    std::optional<Anim::Duration> m_detentTime;
+    int m_detentDirection = 0;
     bool m_releasedOutward = false;
     std::optional<ReturnWorkspace> m_explicitLanding;
     std::optional<ReturnWorkspace> m_chosenLanding;

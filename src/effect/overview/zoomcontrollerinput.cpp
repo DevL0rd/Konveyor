@@ -8,6 +8,7 @@
 #include <workspace.h>
 
 #include <algorithm>
+#include <chrono>
 
 namespace Konveyor
 {
@@ -32,6 +33,11 @@ bool Config::HotCorners::*cornerFlag(KWin::ElectricBorder border)
     default:
         return nullptr;
     }
+}
+
+Anim::Duration inputNow()
+{
+    return std::chrono::steady_clock::now().time_since_epoch();
 }
 
 Layout::ZoomDevice deviceOf(Layout::GestureDevice device)
@@ -221,6 +227,7 @@ void ZoomController::zoomStep(int direction, const Layout::ZoomFocus &focus)
     command.kind = Command::Kind::Wheel;
     command.value = direction * NotchUnits;
     command.focus = focus;
+    command.inputTime = inputNow();
     enqueue(command);
 }
 
@@ -275,6 +282,7 @@ bool ZoomController::axis(const KWin::PointerAxisEvent *event)
     case ZoomAxis::Kind::Notch:
         command.kind = Command::Kind::Wheel;
         command.value = sample->amount;
+        command.inputTime = inputNow();
         enqueue(command);
         break;
     case ZoomAxis::Kind::ScrollBegin:

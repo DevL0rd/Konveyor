@@ -84,6 +84,9 @@ def typing_reaches_no_client(checks):
 
 
 def wheel_pans(checks):
+    tall = kit.open_on_workspace("E", 3)
+    konveyor_action("focus-workspace", "1")
+    kit.quiet()
     before = kit.active_workspace_id()
     kit.open_overview()
     still = kit.snapshot("before-pan")
@@ -94,6 +97,11 @@ def wheel_pans(checks):
     wheel(0, -15)
     kit.quiet()
     kit.reset_to_workspace()
+    tall.terminate()
+    tall.wait(timeout=30)
+    checks.expect(wait_for(lambda: "E" not in [window["title"] for window in kit.konveyor_windows()], 10), "the extra row's window closes")
+    konveyor_action("focus-workspace", "1")
+    kit.quiet()
 
 
 def drag_to_another_workspace(checks):

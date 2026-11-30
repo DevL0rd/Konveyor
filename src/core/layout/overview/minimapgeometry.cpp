@@ -50,7 +50,7 @@ MinimapLayout layoutMinimap(
     MinimapLayout layout;
     layout.output = focusOutput;
     for (const WorkspaceStack &stack : stacks) {
-        collect(layout, stack, limits.floor);
+        collect(layout, stack, limits.fit);
     }
     const double maxHeight = look.size * host->workArea.height();
     const double maxWidth = host->workArea.width() - 2 * look.margin;

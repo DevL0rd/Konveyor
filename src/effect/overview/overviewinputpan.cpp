@@ -14,14 +14,16 @@ constexpr double NotchViewFraction = 0.2;
 
 }
 
-bool OverviewInteraction::pointerAxis(const KWin::PointerAxisEvent &event)
+bool OverviewInteraction::axis(const KWin::PointerAxisEvent &event)
 {
+    if (!m_hits.shown()) {
+        return false;
+    }
+    if (m_hits.isOverlayAt(event.position) && !m_fingerPanning) {
+        return event.modifiersRelevantForGlobalShortcuts != Qt::NoModifier;
+    }
     if (m_press) {
         return true;
-    }
-    const Qt::KeyboardModifiers modifiers = event.modifiersRelevantForGlobalShortcuts;
-    if ((modifiers & ~Qt::KeyboardModifiers(Qt::ShiftModifier)).toInt() != 0) {
-        return false;
     }
     return event.source == KWin::PointerAxisSource::Finger ? fingerPan(event) : wheelPan(event);
 }

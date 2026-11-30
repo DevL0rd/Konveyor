@@ -51,6 +51,13 @@ bool levelActive(xkb_state *state, const char *name)
     return state && xkb_state_mod_name_is_active(state, name, XKB_STATE_MODS_EFFECTIVE) > 0;
 }
 
+Config::BindTrigger scrollTriggerOf(const KWin::PointerAxisEvent *event)
+{
+    return event->source == KWin::PointerAxisSource::Finger ? Config::BindTrigger::TouchpadScroll : Config::BindTrigger::Wheel;
+}
+
+}
+
 Config::BindModifiers bindModifiersOf(Qt::KeyboardModifiers modifiers)
 {
     Config::BindModifiers result;
@@ -73,13 +80,6 @@ Config::BindModifiers bindModifiersOf(Qt::KeyboardModifiers modifiers)
         result |= Config::BindModifier::IsoLevel5Shift;
     }
     return result;
-}
-
-Config::BindTrigger scrollTriggerOf(const KWin::PointerAxisEvent *event)
-{
-    return event->source == KWin::PointerAxisSource::Finger ? Config::BindTrigger::TouchpadScroll : Config::BindTrigger::Wheel;
-}
-
 }
 
 InputFilter::InputFilter(InputHandlers handlers)
@@ -191,11 +191,11 @@ bool InputFilter::keyboardKey(KWin::KeyboardKeyEvent *event)
     if (event->state == KWin::KeyboardKeyState::Released) {
         return m_swallowedKeys.remove(event->nativeScanCode) || overviewTakesKey(event);
     }
-    if (triggersBind(event)) {
-        m_swallowedKeys.insert(event->nativeScanCode);
+    if (overviewTakesKey(event)) {
         return true;
     }
-    if (overviewTakesKey(event)) {
+    if (triggersBind(event)) {
+        m_swallowedKeys.insert(event->nativeScanCode);
         return true;
     }
     if (event->state == KWin::KeyboardKeyState::Pressed && event->key == Qt::Key_Escape) {

@@ -6,6 +6,7 @@
 #include <KConfigWatcher>
 
 #include <QAction>
+#include <QKeyCombination>
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -41,6 +42,7 @@ public:
     void refreshEdges();
     void abandon();
     bool borderActivated(KWin::ElectricBorder border);
+    bool togglesWith(const QKeyCombination &combination) const;
 
 private Q_SLOTS:
     void onEffectsChanged();

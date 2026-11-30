@@ -69,13 +69,41 @@ def pinch_past_one(checks):
     checks.expect(abs(kit.rest_u(trace)) < seams.REST_EPSILON, "Konveyor's own zoom springs back to 0")
     checks.expect(max(frame["u"] for frame in trace) < 0.5, "the rubber band over 1 stays small")
     kit.start_recording()
-    touchpad.pinch(4, 0.3)
-    checks.expect(kit.settle_overview(True), "pinching together from magnified goes down through 1 into the overview")
+    touchpad.pinch(4, 0.1)
+    kit.quiet()
     trace = kit.finish_recording()
-    checks.expect(any(frame["phase"] == "awaiting-kde-rest" for frame in trace), "the overview waited for KDE Zoom to rest at 1")
+    checks.expect(not kit.overview_open() and not entered_overview(trace), "pinching together from magnified stops at 1 without entering the overview")
+    checks.expect(trace and trace[-1]["kde_target"] == 1.0, f"KDE Zoom is back at 1 ({kit.distinct_targets(trace)})")
     checks.expect(kit.kde_steps_only(trace), f"only whole KDE Zoom steps were sent ({kit.distinct_targets(trace)})")
-    touchpad.pinch(4, 2.0)
+    checks.expect(wait_for(lambda: "zoom" not in kit.kde_effects(), 10), "KDE Zoom is no longer active")
+    touchpad.pinch(4, math.exp(0.7 * LEVEL[0]))
+    checks.expect(kit.settle_overview(True), "a new pinch together from 1 enters the overview")
     kit.reset_to_workspace()
+
+
+def entered_overview(trace):
+    return any(frame["u"] < -seams.REST_EPSILON for frame in trace)
+
+
+def pinch_in_stops_at_one(checks):
+    touchpad.pinch(4, math.exp(0.7 * LEVEL[0]))
+    checks.expect(kit.settle_overview(True), "a pinch together opens the overview")
+    kit.start_recording()
+    touchpad.pinch(4, 6.0)
+    checks.expect(kit.settle_overview(False), "a long pinch apart from the overview lands on the workspace")
+    kit.quiet()
+    trace = kit.finish_recording()
+    checks.equal(kit.distinct_targets(trace), [1.0], "the pinch stopped at 1 and never reached KDE Zoom")
+    checks.expect("zoom" not in kit.kde_effects(), "KDE Zoom is not active")
+    kit.start_recording()
+    touchpad.pinch(4, 2.0)
+    kit.quiet()
+    trace = kit.finish_recording()
+    checks.expect(len(kit.distinct_targets(trace)) >= 2, f"a new pinch apart from 1 enters KDE Zoom ({kit.distinct_targets(trace)})")
+    touchpad.pinch(4, 0.1)
+    kit.quiet()
+    checks.expect(not kit.overview_open(), "pinching back together stops at 1")
+    checks.expect(wait_for(lambda: "zoom" not in kit.kde_effects(), 10), "KDE Zoom returns to rest")
 
 
 def scroll_notches(share):
@@ -103,6 +131,17 @@ def scroll_with_modifiers(checks):
     checks.expect(kit.settle_overview(False), "scrolling the other way closes it")
     trace = kit.finish_recording()
     checks.expect(all(frame["kde_target"] == 1.0 for frame in trace), f"closing stops at the workspace without magnifying ({kit.distinct_targets(trace)})")
+    kit.start_recording()
+    with Held() as keys:
+        keys.send((kit.SUPER, 1), (kit.CTRL, 1))
+        touchpad.scroll(False, SCROLL_STEP * scroll_notches(0.7))
+        for _ in range(4 * scroll_notches(1.0)):
+            touchpad.scroll(False, -SCROLL_STEP)
+        touchpad.scroll(False, 0.0)
+        keys.send((kit.CTRL, 0), (kit.SUPER, 0))
+    kit.quiet()
+    trace = kit.finish_recording()
+    checks.expect(not kit.overview_open() and all(frame["kde_target"] == 1.0 for frame in trace), f"one long scroll in through the overview stops at 1 ({kit.distinct_targets(trace)})")
 
 
 def return_under_pointer(checks):
@@ -124,4 +163,4 @@ def return_under_pointer(checks):
 
 
 if __name__ == "__main__":
-    Checks().run(setup, pinch_both_ways, pinch_cancelled, pinch_past_one, scroll_with_modifiers, return_under_pointer)
+    Checks().run(setup, pinch_both_ways, pinch_cancelled, pinch_past_one, pinch_in_stops_at_one, scroll_with_modifiers, return_under_pointer)

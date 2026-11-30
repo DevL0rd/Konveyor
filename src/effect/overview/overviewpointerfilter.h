@@ -3,6 +3,7 @@
 #include <input.h>
 
 #include <QPointF>
+#include <QSet>
 
 namespace KWin
 {
@@ -22,7 +23,6 @@ public:
     virtual bool pointerTakes(const QPointF &position) const = 0;
     virtual void pointerMoved(const QPointF &position) = 0;
     virtual void pointerButton(const KWin::PointerButtonEvent &event) = 0;
-    virtual bool pointerAxis(const KWin::PointerAxisEvent &event) = 0;
 };
 
 class OverviewPointerFilter final : public KWin::InputEventFilter
@@ -33,7 +33,6 @@ public:
 
     bool pointerMotion(KWin::PointerMotionEvent *event) override;
     bool pointerButton(KWin::PointerButtonEvent *event) override;
-    bool pointerAxis(KWin::PointerAxisEvent *event) override;
 
     void release();
 
@@ -43,6 +42,7 @@ private:
 
     KWin::Effect &m_effect;
     OverviewPointerSink &m_sink;
+    QSet<Qt::MouseButton> m_swallowed;
     bool m_intercepting = false;
 };
 

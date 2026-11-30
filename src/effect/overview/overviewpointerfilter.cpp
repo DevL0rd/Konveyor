@@ -7,7 +7,7 @@ namespace Konveyor
 {
 
 OverviewPointerFilter::OverviewPointerFilter(KWin::Effect &effect, OverviewPointerSink &sink)
-    : KWin::InputEventFilter(KWin::InputFilterOrder::Effects)
+    : KWin::InputEventFilter(KWin::InputFilterOrder::TabBox)
     , m_effect(effect)
     , m_sink(sink)
 {
@@ -58,16 +58,19 @@ bool OverviewPointerFilter::pointerMotion(KWin::PointerMotionEvent *event)
 
 bool OverviewPointerFilter::pointerButton(KWin::PointerButtonEvent *event)
 {
+    if (event->state == KWin::PointerButtonState::Released && m_swallowed.remove(event->button)) {
+        return true;
+    }
     if (!refresh(event->position)) {
+        if (m_sink.pointerShown() && event->state == KWin::PointerButtonState::Pressed
+            && event->modifiersRelevantForShortcuts != Qt::NoModifier) {
+            m_swallowed.insert(event->button);
+            return true;
+        }
         return false;
     }
     m_sink.pointerButton(*event);
     return true;
-}
-
-bool OverviewPointerFilter::pointerAxis(KWin::PointerAxisEvent *event)
-{
-    return refresh(event->position) && m_sink.pointerAxis(*event);
 }
 
 }

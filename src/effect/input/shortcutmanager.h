@@ -9,6 +9,7 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include <functional>
+#include <optional>
 
 class QAction;
 
@@ -30,12 +31,14 @@ public:
     bool triggerPointerBind(
         Config::BindTrigger trigger, Config::BindModifiers modifiers, Config::MouseButton button, Config::ScrollDirection direction);
     bool triggerKeyPosition(quint32 keycode, Config::BindModifiers modifiers, bool repeat, xkb_keymap *keymap, xkb_layout_index_t layout);
+    bool togglesOverview(quint32 keycode, Config::BindModifiers modifiers, xkb_keymap *keymap, xkb_layout_index_t layout) const;
 
 private:
     static QString actionName(const Config::Bind &bind);
     static bool registersWithKde(const Config::Bind &bind);
     bool heldByUser(const Config::Bind &bind) const;
     static bool keyMatches(const Config::Bind &bind, quint32 keycode, xkb_keymap *keymap, xkb_layout_index_t layout);
+    static std::optional<quint32> typedKeycode(const Config::Bind &bind, xkb_keymap *keymap, xkb_layout_index_t layout);
     static QList<QKeySequence> keySequences(const Config::Bind &bind);
     void registerKeyBinds(const QList<Config::Bind> &group);
     void unregisterAll();

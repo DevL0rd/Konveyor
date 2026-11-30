@@ -45,6 +45,7 @@ struct OverviewHost
     std::function<const Config::Config &()> config;
     std::function<void()> scheduleFlush;
     std::function<void()> minimapClicked;
+    std::function<bool(const KWin::KeyboardKeyEvent &)> togglesOverview;
     FullscreenClaim claim {};
 };
 
@@ -134,6 +135,11 @@ public:
     using OverviewPart::OverviewPart;
 
     virtual bool key(KWin::KeyboardKeyEvent *event)
+    {
+        Q_UNUSED(event)
+        return false;
+    }
+    virtual bool axis(const KWin::PointerAxisEvent &event)
     {
         Q_UNUSED(event)
         return false;
@@ -312,6 +318,7 @@ private:
     KWin::EffectWindow *m_lastWindow = nullptr;
     KWin::Region m_overlayRegion;
     bool m_overlayPainted = true;
+    bool m_swipeSwallowed = false;
 };
 
 class CpuSpan

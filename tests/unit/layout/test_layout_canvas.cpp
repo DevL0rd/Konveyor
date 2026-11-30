@@ -145,23 +145,43 @@ private Q_SLOTS:
         const double height = 1040;
         const double stride = rowStride(makeStack());
         const ZoomLimits one = zoomLimits(rowsOf(1), output);
-        QVERIFY(near(one.overview, height / (2 * stride + Gap), 1e-9));
+        QVERIFY(near(one.overview, fitZoom(rowsOf(1).first()), 1e-9));
         const ZoomLimits two = zoomLimits(rowsOf(2), output);
         QVERIFY(near(two.overview, height / (2 * stride + Gap), 1e-9));
         const ZoomLimits three = zoomLimits(rowsOf(3), output);
         QVERIFY(near(three.overview, height / (3 * stride + Gap), 1e-9));
         const ZoomLimits twelve = zoomLimits(rowsOf(12), output);
         QVERIFY(near(twelve.overview, height / (3 * stride + Gap), 1e-9));
-        QVERIFY(twelve.floor < twelve.overview);
-        QVERIFY(near(twelve.floor, fitZoom(rowsOf(12).first()), 1e-9));
+        QVERIFY(near(twelve.fit, fitZoom(rowsOf(12).first()), 1e-9));
+        QVERIFY(near(twelve.floor, twelve.fit / 2, 1e-9));
         QVERIFY(one.overview > three.overview);
+        for (const ZoomLimits &limits : {one, two, three, twelve}) {
+            QVERIFY(limits.overview >= limits.fit);
+            QVERIFY(near(limits.floor, limits.fit / 2, 1e-9));
+        }
     }
 
-    void theFloorIsTheSmallestFitOverEveryOutput()
+    void theOverviewLevelIsNeverBelowTheFit()
+    {
+        WorkspaceStack wide = makeStack();
+        wide.geometry = QRectF(0, 0, 5120, 1440);
+        wide.workArea = QRectF(0, 0, 5120, 1400);
+        wide.tileArea = QRectF(Gap, Gap, 5120 - 2 * Gap, 1400 - 2 * Gap);
+        for (StackWorkspace &workspace : wide.workspaces) {
+            workspace.windows.clear();
+        }
+        wide.workspaces.removeLast();
+        const ZoomLimits limits = zoomLimits({wide}, wide.output);
+        QVERIFY(near(limits.overview, fitZoom(wide), 1e-9));
+        QVERIFY(limits.floor < limits.overview);
+    }
+
+    void theFloorIsHalfTheSmallestFitOverEveryOutput()
     {
         const QList<WorkspaceStack> stacks {makeStack(QStringLiteral("DP-1")), makeWide(QStringLiteral("DP-2"), QPointF(1920, 0))};
         const ZoomLimits limits = zoomLimits(stacks, QStringLiteral("DP-1"));
-        QVERIFY(near(limits.floor, fitZoom(stacks.last()), 1e-9));
+        QVERIFY(near(limits.fit, fitZoom(stacks.last()), 1e-9));
+        QVERIFY(near(limits.floor, limits.fit / 2, 1e-9));
         QVERIFY(limits.floor < limits.overview);
         QCOMPARE(zoomLimits(stacks, QStringLiteral("DP-2")).floor, limits.floor);
         QVERIFY_THROWS_EXCEPTION(std::invalid_argument, zoomLimits(stacks, QStringLiteral("HDMI-1")));
@@ -172,7 +192,7 @@ private Q_SLOTS:
         const WorkspaceStack stack = makeWide();
         const ZoomLimits limits = zoomLimits({stack}, stack.output);
         const QRectF bounds = contentBounds(stack);
-        const CanvasView view = canvasView(stack, bounds.center(), limits.floor);
+        const CanvasView view = canvasView(stack, fitCamera(stack, limits.fit), limits.fit);
         const CanvasFrame frame = placeCanvas(stack, view, 1, 1);
         for (const CanvasWindow &window : frame.windows) {
             QVERIFY2(stack.geometry.adjusted(-1, -1, 1, 1).contains(window.screen), qPrintable(QString::number(window.id)));
@@ -194,15 +214,53 @@ private Q_SLOTS:
         QVERIFY(std::abs(screen.center().x() - wide.workArea.center().x()) < 1e-6);
     }
 
-    void panBoundsStopAtTheWorkAreaCentreAndRubberBandBeyond()
+    void theRestCameraKeepsContentThatFitsInsideTheView()
+    {
+        WorkspaceStack stack = makeStack(QStringLiteral("DP-1"), QPointF(), 2, 1);
+        const double zoom = zoomLimits({stack}, stack.output).overview;
+        const CanvasView view = canvasView(stack, restCamera(stack, zoom, std::nullopt), zoom);
+        QVERIFY(stack.workArea.adjusted(-1e-6, -1e-6, 1e-6, 1e-6).contains(toScreen(stack, view, contentBounds(stack))));
+    }
+
+    void panBoundsNeverReachFurtherOutThanWhereThePanStarted()
+    {
+        const WorkspaceStack stack = makeWide();
+        const double zoom = 0.5;
+        const QRectF bounds = contentBounds(stack);
+        const QPointF strict = boundCamera(stack, canvasView(stack, QPointF(bounds.right() + 5000, bounds.center().y()), zoom), 0);
+        const QPointF from = strict + QPointF(300, 0);
+        const QPointF outward = boundCameraFrom(stack, canvasView(stack, from + QPointF(2000, 0), zoom), 0, from);
+        QVERIFY(near(outward.x(), from.x(), 1e-6));
+        const QPointF inward = boundCameraFrom(stack, canvasView(stack, from - QPointF(500, 0), zoom), 0, from);
+        QVERIFY(near(inward.x(), from.x() - 500, 1e-6));
+        const CanvasView far = canvasView(stack, QPointF(bounds.right() + 5000, bounds.center().y()), zoom);
+        QVERIFY(near(containCamera(stack, far).x(), far.camera.x(), 1e-6));
+        const CanvasView tiny = canvasView(stack, QPointF(bounds.right() + 5000, bounds.bottom() + 5000), 0.05);
+        QVERIFY(stack.workArea.adjusted(-1e-6, -1e-6, 1e-6, 1e-6)
+                .contains(toScreen(stack, canvasView(stack, containCamera(stack, tiny), 0.05), bounds)));
+    }
+
+    void panBoundsKeepContentSmallerThanTheViewInsideIt()
     {
         const WorkspaceStack stack = makeStack();
+        const ZoomLimits limits = zoomLimits({stack}, stack.output);
+        const QRectF bounds = contentBounds(stack);
+        for (const QPointF offset : {QPointF(9000, 0), QPointF(-9000, 0), QPointF(0, 9000), QPointF(0, -9000)}) {
+            const CanvasView far = canvasView(stack, bounds.center() + offset, limits.floor);
+            const CanvasView bounded = canvasView(stack, boundCamera(stack, far, 0), limits.floor);
+            QVERIFY(stack.workArea.adjusted(-1e-6, -1e-6, 1e-6, 1e-6).contains(toScreen(stack, bounded, bounds)));
+        }
+    }
+
+    void panBoundsKeepTheViewInsideContentBiggerThanIt()
+    {
+        const WorkspaceStack stack = makeWide();
         const double zoom = 0.5;
         const QRectF bounds = contentBounds(stack);
         const CanvasView far = canvasView(stack, QPointF(bounds.right() + 5000, bounds.center().y()), zoom);
         const QPointF hard = boundCamera(stack, far, 0);
         const CanvasView atEdge = canvasView(stack, hard, zoom);
-        QVERIFY(std::abs(toScreen(stack, atEdge, QPointF(bounds.right(), 0)).x() - stack.workArea.center().x()) < 1e-6);
+        QVERIFY(std::abs(toScreen(stack, atEdge, QPointF(bounds.right(), 0)).x() - stack.workArea.right()) < 1e-6);
         const QPointF soft = boundCamera(stack, far, 0.25);
         QVERIFY(soft.x() > hard.x());
         QVERIFY(soft.x() < far.camera.x());
@@ -274,7 +332,7 @@ private Q_SLOTS:
     {
         const WorkspaceStack stack = makeWide();
         const ZoomLimits limits = zoomLimits({stack}, stack.output);
-        const CanvasView view = canvasView(stack, fitCamera(stack, limits.floor), limits.floor);
+        const CanvasView view = canvasView(stack, fitCamera(stack, limits.fit), limits.fit);
         const QRectF shown = toScreen(stack, view, contentBounds(stack));
         QVERIFY(stack.workArea.adjusted(-1e-6, -1e-6, 1e-6, 1e-6).contains(shown));
         QVERIFY(near(shown.center().x(), stack.workArea.center().x(), 1e-6));

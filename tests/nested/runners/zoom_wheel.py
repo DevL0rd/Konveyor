@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import math
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -13,6 +14,7 @@ from fakepointer import move, wheel
 from kwinsession import konveyor_action, wait_for
 
 LEVEL = [None]
+IDLE_SECONDS = 1.0
 STEP = math.log(kit.KDE_STEP)
 
 
@@ -85,24 +87,43 @@ def wheel_in_is_discrete(checks):
     checks.expect(max((abs(frame["u"]) for frame in trace), default=0) < seams.REST_EPSILON, "Konveyor's own zoom stays at 1 while KDE Zoom magnifies")
 
 
-def through_one_into_the_overview(checks):
+def out_of_the_magnifier_stops_at_one(checks):
     kit.start_recording()
-    notches(3, 1)
-    checks.expect(kit.settle_overview(True), "notches out from 2x reach the overview")
+    notches(6, 1)
+    kit.quiet()
     trace = kit.finish_recording()
-    awaiting = [frame for frame in trace if frame["phase"] == "awaiting-kde-rest"]
-    checks.expect(bool(awaiting), "the overview waits for KDE Zoom to come to rest at 1")
-    checks.expect(all(abs(frame["u"]) < seams.REST_EPSILON for frame in awaiting), "u is held at 0 while it waits")
-    checks.expect(
-        not any(frame["kde_zoom_active"] and frame["u"] < -seams.REST_EPSILON for frame in trace),
-        "no frame has KDE Zoom and the overview both moving",
-    )
-    checks.expect(kit.kde_steps_only(trace), f"KDE Zoom only got whole steps ({kit.distinct_targets(trace)})")
-    checks.expect(abs(kit.rest_u(trace) - LEVEL[0]) < 0.01, "the overview comes to rest")
+    checks.expect(not kit.overview_open() and not kit.entered(trace), "a long wheel out of KDE Zoom stops at 1 without entering the overview")
+    checks.expect(kit.kde_steps_only(trace) and trace[-1]["kde_target"] == 1.0, f"KDE Zoom stepped back to exactly 1 ({kit.distinct_targets(trace)})")
     checks.expect(wait_for(lambda: "zoom" not in kit.kde_effects(), 10), "KDE Zoom is no longer active")
+    time.sleep(IDLE_SECONDS)
+    kit.start_recording()
+    notches(1, 1)
+    checks.expect(kit.settle_overview(True), "a new notch out after the wheel rested enters the overview")
+    trace = kit.finish_recording()
+    checks.expect(abs(kit.rest_u(trace) - LEVEL[0]) < 0.01, "the overview comes to rest")
+    kit.reset_to_workspace()
+
+
+def in_from_the_overview_stops_at_one(checks):
+    notches(1, 1)
+    checks.expect(kit.settle_overview(True), "one notch out opens the overview")
+    kit.start_recording()
+    notches(25, -1)
+    checks.expect(kit.settle_overview(False), "a long wheel in from the overview lands on the workspace")
+    kit.quiet()
+    trace = kit.finish_recording()
+    checks.equal(kit.distinct_targets(trace), [1.0], "the wheel stopped at 1 and KDE Zoom was never asked to magnify")
+    checks.expect("zoom" not in kit.kde_effects(), "KDE Zoom is not active")
+    time.sleep(IDLE_SECONDS)
+    kit.start_recording()
     notches(1, -1)
-    kit.settle_overview(False)
+    kit.quiet()
+    trace = kit.finish_recording()
+    checks.equal(kit.distinct_targets(trace)[-1], round(kit.KDE_STEP, 6), "a new notch in after the wheel rested enters KDE Zoom")
+    notches(1, 1)
+    kit.quiet()
+    checks.expect(wait_for(lambda: "zoom" not in kit.kde_effects(), 10), "KDE Zoom returns to rest")
 
 
 if __name__ == "__main__":
-    Checks().run(setup, out_to_overview_and_back, free_zoom_below_the_overview, wheel_in_is_discrete, through_one_into_the_overview)
+    Checks().run(setup, out_to_overview_and_back, free_zoom_below_the_overview, wheel_in_is_discrete, out_of_the_magnifier_stops_at_one, in_from_the_overview_stops_at_one)

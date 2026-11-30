@@ -29,7 +29,7 @@ void applyRandomAction(Rig &rig, QRandomGenerator &random, Duration now)
         rig.model.endDirect(now);
         break;
     case 4:
-        rig.model.wheel((random.bounded(5) - 2) * 60.0, rig.focus, randomKdeState(random), now);
+        rig.model.wheel((random.bounded(5) - 2) * 60.0, rig.focus, randomKdeState(random), now, now);
         break;
     case 5:
         rig.model.zoomTo(random.bounded(2) == 0 ? ZoomTarget::Overview : ZoomTarget::Workspace, now);
@@ -136,14 +136,14 @@ private Q_SLOTS:
 
     void panningMovesTheCameraByTheDeltaOverTheZoomAndMomentumStaysInBounds()
     {
-        Rig rig;
+        Rig rig(instant(), {makeWide()});
         rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
         rig.evaluate(16ms);
         const QPointF before = rig.model.frame(Output)->camera;
         const double zoom = rig.model.limits()->overview;
-        rig.model.pan(Output, QPointF(100, -50), rig.at(20ms));
+        rig.model.pan(Output, QPointF(100, 0), rig.at(20ms));
         rig.evaluate(24ms);
-        QVERIFY(near(rig.model.frame(Output)->camera, before - QPointF(100, -50) / zoom, 1e-6));
+        QVERIFY(near(rig.model.frame(Output)->camera, before - QPointF(100, 0) / zoom, 1e-6));
         QVERIFY(rig.model.isActive());
         rig.model.pan(Output, QPointF(40, 0), rig.at(28ms));
         rig.model.releasePan(rig.at(30ms));
@@ -190,11 +190,41 @@ private Q_SLOTS:
         Rig rig(settings);
         rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
         rig.evaluate(5000ms);
+        const WorkspaceStack &stack = rig.stacks.first();
+        const double zoom = rig.model.limits()->overview;
+        const QPointF target = boundCamera(stack, canvasView(stack, QPointF(1500, 1200), zoom), 0);
         rig.model.follow(Output, QPointF(1500, 1200));
         rig.evaluate(5016ms);
         QVERIFY(rig.model.isActive());
         rig.evaluate(10000ms);
-        QVERIFY(near(rig.model.frame(Output)->camera, QPointF(1500, 1200), 1e-3));
+        QVERIFY(near(rig.model.frame(Output)->camera, target, 1e-3));
+    }
+
+    void followingFarPastTheContentStopsAtItsEdge()
+    {
+        ZoomSettings settings;
+        settings.animate = true;
+        Rig rig(settings, {makeWide()});
+        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
+        rig.evaluate(5000ms);
+        const WorkspaceStack &stack = rig.stacks.first();
+        const double zoom = rig.model.limits()->overview;
+        for (int notch = 0; notch < 40; ++notch) {
+            rig.model.follow(Output, rig.model.cameraGoal(Output) + QPointF(0, 4000));
+            rig.evaluate(std::chrono::milliseconds(5016 + 16 * notch));
+        }
+        for (int notch = 0; notch < 40; ++notch) {
+            rig.model.follow(Output, rig.model.cameraGoal(Output) + QPointF(4000, 0));
+            rig.evaluate(std::chrono::milliseconds(6000 + 16 * notch));
+        }
+        for (int ms = 7000; ms <= 12000; ms += 16) {
+            rig.evaluate(std::chrono::milliseconds(ms));
+            const CanvasView view = canvasView(stack, rig.model.frame(Output)->camera, zoom);
+            QVERIFY(stack.workArea.intersects(toScreen(stack, view, contentBounds(stack))));
+        }
+        const CanvasView view = canvasView(stack, rig.model.frame(Output)->camera, zoom);
+        QVERIFY(near(boundCamera(stack, view, 0), view.camera, 1e-3));
+        QVERIFY(std::abs(toScreen(stack, view, contentBounds(stack)).right() - stack.workArea.right()) < 1e-2);
     }
 
     void aGrowingContentFloorSpringsTheZoomToTheNewFloor()
@@ -205,9 +235,12 @@ private Q_SLOTS:
         QVERIFY(near(rig.model.state().u, rig.overviewLog()));
         rig.stacks = {makeWide()};
         rig.evaluate(32ms);
-        rig.model.wheel(-120, rig.focus, kdeState(), rig.at(40ms));
-        rig.model.wheel(-120, rig.focus, kdeState(), rig.at(41ms));
+        for (int notch = 0; notch < 20; ++notch) {
+            const Duration time = rig.at(std::chrono::milliseconds(40 + notch));
+            rig.model.wheel(-120, rig.focus, kdeState(), time, time);
+        }
         const double deep = rig.model.state().u;
+        QVERIFY(near(deep, rig.floorLog()));
         QVERIFY(deep < rig.overviewLog());
         rig.stacks = {makeStack()};
         rig.evaluate(48ms);
@@ -223,7 +256,7 @@ private Q_SLOTS:
         const ZoomFocus corner {Output, QPointF(1800, 1000)};
         for (int notch = 0; notch < 40; ++notch) {
             const std::chrono::milliseconds time(32 + notch * 8);
-            rig.model.wheel(-120, corner, kdeState(), rig.at(time));
+            rig.model.wheel(-120, corner, kdeState(), rig.at(time), rig.at(time));
             rig.evaluate(time + 1ms);
         }
         QVERIFY(near(rig.model.state().u, rig.floorLog(), 1e-3));

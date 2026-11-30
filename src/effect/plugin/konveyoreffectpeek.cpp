@@ -85,6 +85,10 @@ void KonveyorEffect::configureMetaHold(const Config::Config &config)
 
 bool KonveyorEffect::handleMetaKey(int key, bool pressed, Qt::KeyboardModifiers modifiers)
 {
+    if (overviewShown()) {
+        runMetaHoldStep(d->metaHold.reset());
+        return false;
+    }
     if (!isMetaKey(key)) {
         if (pressed) {
             runMetaHoldStep(d->metaHold.otherKeyPressed());

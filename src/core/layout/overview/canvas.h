@@ -40,6 +40,7 @@ struct CanvasView
 struct ZoomLimits
 {
     double overview = 1;
+    double fit = 1;
     double floor = 1;
 };
 
@@ -76,6 +77,8 @@ ZoomLimits zoomLimits(const QList<WorkspaceStack> &stacks, const QString &focusO
 QPointF restCamera(const WorkspaceStack &stack, double zoom, std::optional<WindowId> focused);
 QPointF fitCamera(const WorkspaceStack &stack, double zoom);
 QPointF boundCamera(const WorkspaceStack &stack, const CanvasView &view, double rubber);
+QPointF boundCameraFrom(const WorkspaceStack &stack, const CanvasView &view, double rubber, QPointF from);
+QPointF containCamera(const WorkspaceStack &stack, const CanvasView &view);
 CanvasFrame placeCanvas(const WorkspaceStack &stack, const CanvasView &view, double t, int stickyRow);
 std::optional<WindowId> windowAt(const CanvasFrame &frame, QPointF global);
 int rowAt(const WorkspaceStack &stack, const CanvasView &view, QPointF global);

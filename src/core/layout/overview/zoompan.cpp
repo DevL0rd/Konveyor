@@ -1,11 +1,24 @@
 #include "layout/overview/zoommodel.h"
 
+#include <QLineF>
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace Konveyor::Layout
 {
+
+namespace
+{
+
+double axisVelocity(const std::optional<Anim::Animation> &animation, Anim::Duration now)
+{
+    return animation ? animation->velocityAt(now) : 0.0;
+}
+
+}
 
 bool ZoomModel::animating() const
 {
@@ -26,6 +39,7 @@ void ZoomModel::pan(const QString &output, QPointF screenDelta, Anim::Duration n
     OutputCamera &camera = *found;
     if (!camera.dragging) {
         camera.dragging = true;
+        camera.dragFrom = camera.position;
         camera.released = false;
         camera.trackX = VelocityTracker();
         camera.trackY = VelocityTracker();
@@ -58,7 +72,7 @@ void ZoomModel::follow(const QString &output, QPointF canvasCamera)
     }
     found->dragging = false;
     found->released = false;
-    moveCamera(*found, canvasCamera, QPointF());
+    found->goal = canvasCamera;
 }
 
 QPointF ZoomModel::cameraGoal(const QString &output) const
@@ -66,6 +80,9 @@ QPointF ZoomModel::cameraGoal(const QString &output) const
     const auto found = m_cameras.constFind(output);
     if (found == m_cameras.constEnd() || !found->valid) {
         throw std::logic_error("the overview has no camera on " + output.toStdString());
+    }
+    if (found->goal) {
+        return *found->goal;
     }
     return QPointF(found->animX ? found->animX->to() : found->position.x(), found->animY ? found->animY->to() : found->position.y());
 }
@@ -94,10 +111,19 @@ void ZoomModel::startMomentum(const WorkspaceStack &stack, OutputCamera &camera)
 {
     const double zoom = std::exp(m_u);
     camera.released = false;
-    camera.position = boundCamera(stack, canvasView(stack, camera.position, zoom), m_settings.rubberStrength);
+    camera.position = boundCameraFrom(stack, canvasView(stack, camera.position, zoom), m_settings.rubberStrength, camera.dragFrom);
     const QPointF velocity = -camera.releaseVelocity / zoom;
     const QPointF projected = camera.position + velocity * Anim::toSeconds(m_settings.projection);
-    moveCamera(camera, boundCamera(stack, canvasView(stack, projected, zoom), 0.0), velocity);
+    moveCamera(camera, boundCameraFrom(stack, canvasView(stack, projected, zoom), 0.0, camera.dragFrom), velocity);
+}
+
+void ZoomModel::keepInBounds(const WorkspaceStack &stack, OutputCamera &camera, Anim::Duration now)
+{
+    const CanvasView view = canvasView(stack, cameraGoal(stack.output), std::exp(m_u));
+    const QPointF bounded = containCamera(stack, view);
+    if (QLineF(bounded, view.camera).length() > ZoomEpsilon) {
+        moveCamera(camera, bounded, QPointF(axisVelocity(camera.animX, now), axisVelocity(camera.animY, now)));
+    }
 }
 
 void ZoomModel::restCameraStep(const WorkspaceStack &stack, OutputCamera &camera, Anim::Duration now)
@@ -115,6 +141,13 @@ void ZoomModel::restCameraStep(const WorkspaceStack &stack, OutputCamera &camera
         if (finished) {
             animation->reset();
         }
+    }
+    if (camera.goal) {
+        const CanvasView view = canvasView(stack, *std::exchange(camera.goal, std::nullopt), std::exp(m_u));
+        moveCamera(camera, boundCameraFrom(stack, view, 0.0, camera.position),
+            QPointF(axisVelocity(camera.animX, now), axisVelocity(camera.animY, now)));
+    } else if (!camera.dragging) {
+        keepInBounds(stack, camera, now);
     }
 }
 

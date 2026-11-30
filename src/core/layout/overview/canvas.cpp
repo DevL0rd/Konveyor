@@ -4,12 +4,15 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace Konveyor::Layout
 {
 
 namespace
 {
+
+constexpr double FloorOfFit = 0.5;
 
 void requireTiles(const WorkspaceStack &stack)
 {
@@ -36,6 +39,18 @@ QPointF workAreaOffset(const WorkspaceStack &stack, const CanvasView &view)
 double rubberOffset(double over, double extent, double rubber, double zoom)
 {
     return rubber > 0 ? rubber * extent * std::log(1.0 + 4.0 * over * zoom / extent) / zoom : 0.0;
+}
+
+std::pair<double, double> viewCentreRange(double low, double high, double extent)
+{
+    const double first = low + extent / 2.0;
+    const double second = high - extent / 2.0;
+    return {std::min(first, second), std::max(first, second)};
+}
+
+std::pair<double, double> reaching(std::pair<double, double> range, double from, bool reach)
+{
+    return reach ? std::pair {std::min(range.first, from), std::max(range.second, from)} : range;
 }
 
 double boundAxis(double value, double low, double high, double extent, double rubber, double zoom)
@@ -199,9 +214,9 @@ double fitZoom(const WorkspaceStack &stack)
 ZoomLimits zoomLimits(const QList<WorkspaceStack> &stacks, const QString &focusOutput)
 {
     const WorkspaceStack *focus = nullptr;
-    double floor = std::numeric_limits<double>::max();
+    double fit = std::numeric_limits<double>::max();
     for (const WorkspaceStack &stack : stacks) {
-        floor = std::min(floor, fitZoom(stack));
+        fit = std::min(fit, fitZoom(stack));
         if (stack.output == focusOutput) {
             focus = &stack;
         }
@@ -213,8 +228,8 @@ ZoomLimits zoomLimits(const QList<WorkspaceStack> &stacks, const QString &focusO
     const double height = focus->workArea.height();
     const double two = height / (2 * stride + focus->gap);
     const double three = height / (3 * stride + focus->gap);
-    const double overview = std::clamp(fitZoom(*focus), three, two);
-    return {overview, std::min(overview, floor)};
+    const double focusFit = fitZoom(*focus);
+    return {std::max(std::clamp(focusFit, three, two), focusFit), fit, fit * FloorOfFit};
 }
 
 QPointF restCamera(const WorkspaceStack &stack, double zoom, std::optional<WindowId> focused)
@@ -229,7 +244,8 @@ QPointF restCamera(const WorkspaceStack &stack, double zoom, std::optional<Windo
     if (focusX) {
         x = *focusX;
     }
-    return QPointF(x - offset.x(), row * stride + stack.tileArea.center().y() - offset.y());
+    const QPointF centred(x - offset.x(), row * stride + stack.tileArea.center().y() - offset.y());
+    return containCamera(stack, canvasView(stack, centred, zoom));
 }
 
 QPointF fitCamera(const WorkspaceStack &stack, double zoom)
@@ -237,15 +253,41 @@ QPointF fitCamera(const WorkspaceStack &stack, double zoom)
     return contentBounds(stack).center() - workAreaOffset(stack, canvasView(stack, {}, zoom)) / zoom;
 }
 
-QPointF boundCamera(const WorkspaceStack &stack, const CanvasView &view, double rubber)
+namespace
+{
+
+QPointF boundWithin(const WorkspaceStack &stack, const CanvasView &view, double rubber, QPointF from, bool reach)
 {
     const QRectF bounds = contentBounds(stack);
     const QPointF offset = workAreaOffset(stack, view) / view.zoom;
-    const double x
-        = boundAxis(view.camera.x(), bounds.left() - offset.x(), bounds.right() - offset.x(), stack.workArea.width(), rubber, view.zoom);
-    const double y
-        = boundAxis(view.camera.y(), bounds.top() - offset.y(), bounds.bottom() - offset.y(), stack.workArea.height(), rubber, view.zoom);
+    const auto [left, right]
+        = reaching(viewCentreRange(bounds.left(), bounds.right(), stack.workArea.width() / view.zoom), from.x() + offset.x(), reach);
+    const auto [top, bottom]
+        = reaching(viewCentreRange(bounds.top(), bounds.bottom(), stack.workArea.height() / view.zoom), from.y() + offset.y(), reach);
+    const double x = boundAxis(view.camera.x(), left - offset.x(), right - offset.x(), stack.workArea.width(), rubber, view.zoom);
+    const double y = boundAxis(view.camera.y(), top - offset.y(), bottom - offset.y(), stack.workArea.height(), rubber, view.zoom);
     return QPointF(x, y);
+}
+
+}
+
+QPointF boundCamera(const WorkspaceStack &stack, const CanvasView &view, double rubber)
+{
+    return boundWithin(stack, view, rubber, view.camera, false);
+}
+
+QPointF boundCameraFrom(const WorkspaceStack &stack, const CanvasView &view, double rubber, QPointF from)
+{
+    return boundWithin(stack, view, rubber, from, true);
+}
+
+QPointF containCamera(const WorkspaceStack &stack, const CanvasView &view)
+{
+    const QRectF bounds = contentBounds(stack);
+    const QPointF bounded = boundCamera(stack, view, 0.0);
+    const bool fitsWidth = bounds.width() * view.zoom <= stack.workArea.width();
+    const bool fitsHeight = bounds.height() * view.zoom <= stack.workArea.height();
+    return QPointF(fitsWidth ? bounded.x() : view.camera.x(), fitsHeight ? bounded.y() : view.camera.y());
 }
 
 CanvasFrame placeCanvas(const WorkspaceStack &stack, const CanvasView &view, double t, int stickyRow)

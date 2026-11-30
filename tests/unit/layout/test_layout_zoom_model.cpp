@@ -111,19 +111,29 @@ private Q_SLOTS:
         QVERIFY(near(previous, restCamera(rig.stacks.first(), rig.model.limits()->overview, std::nullopt)));
     }
 
-    void pinchingFollowsTheFingersAndRubberBandsPastTheEnds()
+    void pinchingFollowsTheFingersRubberBandsUnderTheFloorAndStopsAtOne()
     {
         Rig rig(instant(), {makeWide()});
         rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
         rig.model.pinchTo(0.5, rig.focus, rig.at(10ms));
         QVERIFY(near(rig.model.state().u, std::log(0.5)));
         QCOMPARE(rig.model.state().phase, ZoomPhase::Direct);
-        rig.model.pinchTo(0.05, rig.focus, rig.at(20ms));
+        rig.model.pinchTo(0.01, rig.focus, rig.at(20ms));
         QVERIFY(rig.model.state().u < rig.floorLog());
-        QVERIFY(rig.model.state().u > std::log(0.05));
+        QVERIFY(rig.model.state().u > std::log(0.01));
         rig.model.pinchTo(2.0, rig.focus, rig.at(30ms));
+        QCOMPARE(rig.model.state().u, 0.0);
+        QCOMPARE(rig.model.state().target, ZoomTarget::Workspace);
+        QVERIFY(rig.model.takeMagnifierTargets().empty());
+    }
+
+    void pinchingApartFromTheWorkspaceRubberBandsOverOne()
+    {
+        Rig rig(instant(), {makeWide()});
+        rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
+        rig.model.pinchTo(1.1, rig.focus, rig.at(10ms));
         QVERIFY(rig.model.state().u > 0.0);
-        QVERIFY(rig.model.state().u < std::log(2.0));
+        QVERIFY(rig.model.state().u < std::log(1.1));
     }
 
     void pinchingPastTheFloorAndReleasingSettlesToTheFloor()

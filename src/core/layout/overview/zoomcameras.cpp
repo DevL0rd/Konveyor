@@ -41,7 +41,7 @@ QPointF ZoomModel::shownCamera(const WorkspaceStack &stack, const OutputCamera &
     if (!camera.dragging) {
         return camera.position;
     }
-    return boundCamera(stack, canvasView(stack, camera.position, std::exp(m_u)), m_settings.rubberStrength);
+    return boundCameraFrom(stack, canvasView(stack, camera.position, std::exp(m_u)), m_settings.rubberStrength, camera.dragFrom);
 }
 
 void ZoomModel::chooseLanding(const WorkspaceStack &stack, const QPointF &camera, double zoom)

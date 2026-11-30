@@ -12,12 +12,15 @@ import overview_state as state
 import virtualtouchpad as touchpad
 from checks import Checks
 from fakepointer import Held, click, keys, move, tap, wheel
-from keycodes import KEY_CODES
+from keycodes import KEY_CODES, MODIFIER_CODES
 from integrity_explicit import click_a_window, drag_a_window, drag_cancelled, landing_on_another_row, reorder_a_row, reorder_cancelled
 from integrity_support import LEFT_BUTTON, centre, empty_on_row, like_plain, run_actions, unchanged
 from kwinsession import activate, konveyor_action, qdbus
 
 STATE = {}
+CTRL = MODIFIER_CODES["Ctrl"]
+ALT = MODIFIER_CODES["Alt"]
+SHIFT = MODIFIER_CODES["Shift"]
 
 
 def setup(checks):
@@ -166,6 +169,22 @@ def scroll_then_escape(checks):
     unchanged(checks, "wheel and two-finger scroll then Escape", run)
 
 
+def shortcuts_inside(checks):
+    def run():
+        kit.open_overview()
+        move(*kit.CENTER)
+        for modifiers, dx, dy in (((kit.SUPER,), 0, 15), ((kit.SUPER,), 0, -15), ((kit.SUPER, CTRL, ALT), 0, 15), ((kit.SUPER, CTRL, ALT), 0, -15), ((kit.SUPER, CTRL), 15, 0), ((kit.SUPER, SHIFT), 0, 15)):
+            wheel(dx, dy, modifiers)
+            kit.quiet()
+        for modifiers, key in (((kit.SUPER,), "Page_Down"), ((kit.SUPER, CTRL), "Page_Down"), ((kit.SUPER, SHIFT), "Page_Down"), ((kit.SUPER,), "Left"), ((kit.SUPER,), "R"), ((kit.SUPER,), "2"), ((kit.SUPER, CTRL), "Right")):
+            tap(modifiers, KEY_CODES[key])
+            kit.quiet()
+        checks.expect(kit.overview_open(), "modified scrolls and Konveyor key binds keep the overview open")
+        keys((KEY_CODES["Escape"], 1), (KEY_CODES["Escape"], 0))
+
+    unchanged(checks, "Meta+scroll, Meta+Ctrl+Alt+scroll and Konveyor key binds inside the overview", run)
+
+
 def arrows_then_escape(checks):
     def run():
         kit.open_overview()
@@ -253,6 +272,7 @@ if __name__ == "__main__":
         floor_and_back,
         pan_by_drag,
         scroll_then_escape,
+        shortcuts_inside,
         arrows_then_escape,
         pinch_out_and_in,
         switch_inside,

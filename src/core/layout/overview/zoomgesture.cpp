@@ -30,6 +30,7 @@ void ZoomModel::beginDirect(ZoomDevice device, const ZoomFocus &focus, const Kde
     m_focus = focus;
     adoptKde(kde);
     m_start = m_kdeLog > ZoomEpsilon ? m_kdeLog : m_u;
+    m_side = m_kdeLog > ZoomEpsilon ? GestureSide::Magnifier : (m_u < -ZoomEpsilon ? GestureSide::Overview : GestureSide::Undecided);
     m_displacement = 0;
     m_base = 0;
     m_carry = 0;
@@ -101,25 +102,67 @@ void ZoomModel::applyDisplacement(double displacement, Anim::Duration now)
     now = std::max(now, m_lastTime);
     m_lastTime = now;
     m_displacement = displacement;
-    const double before = m_kdeLog;
-    emitSteps(displacement);
     const double position = m_start + displacement;
+    if (m_side == GestureSide::Overview) {
+        showOverviewSide(position - m_base, now);
+        return;
+    }
+    emitSteps(displacement);
     if (m_kdeLog > ZoomEpsilon) {
-        setShown(rubberAbove(position - m_kdeLog), now);
+        m_side = GestureSide::Magnifier;
+    }
+    if (m_side == GestureSide::Magnifier) {
         m_phase = ZoomPhase::Direct;
+        setShown(rubberAbove(position - m_kdeLog), now);
         return;
     }
     const double raw = position - m_base;
-    if (before > ZoomEpsilon && m_kdeBusy && raw < -ZoomEpsilon) {
+    if (raw >= -ZoomEpsilon) {
+        setShown(rubberAbove(raw), now);
+        return;
+    }
+    if (m_kdeBusy) {
         m_phase = ZoomPhase::AwaitingKdeRest;
-        m_awaitVelocity = m_tracker.velocity();
         setShown(0.0, now);
         return;
     }
-    if (m_phase == ZoomPhase::AwaitingKdeRest) {
+    m_side = GestureSide::Overview;
+    showOverviewSide(raw, now);
+}
+
+void ZoomModel::showOverviewSide(double raw, Anim::Duration now)
+{
+    if (raw >= 0.0) {
+        stopAtOne(now);
         return;
     }
-    setShown(raw > 0 ? rubberAbove(raw) : (raw >= uFloor() ? raw : rubberBelow(uFloor() - raw)), now);
+    setShown(raw >= uFloor() ? raw : rubberBelow(uFloor() - raw), now);
+}
+
+void ZoomModel::stopAtOne(Anim::Duration now)
+{
+    setShown(0.0, now);
+    m_pointerLanding = !m_chosenLanding;
+    startSettle(SettleKind::Workspace, 0.0, 0.0, now);
+}
+
+void ZoomModel::armDetent(int direction, Anim::Duration inputTime)
+{
+    m_detentTime = inputTime;
+    m_detentDirection = direction;
+}
+
+bool ZoomModel::heldAtOne(int direction, Anim::Duration inputTime)
+{
+    if (!m_detentTime || direction != m_detentDirection) {
+        return false;
+    }
+    if (inputTime - *m_detentTime >= m_kdeStepTime) {
+        m_detentTime.reset();
+        return false;
+    }
+    m_detentTime = inputTime;
+    return true;
 }
 
 void ZoomModel::kdeActivityChanged(bool active, Anim::Duration now)
@@ -174,12 +217,15 @@ void ZoomModel::endDirect(Anim::Duration now)
     }
 }
 
-void ZoomModel::notch(int direction, Anim::Duration now)
+void ZoomModel::notch(int direction, Anim::Duration now, Anim::Duration inputTime)
 {
     const double base = m_phase == ZoomPhase::Settling ? m_settleTo : m_u;
     const bool inOverview = base < -ZoomEpsilon;
     if (m_phase == ZoomPhase::AwaitingKdeRest) {
         m_phase = ZoomPhase::Rest;
+        return;
+    }
+    if (!inOverview && m_kdeLog <= ZoomEpsilon && heldAtOne(direction, inputTime)) {
         return;
     }
     const double velocity = m_spring ? m_spring->velocityAt(now) : 0.0;
@@ -194,6 +240,7 @@ void ZoomModel::notch(int direction, Anim::Duration now)
             startSettle(SettleKind::Value, std::min(base + kdeStepLog(), uOverview()), velocity, now);
         } else {
             m_pointerLanding = true;
+            armDetent(1, inputTime);
             startSettle(SettleKind::Workspace, 0.0, velocity, now);
         }
         return;
@@ -202,6 +249,9 @@ void ZoomModel::notch(int direction, Anim::Duration now)
         m_kdeLog = snappedToOne(m_kdeLog - std::log(m_kdeStep));
         m_kdeOut.push_back(std::exp(m_kdeLog));
         m_kdeBusy = true;
+        if (m_kdeLog <= ZoomEpsilon) {
+            armDetent(-1, inputTime);
+        }
         return;
     }
     if (m_kdeBusy) {
@@ -216,13 +266,13 @@ void ZoomModel::notch(int direction, Anim::Duration now)
     }
 }
 
-void ZoomModel::wheel(double units, const ZoomFocus &focus, const KdeState &kde, Anim::Duration now)
+void ZoomModel::wheel(double units, const ZoomFocus &focus, const KdeState &kde, Anim::Duration now, Anim::Duration inputTime)
 {
     if (m_phase != ZoomPhase::AwaitingKdeRest) {
         adoptKde(kde);
     }
     m_focus = focus;
-    if (defer([this, units, focus, kde, now] { wheel(units, focus, kde, now); })) {
+    if (defer([this, units, focus, kde, now, inputTime] { wheel(units, focus, kde, now, inputTime); })) {
         return;
     }
     if (m_wheelAccumulator * units < 0) {
@@ -232,7 +282,7 @@ void ZoomModel::wheel(double units, const ZoomFocus &focus, const KdeState &kde,
     while (std::abs(m_wheelAccumulator) >= NotchUnits) {
         const int direction = m_wheelAccumulator > 0 ? 1 : -1;
         m_wheelAccumulator -= direction * NotchUnits;
-        notch(direction, now);
+        notch(direction, now, inputTime);
     }
 }
 

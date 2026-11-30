@@ -228,22 +228,26 @@ bool OverviewSystem::pinchEnd()
 
 bool OverviewSystem::swipeBegin(int fingers)
 {
-    return m_magnifier->swipeBegin(fingers);
+    if (m_magnifier->swipeBegin(fingers)) {
+        return true;
+    }
+    m_swipeSwallowed = isShown();
+    return m_swipeSwallowed;
 }
 
 bool OverviewSystem::swipeUpdate(const QPointF &delta, qint64 timestampMs)
 {
-    return m_magnifier->swipeUpdate(delta, timestampMs);
+    return m_magnifier->swipeUpdate(delta, timestampMs) || m_swipeSwallowed;
 }
 
 bool OverviewSystem::swipeEnd()
 {
-    return m_magnifier->swipeEnd();
+    return m_magnifier->swipeEnd() || std::exchange(m_swipeSwallowed, false);
 }
 
 bool OverviewSystem::axis(const KWin::PointerAxisEvent *event)
 {
-    return m_magnifier->axis(event);
+    return m_magnifier->axis(event) || m_input->axis(*event);
 }
 
 bool OverviewSystem::touchDown(qint32 id, const QPointF &position, qint64 timestampMs)

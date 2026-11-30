@@ -67,13 +67,13 @@ private Q_SLOTS:
         QVERIFY(std::abs(layout.rect.width() / layout.rect.height() - layout.frame.width() / layout.frame.height()) < 1e-6);
     }
 
-    void aWindowLandsWhereTheZoomFloorWouldPaintIt()
+    void aWindowLandsWhereTheFitWouldPaintIt()
     {
         const QList<WorkspaceStack> stacks {makeStack(First)};
         const ZoomLimits limits = zoomLimits(stacks, First);
         const MinimapLayout layout = layoutMinimap(stacks, First, limits, MinimapLook {});
         const WorkspaceStack &stack = stacks.first();
-        const CanvasView view = canvasView(stack, fitCamera(stack, limits.floor), limits.floor);
+        const CanvasView view = canvasView(stack, fitCamera(stack, limits.fit), limits.fit);
         const QRectF expected = toScreen(stack, view, canvasRect(stack, 1, stack.workspaces.at(1).windows.at(2).frame));
         QVERIFY(std::abs(windowOf(layout, 203).world.left() - expected.left()) < 1e-6);
         QVERIFY(std::abs(windowOf(layout, 203).world.top() - expected.top()) < 1e-6);

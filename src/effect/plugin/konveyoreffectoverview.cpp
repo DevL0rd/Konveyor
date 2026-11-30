@@ -1,5 +1,10 @@
 #include "plugin/konveyoreffect_p.h"
 
+#include "overview/zoomcontroller.h"
+
+#include <keyboard_input.h>
+#include <xkb.h>
+
 #include <QMetaObject>
 
 namespace Konveyor
@@ -39,6 +44,14 @@ void KonveyorEffect::requestOverview(Layout::OverviewRequest request)
     }
 }
 
+bool KonveyorEffect::togglesOverview(const KWin::KeyboardKeyEvent &event) const
+{
+    const KWin::Xkb *xkb = KWin::input()->keyboard()->xkb();
+    return d->shortcuts.togglesOverview(
+               event.nativeScanCode + 8, bindModifiersOf(event.modifiersRelevantForGlobalShortcuts), xkb->keymap(), xkb->currentLayout())
+        || d->overview->magnifier().kdeOverviewKey(QKeyCombination(event.modifiersRelevantForGlobalShortcuts, event.key));
+}
+
 void KonveyorEffect::startOverview()
 {
     d->overview = std::make_unique<OverviewSystem>(OverviewHost {
@@ -51,6 +64,7 @@ void KonveyorEffect::startOverview()
         [this] -> const Config::Config & { return d->config.config(); },
         [this] { scheduleFlush(); },
         [this] { minimapClicked(); },
+        [this](const KWin::KeyboardKeyEvent &event) { return togglesOverview(event); },
     });
     d->input->setOverviewKeys([this](KWin::KeyboardKeyEvent *event) { return d->overview->key(event); });
     d->gestureInput->setObserver(d->overview.get());

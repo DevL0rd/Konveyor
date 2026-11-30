@@ -151,6 +151,19 @@ bool ShortcutManager::triggerKeyPosition(
     return false;
 }
 
+bool ShortcutManager::togglesOverview(quint32 keycode, Config::BindModifiers modifiers, xkb_keymap *keymap, xkb_layout_index_t layout) const
+{
+    static const QStringList overviewActions {
+        QStringLiteral("toggle-overview"), QStringLiteral("open-overview"), QStringLiteral("close-overview")};
+    return std::ranges::any_of(m_binds, [&](const Config::Bind &bind) {
+        if (bind.trigger != Config::BindTrigger::Key || bind.resolvedModifiers != modifiers
+            || !overviewActions.contains(bind.action.name)) {
+            return false;
+        }
+        return typedKeycode(bind, keymap, layout) == keycode;
+    });
+}
+
 bool ShortcutManager::registersWithKde(const Config::Bind &bind)
 {
     const Config::BindModifiers levels = Config::BindModifier::IsoLevel3Shift | Config::BindModifier::IsoLevel5Shift;
@@ -162,8 +175,13 @@ bool ShortcutManager::keyMatches(const Config::Bind &bind, quint32 keycode, xkb_
     if (registersWithKde(bind)) {
         return Config::usKeycode(bind.keysym) == keycode && !Config::layoutTypesKeysym(keymap, layout, bind.keysym);
     }
+    return typedKeycode(bind, keymap, layout) == keycode;
+}
+
+std::optional<quint32> ShortcutManager::typedKeycode(const Config::Bind &bind, xkb_keymap *keymap, xkb_layout_index_t layout)
+{
     const std::optional<quint32> typed = Config::keycodeOnLayout(keymap, layout, bind.keysym);
-    return (typed ? typed : Config::usKeycode(bind.keysym)) == keycode;
+    return typed ? typed : Config::usKeycode(bind.keysym);
 }
 
 bool ShortcutManager::heldByUser(const Config::Bind &bind) const

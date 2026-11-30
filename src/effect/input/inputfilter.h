@@ -12,6 +12,8 @@
 namespace Konveyor
 {
 
+Config::BindModifiers bindModifiersOf(Qt::KeyboardModifiers modifiers);
+
 using PointerBind = std::function<bool(Config::BindTrigger, Config::BindModifiers, Config::MouseButton, Config::ScrollDirection)>;
 
 struct InputHandlers

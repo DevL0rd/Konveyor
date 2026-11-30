@@ -1,7 +1,6 @@
 #pragma once
 
 #include "layout/overview/zoommodel.h"
-#include "overview/keyswallowfilter.h"
 #include "overview/overviewhit.h"
 #include "overview/overviewpointerfilter.h"
 #include "overview/overviewsystem.h"
@@ -48,6 +47,7 @@ public:
     std::optional<RowReorder> reorder() const override { return m_reorder; }
 
     bool key(KWin::KeyboardKeyEvent *event) override;
+    bool axis(const KWin::PointerAxisEvent &event) override;
     bool touchDown(qint32 id, const QPointF &position, qint64 timestampMs) override;
     bool touchMotion(qint32 id, const QPointF &position, qint64 timestampMs) override;
     bool touchUp(qint32 id, qint64 timestampMs) override;
@@ -98,14 +98,13 @@ private:
     bool pointerTakes(const QPointF &position) const override { return !m_hits.isOverlayAt(position); }
     void pointerMoved(const QPointF &position) override;
     void pointerButton(const KWin::PointerButtonEvent &event) override;
-    bool pointerAxis(const KWin::PointerAxisEvent &event) override;
 
     void leave();
     void resetSelection();
     void setSelection(std::optional<Layout::WindowId> id);
-    bool swallowsKey(const KWin::KeyboardKeyEvent &event) const;
-    bool takesKey(const KWin::KeyboardKeyEvent &event) const;
-    bool handleKey(Qt::Key key, bool repeat);
+    bool ownsKey(const KWin::KeyboardKeyEvent &event) const;
+    bool isControlKey(const KWin::KeyboardKeyEvent &event) const;
+    void handleKey(Qt::Key key, bool repeat);
     void escape();
     void moveSelection(Layout::Direction direction);
     void zoomAroundSelection(int direction);
@@ -140,12 +139,11 @@ private:
     OverviewControls m_controls;
     OverviewHits m_hits;
     OverviewPointerFilter m_pointer;
-    KeySwallowFilter m_swallow;
     std::optional<Press> m_press;
     std::optional<Layout::WindowId> m_selected;
     std::optional<RowReorder> m_reorder;
     std::optional<Follow> m_follow;
-    QSet<quint32> m_keys;
+    QHash<quint32, bool> m_keys;
     QSet<qint32> m_touches;
     std::optional<Touch> m_touch;
     bool m_enabled = false;

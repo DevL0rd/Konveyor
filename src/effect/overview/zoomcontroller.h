@@ -50,6 +50,7 @@ public:
     bool overviewShown() const { return m_shown; }
     const Layout::ZoomModel &model() const { return m_model; }
     bool magnifierUsable() const { return m_bridge.isUsable(); }
+    bool kdeOverviewKey(const QKeyCombination &combination) const { return m_redirect->togglesWith(combination); }
 
 private:
     struct Command
@@ -74,6 +75,7 @@ private:
         Layout::ZoomDevice device = Layout::ZoomDevice::Wheel;
         Layout::ZoomFocus focus;
         QPointF vector;
+        Anim::Duration inputTime {};
         std::optional<Layout::ReturnWorkspace> target;
         std::optional<Layout::WindowId> window;
     };

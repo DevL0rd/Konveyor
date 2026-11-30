@@ -8,7 +8,10 @@
 #include <effect/quickeffect.h>
 
 #include <KConfigGroup>
+#include <KGlobalAccel>
 #include <KSharedConfig>
+
+#include <algorithm>
 
 namespace Konveyor
 {
@@ -38,6 +41,16 @@ KdeOverviewRedirect::KdeOverviewRedirect(KWin::Effect &host, KdeRedirectHooks ho
 {
     connect(m_touchAction.get(), &QAction::triggered, this, [this] { m_hooks.toggle(); });
     connect(KWin::effects, SIGNAL(effectsChanged()), this, SLOT(onEffectsChanged()));
+}
+
+bool KdeOverviewRedirect::togglesWith(const QKeyCombination &combination) const
+{
+    if (!m_enabled || !m_state || !m_state->toggleAction()) {
+        return false;
+    }
+    const QList<QKeySequence> shortcuts = KGlobalAccel::self()->shortcut(m_state->toggleAction());
+    return std::ranges::any_of(
+        shortcuts, [&combination](const QKeySequence &shortcut) { return shortcut.count() == 1 && shortcut[0] == combination; });
 }
 
 void KdeOverviewRedirect::onEffectsChanged()
