@@ -125,7 +125,6 @@ OverviewGeometryInput Engine::Private::overviewGeometryInput(const Monitor &moni
     const std::vector<double> offsets = workspaceRenderOffsets(monitor);
     OverviewGeometryInput input;
     input.viewSize = monitor.area().viewSize;
-    input.reserved = overview.reserved.value(monitor.outputName());
     input.cardGap = config.overview.cardGap;
     input.minimumScale = config.overview.minimumScale;
     input.activeWorkspace = activeWorkspace;
@@ -255,7 +254,6 @@ OverviewView Engine::Private::overviewView(
     view.output = monitor.outputName();
     const OutputInfo info = outputInfos.value(view.output);
     view.outputGeometry = info.geometry.isValid() ? info.geometry : QRectF(QPointF(), monitor.area().viewSize);
-    view.reserved = overview.reserved.value(view.output);
     const QPointF origin = view.outputGeometry.topLeft();
 
     const std::vector<std::size_t> wsIndices = visibleOverviewWorkspaces(monitor, overview.dragWindow.has_value());

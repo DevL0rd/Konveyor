@@ -34,15 +34,11 @@ class TestOverviewGeometry : public QObject
 private Q_SLOTS:
     void singleWorkspaceStaysLarge();
     void scaleShrinksWithStackAndClampsToMinimum();
-    void reservedInsetsShrinkScale();
     void cardsStackVerticallyWithGap();
     void windowFramesScaleIntoEachCard();
     void cameraClampsToContent();
     void cameraSeedsOnActiveWorkspace();
     void offscreenSidesReportHiddenContent();
-    void hitTestingPrefersLaterWorkspaces();
-    void nearestCardFollowsVerticalDistance();
-    void workspacePointUnmapsThroughCard();
     void emptyInputIsHarmless();
 };
 
@@ -69,17 +65,6 @@ void TestOverviewGeometry::scaleShrinksWithStackAndClampsToMinimum()
 
     const OverviewGeometry eight = computeOverviewGeometry(inputFor(8, 0.5));
     QVERIFY(near(eight.scale, 0.5));
-}
-
-void TestOverviewGeometry::reservedInsetsShrinkScale()
-{
-    OverviewGeometryInput input = inputFor(2);
-    const double unreserved = computeOverviewGeometry(input).scale;
-
-    input.reserved = QMarginsF(0, 0, 0, 216);
-    const OverviewGeometry reserved = computeOverviewGeometry(input);
-    QVERIFY(reserved.scale < unreserved);
-    QVERIFY(near(reserved.scale, 799.2 / 2246.4));
 }
 
 void TestOverviewGeometry::cardsStackVerticallyWithGap()
@@ -154,56 +139,11 @@ void TestOverviewGeometry::offscreenSidesReportHiddenContent()
     QVERIFY(!topLeft.contains(OverviewSide::Left));
 }
 
-void TestOverviewGeometry::hitTestingPrefersLaterWorkspaces()
-{
-    OverviewGeometry geometry;
-    geometry.cards = {QRectF(0, 0, 100, 100), QRectF(0, 150, 100, 100)};
-    geometry.windows = {{QRectF(10, 10, 200, 200)}, {QRectF(10, 150, 50, 50)}};
-
-    QVERIFY(overviewCardAt(geometry, QPointF(50, 50)) == 0);
-    QVERIFY(!overviewCardAt(geometry, QPointF(50, 120)));
-    QVERIFY(overviewWindowAt(geometry, QPointF(15, 15)) == qMakePair(0, 0));
-    QVERIFY(overviewWindowAt(geometry, QPointF(15, 165)) == qMakePair(1, 0));
-    QVERIFY(overviewWindowAt(geometry, QPointF(50, 60)) == qMakePair(0, 0));
-    QVERIFY(!overviewWindowAt(geometry, QPointF(5, 5)));
-    QCOMPARE(overviewContentPoint(geometry, QPointF(5, 7)), QPointF(5, 7));
-}
-
-void TestOverviewGeometry::nearestCardFollowsVerticalDistance()
-{
-    OverviewGeometry geometry;
-    geometry.cards = {QRectF(0, 0, 100, 100), QRectF(0, 150, 100, 100)};
-
-    QVERIFY(overviewNearestCard(geometry, QPointF(50, 120)) == 0);
-    QVERIFY(overviewNearestCard(geometry, QPointF(50, 140)) == 1);
-    QVERIFY(overviewNearestCard(geometry, QPointF(50, 400)) == 1);
-    QVERIFY(overviewNearestCard(geometry, QPointF(50, -50)) == 0);
-    QVERIFY(!overviewNearestCard(OverviewGeometry {}, QPointF(0, 0)));
-}
-
-void TestOverviewGeometry::workspacePointUnmapsThroughCard()
-{
-    OverviewGeometry geometry;
-    geometry.scale = 0.5;
-    geometry.cards = {QRectF(0, 0, 100, 100), QRectF(0, 150, 100, 100)};
-
-    QCOMPARE(overviewWorkspacePoint(geometry, 1, QPointF(25, 175)), QPointF(50, 50));
-    QCOMPARE(overviewWorkspacePoint(geometry, 0, QPointF(25, 25)), QPointF(50, 50));
-    QCOMPARE(overviewWorkspacePoint(geometry, 2, QPointF(25, 25)), QPointF(25, 25));
-    QCOMPARE(overviewWorkspacePoint(geometry, -1, QPointF(25, 25)), QPointF(25, 25));
-
-    geometry.scale = 0.0;
-    QCOMPARE(overviewWorkspacePoint(geometry, 0, QPointF(25, 25)), QPointF(25, 25));
-}
-
 void TestOverviewGeometry::emptyInputIsHarmless()
 {
     const OverviewGeometry geometry = computeOverviewGeometry(OverviewGeometryInput {});
     QVERIFY(geometry.cards.isEmpty());
     QVERIFY(geometry.windows.isEmpty());
-    QVERIFY(!overviewCardAt(geometry, QPointF(0, 0)));
-    QVERIFY(!overviewNearestCard(geometry, QPointF(0, 0)));
-    QVERIFY(!overviewWindowAt(geometry, QPointF(0, 0)));
 }
 
 QTEST_MAIN(TestOverviewGeometry)

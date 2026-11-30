@@ -38,28 +38,6 @@ std::optional<OverviewView> Engine::overviewView(const QString &output) const
     return d->overviewView(output);
 }
 
-void Engine::setOverviewReserved(const QString &output, const QMarginsF &reserved)
-{
-    if (d->overview.reserved.value(output) != reserved) {
-        d->overview.reserved.insert(output, reserved);
-    }
-}
-
-void Engine::overviewPan(const QString &output, const QPointF &delta)
-{
-    if (!d->builtinOverviewOpen() || delta.isNull()) {
-        return;
-    }
-    const std::optional<OverviewView> view = d->overviewView(output);
-    if (!view) {
-        return;
-    }
-    const QRectF bounds = view->contentBounds.united(QRectF(view->camera, view->outputGeometry.size()));
-    const QPointF moved = view->camera + delta;
-    d->stopOverviewCameraPan(output);
-    d->overview.cameras.insert(output, clampOverviewCamera(bounds, view->outputGeometry.size(), moved));
-}
-
 std::optional<WindowId> Engine::Private::centeredOverviewWindow(const OverviewView &view) const
 {
     const QPointF center = view.outputGeometry.center();
@@ -113,14 +91,14 @@ void Engine::overviewScroll(const QString &output, Qt::Orientation orientation, 
             d->focusOverviewMonitor(output);
             return;
         }
-        d->settleOverviewAfterWorkspaceChange(output, *monitor, false, monitor->activeWorkspace().overviewPanned(), 0.0);
+        d->settleOverviewAfterWorkspaceChange(output, *monitor, false, 0.0);
         return;
     }
     const double beforeCameraY = d->overviewCameraY(output).value_or(0.0);
     if (!d->stepOverviewVertical(*monitor, units)) {
         return;
     }
-    d->settleOverviewAfterWorkspaceChange(output, *monitor, true, monitor->activeWorkspace().overviewPanned(), beforeCameraY);
+    d->settleOverviewAfterWorkspaceChange(output, *monitor, true, beforeCameraY);
 }
 
 bool Engine::Private::stepOverviewVertical(Monitor &monitor, double units)
@@ -193,19 +171,18 @@ std::optional<double> Engine::Private::overviewCameraY(const QString &output) co
 }
 
 void Engine::Private::settleOverviewAfterWorkspaceChange(
-    const QString &output, const Monitor &monitor, bool workspaceChanged, bool panned, double beforeCameraY)
+    const QString &output, const Monitor &monitor, bool workspaceChanged, double beforeCameraY)
 {
     stopOverviewCameraPan(output);
     overview.cameras.remove(output);
-    const std::optional<OverviewView> afterView = (workspaceChanged && config.animations.enabled)
-            || !monitor.activeWorkspace().activeWindow() || (workspaceChanged && monitor.activeWorkspace().overviewPanned())
-        ? overviewView(output)
-        : std::nullopt;
+    std::optional<OverviewView> afterView;
+    if ((workspaceChanged && config.animations.enabled) || !monitor.activeWorkspace().activeWindow()) {
+        afterView = overviewView(output);
+    }
     if (workspaceChanged) {
         restartOverviewCameraY(output, afterView, beforeCameraY);
     }
-    std::optional<WindowId> next = (workspaceChanged && panned) ? (afterView ? centeredOverviewWindow(*afterView) : std::nullopt)
-                                                                : monitor.activeWorkspace().activeWindow();
+    std::optional<WindowId> next = monitor.activeWorkspace().activeWindow();
     if (!next && afterView) {
         next = centeredOverviewWindow(*afterView);
     }
@@ -265,7 +242,7 @@ void Engine::overviewNavigate(OverviewDirection direction)
     if (!changed) {
         return;
     }
-    d->settleOverviewAfterWorkspaceChange(output, *monitor, workspaceChanged, monitor->activeWorkspace().overviewPanned(), beforeCameraY);
+    d->settleOverviewAfterWorkspaceChange(output, *monitor, workspaceChanged, beforeCameraY);
 }
 
 }

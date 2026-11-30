@@ -9,8 +9,6 @@ class TestOverviewPointer : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void panDeltaFollowsOrientationAndShift();
-    void panDeltaScalesTouchpadDeltas();
     void pressOnWindowSelectsAndReleaseActivates();
     void clickWithoutTravelActivatesInsteadOfDragging();
     void pressOnCardSwitchesWorkspace();
@@ -26,22 +24,6 @@ private Q_SLOTS:
     void touchpadScrollAccumulatesSmallDeltas();
     void hoverSelectsWindowAndToggleExitFocusesSelection();
 };
-
-void TestOverviewPointer::panDeltaFollowsOrientationAndShift()
-{
-    QCOMPARE(Layout::overviewPanDelta(Qt::Vertical, 15.0, 0, false, false), QPointF(0, 140));
-    QCOMPARE(Layout::overviewPanDelta(Qt::Vertical, 0.0, 240, false, false), QPointF(0, 280));
-    QCOMPARE(Layout::overviewPanDelta(Qt::Vertical, -15.0, 0, false, true), QPointF(-140, 0));
-    QCOMPARE(Layout::overviewPanDelta(Qt::Horizontal, 30.0, 0, false, false), QPointF(280, 0));
-    QVERIFY(Layout::overviewPanDelta(Qt::Vertical, 0.0, 0, false, false).isNull());
-}
-
-void TestOverviewPointer::panDeltaScalesTouchpadDeltas()
-{
-    QCOMPARE(Layout::overviewPanDelta(Qt::Vertical, 15.0, 0, true, false), QPointF(0, 45));
-    QCOMPARE(Layout::overviewPanDelta(Qt::Vertical, 0.0, 60, true, false), QPointF(0, 22.5));
-    QCOMPARE(Layout::overviewPanDelta(Qt::Horizontal, -15.0, 0, true, false), QPointF(-45, 0));
-}
 
 void TestOverviewPointer::pressOnWindowSelectsAndReleaseActivates()
 {

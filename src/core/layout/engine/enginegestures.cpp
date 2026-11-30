@@ -191,8 +191,7 @@ void Engine::Private::edgeScrollAt(Monitor &monitor, QPointF local)
     if (!view) {
         return;
     }
-    const QRectF workArea
-        = view->outputGeometry.adjusted(view->reserved.left(), view->reserved.top(), -view->reserved.right(), -view->reserved.bottom());
+    const QRectF workArea = view->outputGeometry;
     const double edgeX = std::clamp(workArea.width() * 0.08, 72.0, 140.0);
     const double edgeY = std::clamp(workArea.height() * 0.08, 60.0, 120.0);
     const Anim::Duration now = clock.rawNow();

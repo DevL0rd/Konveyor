@@ -15,7 +15,6 @@ Layout::OverviewView sampleView()
     Layout::OverviewView view;
     view.output = QStringLiteral("DP-1");
     view.outputGeometry = QRectF(0, 0, 1000, 600);
-    view.reserved = QMarginsF(0, 40, 0, 0);
     view.activeWorkspace = 1;
     view.workspaceRects = {QRectF(20, 20, 400, 240), QRectF(20, 280, 400, 240), QRectF(20, 540, 400, 240)};
     view.offscreen = {Layout::OverviewSide::Left, Layout::OverviewSide::Bottom};
@@ -171,8 +170,7 @@ void TestOverviewPaint::edgesFollowOffscreenSides()
 void TestOverviewPaint::edgesSkipAnEmptyWorkArea()
 {
     Layout::OverviewView view = sampleView();
-    view.outputGeometry = QRectF(0, 0, 100, 40);
-    view.reserved = QMarginsF(0, 40, 0, 0);
+    view.outputGeometry = QRectF(0, 0, 100, 0);
     QVERIFY(Layout::overviewPaintEdges(view).isEmpty());
 }
 

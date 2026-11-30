@@ -1,13 +1,9 @@
 #pragma once
 
 #include <QList>
-#include <QMarginsF>
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
-
-#include <optional>
-#include <utility>
 
 namespace Konveyor::Layout
 {
@@ -24,7 +20,6 @@ enum class OverviewSide
 struct OverviewGeometryInput
 {
     QSizeF viewSize;
-    QMarginsF reserved;
     // Gap between cards as a fraction of the output height.
     double cardGap = 0.08;
     // One entry per workspace; frames are workspace-local logical rects.
@@ -52,12 +47,5 @@ QRectF overviewViewport(const QPointF &camera, const QSizeF &viewSize);
 QList<OverviewSide> overviewOffscreenSides(const QRectF &content, const QRectF &viewport);
 // Smallest camera move that brings target fully into view, then clamped to content.
 QPointF overviewRevealCamera(const QRectF &content, const QSizeF &viewSize, const QPointF &camera, const QRectF &target);
-
-QPointF overviewContentPoint(const OverviewGeometry &geometry, const QPointF &outputPoint);
-std::optional<int> overviewCardAt(const OverviewGeometry &geometry, const QPointF &contentPoint);
-std::optional<int> overviewNearestCard(const OverviewGeometry &geometry, const QPointF &contentPoint);
-std::optional<QPair<int, int>> overviewWindowAt(const OverviewGeometry &geometry, const QPointF &contentPoint);
-// Maps a content-space point onto a workspace-local frame coordinate.
-QPointF overviewWorkspacePoint(const OverviewGeometry &geometry, int workspace, const QPointF &contentPoint);
 
 }

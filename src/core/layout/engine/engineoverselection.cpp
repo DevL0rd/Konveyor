@@ -3,16 +3,6 @@
 namespace Konveyor::Layout
 {
 
-namespace
-{
-
-OverviewTarget targetAt(const OverviewWindow &window, const QRectF &outputGeometry)
-{
-    return OverviewTarget {window.rect.center() - outputGeometry.topLeft()};
-}
-
-}
-
 std::optional<WindowId> Engine::overviewSelectedWindow() const
 {
     if (!d->overview.selected || !windowState(*d->overview.selected)) {
@@ -77,36 +67,6 @@ const OverviewView *viewOfSelection(const QList<OverviewView> &views, std::optio
     return nullptr;
 }
 
-}
-
-void Engine::overviewMoveSelection(OverviewDirection direction)
-{
-    const QList<OverviewView> views = overviewViews();
-    if (views.isEmpty()) {
-        return;
-    }
-    const OverviewView *view = viewOfSelection(views, overviewSelectedWindow());
-    if (!view) {
-        if (const Monitor *monitor = d->activeMonitor()) {
-            view = viewAt(views, monitor->outputName());
-        }
-    }
-    if (!view) {
-        view = &views.first();
-    }
-
-    QList<OverviewTarget> targets;
-    int current = -1;
-    for (qsizetype index = 0; index < view->windows.size(); ++index) {
-        targets.append(targetAt(view->windows.at(index), view->outputGeometry));
-        if (view->windows.at(index).id == overviewSelectedWindow()) {
-            current = static_cast<int>(index);
-        }
-    }
-    const std::optional<int> next = overviewNextTarget(targets, current, direction);
-    if (next) {
-        overviewSelectWindow(view->windows.at(*next).id);
-    }
 }
 
 void Engine::overviewCycleSelection(bool forward)

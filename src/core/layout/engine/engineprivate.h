@@ -118,7 +118,6 @@ struct OverviewRuntime
     QHash<QString, QPointF> cameras;
     QHash<QString, Anim::Animation> cameraYAnimations;
     QHash<QString, OverviewCameraPan> cameraPans;
-    QHash<QString, QMarginsF> reserved;
     std::optional<WindowId> selected;
     std::optional<WindowId> dragWindow;
     QString dragOutput;
@@ -270,8 +269,7 @@ struct Engine::Private
         OverviewView &view, const Monitor &monitor, const OverviewGeometry &geometry, const std::vector<std::size_t> &wsIndices) const;
     std::optional<QRectF> overviewDropHintRect(const Monitor &monitor, const QList<QRectF> &cards, int dropWorkspace, double scale) const;
     void appendOverviewDragWindow(OverviewView &view, const WindowState &draggedState, double scale) const;
-    void settleOverviewAfterWorkspaceChange(
-        const QString &output, const Monitor &monitor, bool workspaceChanged, bool panned, double beforeCameraY);
+    void settleOverviewAfterWorkspaceChange(const QString &output, const Monitor &monitor, bool workspaceChanged, double beforeCameraY);
     bool stepOverviewVertical(Monitor &monitor, double units);
     bool stepOverviewHorizontal(Workspace &workspace, double units);
     Workspace *overviewWorkspaceUnderPointer(Monitor &monitor, const QString &output, const std::optional<QPointF> &pointer);

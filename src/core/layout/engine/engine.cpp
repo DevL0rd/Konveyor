@@ -276,9 +276,6 @@ void Engine::Private::setOverviewState(bool open)
     overviewOpen = open;
     for (Monitor &monitor : monitors) {
         monitor.overviewOpen = open;
-        for (Workspace &workspace : monitor.workspaces()) {
-            workspace.setOverviewOpen(open);
-        }
     }
     if (!open) {
         overview.selected.reset();

@@ -9,11 +9,6 @@ namespace Konveyor::Layout
 namespace
 {
 
-QRectF workArea(const OverviewView &view)
-{
-    return view.outputGeometry.adjusted(view.reserved.left(), view.reserved.top(), -view.reserved.right(), -view.reserved.bottom());
-}
-
 QPointF edgeCenter(OverviewSide side, const QRectF &area, double margin)
 {
     switch (side) {
@@ -101,7 +96,7 @@ QList<OverviewPaintEdge> overviewPaintEdges(const OverviewView &view, Config::Ov
     if (indicators == Config::OverviewIndicators::Off) {
         return edges;
     }
-    const QRectF area = workArea(view);
+    const QRectF area = view.outputGeometry;
     if (area.isEmpty()) {
         return edges;
     }

@@ -217,14 +217,6 @@ void TestOverviewState::camerasSeedOnEachOutputsActiveWorkspace()
         const QRectF active = view.workspaceRects.at(view.activeWorkspace).translated(-view.outputGeometry.topLeft());
         QVERIFY(viewport.intersects(active));
     }
-
-    const Layout::OverviewView *laptopView = viewFor(views, QStringLiteral("DP-1"));
-    const QPointF laptopCamera = laptopView->camera;
-    const QPointF externalCamera = viewFor(views, QStringLiteral("HDMI-A-1"))->camera;
-    fixture.engine().overviewPan(QStringLiteral("HDMI-A-1"), QPointF(0, 30));
-    const QList<Layout::OverviewView> moved = fixture.engine().overviewViews();
-    QCOMPARE(viewFor(moved, QStringLiteral("DP-1"))->camera, laptopCamera);
-    QCOMPARE(viewFor(moved, QStringLiteral("HDMI-A-1"))->camera, externalCamera + QPointF(0, 30));
 }
 
 void TestOverviewState::disablingTheConfigClosesTheOverview()
@@ -252,7 +244,6 @@ void TestOverviewState::emptyOverviewIsHarmless()
     QVERIFY(!fixture.engine().overviewViews().isEmpty());
     QVERIFY(!fixture.engine().overviewSelectedWindow());
 
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Down);
     fixture.engine().overviewCycleSelection(true);
     QVERIFY(!fixture.engine().overviewSelectedWindow());
     QVERIFY(!fixture.engine().overviewActivateSelected());
@@ -266,10 +257,13 @@ void TestOverviewState::closeZoomLandsOnTheLiveLayoutAfterTheCameraMoved()
     Fixture fixture {overviewConfig(true)};
     fixture.add(QStringLiteral("a"));
     addBelow(fixture, QStringLiteral("c"));
+    addBelow(fixture, QStringLiteral("d"));
+    fixture.perform(QStringLiteral("focus-workspace-up"));
     openOverview(fixture);
     fixture.advanceInSteps(220, 10);
     const QPointF cameraBefore = fixture.engine().overviewViews().first().camera;
-    fixture.engine().overviewPan(QStringLiteral("DP-1"), QPointF(400, 400));
+    fixture.engine().overviewScroll(QStringLiteral("DP-1"), Qt::Vertical, Layout::OverviewScrollAmount {0.0, 120}, false);
+    fixture.advanceInSteps(220, 10);
 
     const Layout::OverviewView view = fixture.engine().overviewViews().first();
     QVERIFY(view.camera != cameraBefore);
@@ -281,9 +275,12 @@ void TestOverviewState::selectionPansTheCameraInsteadOfSnapping()
     Fixture fixture {overviewConfig(true)};
     const Layout::WindowId a = fixture.add(QStringLiteral("a"));
     addBelow(fixture, QStringLiteral("c"));
+    addBelow(fixture, QStringLiteral("d"));
+    fixture.perform(QStringLiteral("focus-workspace-up"));
     openOverview(fixture);
     fixture.advanceInSteps(220, 10);
-    fixture.engine().overviewPan(QStringLiteral("DP-1"), QPointF(0, 1e6));
+    fixture.engine().overviewScroll(QStringLiteral("DP-1"), Qt::Vertical, Layout::OverviewScrollAmount {0.0, 120}, false);
+    fixture.advanceInSteps(220, 10);
     const Layout::OverviewView bottom = fixture.engine().overviewViews().first();
     QVERIFY(bottom.camera.y() > 0.0);
 
@@ -311,10 +308,14 @@ void TestOverviewState::activatingDuringARevealPanStillLandsOnTheLiveLayout()
     const Layout::WindowId a = fixture.add(QStringLiteral("a"));
     fixture.add(QStringLiteral("b"));
     addBelow(fixture, QStringLiteral("c"));
+    const Layout::WindowId d = addBelow(fixture, QStringLiteral("d"));
+    fixture.perform(QStringLiteral("focus-workspace-up"));
     openOverview(fixture);
     fixture.advanceInSteps(220, 10);
-    fixture.engine().overviewPan(QStringLiteral("DP-1"), QPointF(0, 1e6));
+    fixture.engine().overviewSelectWindow(d);
+    fixture.advanceInSteps(220, 10);
     const QPointF cameraBefore = fixture.engine().overviewViews().first().camera;
+    QVERIFY(cameraBefore.y() > 0.0);
 
     fixture.engine().overviewSelectWindow(a);
     QCOMPARE(fixture.engine().overviewViews().first().camera, cameraBefore);

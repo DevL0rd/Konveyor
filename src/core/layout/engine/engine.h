@@ -241,7 +241,6 @@ struct OverviewView
     QList<QRectF> workspaceRects;
     QList<OverviewWindow> windows;
     int activeWorkspace = 0;
-    QMarginsF reserved;
     QList<OverviewSide> offscreen;
     // Index of the card being reordered, or -1.
     int draggedWorkspace = -1;
@@ -355,15 +354,12 @@ public:
     double overviewProgress() const;
     QList<OverviewView> overviewViews() const;
     std::optional<OverviewView> overviewView(const QString &output) const;
-    void setOverviewReserved(const QString &output, const QMarginsF &reserved);
-    void overviewPan(const QString &output, const QPointF &delta);
     void overviewScroll(const QString &output, Qt::Orientation orientation, const OverviewScrollAmount &amount, bool shift,
         bool finger = false, std::optional<QPointF> pointer = std::nullopt);
     void overviewNavigate(OverviewDirection direction);
     std::optional<WindowId> overviewSelectedWindow() const;
     void overviewSelectWindow(std::optional<WindowId> id);
     bool overviewActivateSelected();
-    void overviewMoveSelection(OverviewDirection direction);
     void overviewCycleSelection(bool forward);
     void overviewBeginWindowDrag(WindowId id, const QString &output, const QPointF &globalPos);
     void overviewBeginWorkspaceDrag(const QString &output, int workspaceIndex);

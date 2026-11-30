@@ -1,8 +1,6 @@
 #include "layout/overview/overviewgeometry.h"
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
 
 namespace Konveyor::Layout
 {
@@ -27,7 +25,7 @@ double cardGapOf(const OverviewGeometryInput &input)
 double usableHeightOf(const OverviewGeometryInput &input)
 {
     const double height = viewHeightOf(input);
-    return std::max(1.0, height - input.reserved.top() - input.reserved.bottom() - 2.0 * height * kMarginRatio);
+    return std::max(1.0, height - 2.0 * height * kMarginRatio);
 }
 
 void includeRect(QRectF &bounds, const QRectF &rect)
@@ -142,65 +140,6 @@ QList<OverviewSide> overviewOffscreenSides(const QRectF &content, const QRectF &
         sides.append(OverviewSide::Bottom);
     }
     return sides;
-}
-
-QPointF overviewContentPoint(const OverviewGeometry &geometry, const QPointF &outputPoint)
-{
-    return outputPoint + geometry.camera;
-}
-
-std::optional<int> overviewCardAt(const OverviewGeometry &geometry, const QPointF &contentPoint)
-{
-    for (qsizetype index = 0; index < geometry.cards.size(); ++index) {
-        if (geometry.cards.at(index).contains(contentPoint)) {
-            return static_cast<int>(index);
-        }
-    }
-    return std::nullopt;
-}
-
-std::optional<int> overviewNearestCard(const OverviewGeometry &geometry, const QPointF &contentPoint)
-{
-    if (geometry.cards.isEmpty()) {
-        return std::nullopt;
-    }
-    qsizetype best = 0;
-    double bestDistance = std::numeric_limits<double>::max();
-    for (qsizetype index = 0; index < geometry.cards.size(); ++index) {
-        const QRectF &card = geometry.cards.at(index);
-        double distance = 0.0;
-        if (contentPoint.y() < card.top()) {
-            distance = card.top() - contentPoint.y();
-        } else if (contentPoint.y() > card.bottom()) {
-            distance = contentPoint.y() - card.bottom();
-        }
-        if (distance < bestDistance) {
-            bestDistance = distance;
-            best = index;
-        }
-    }
-    return static_cast<int>(best);
-}
-
-std::optional<QPair<int, int>> overviewWindowAt(const OverviewGeometry &geometry, const QPointF &contentPoint)
-{
-    for (qsizetype workspace = geometry.windows.size(); workspace > 0; --workspace) {
-        const QList<QRectF> &windows = geometry.windows.at(workspace - 1);
-        for (qsizetype window = windows.size(); window > 0; --window) {
-            if (windows.at(window - 1).contains(contentPoint)) {
-                return QPair<int, int>(static_cast<int>(workspace - 1), static_cast<int>(window - 1));
-            }
-        }
-    }
-    return std::nullopt;
-}
-
-QPointF overviewWorkspacePoint(const OverviewGeometry &geometry, int workspace, const QPointF &contentPoint)
-{
-    if (workspace < 0 || workspace >= geometry.cards.size() || geometry.scale <= 0.0) {
-        return contentPoint;
-    }
-    return (contentPoint - geometry.cards.at(workspace).topLeft()) / geometry.scale;
 }
 
 }

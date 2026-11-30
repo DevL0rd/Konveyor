@@ -48,82 +48,11 @@ class TestOverviewKeyboard : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void selectionMovesInEachDirection();
-    void selectionStopsAtTheEdges();
-    void selectionWithoutCurrentStartsAtTheEdge();
     void selectionCyclesForwardAndBackward();
     void selectionScrollsOffscreenWindowIntoView();
     void activatingClosesTheOverviewAndFocuses();
     void activatingWithoutSelectionKeepsTheOverviewOpen();
 };
-
-void TestOverviewKeyboard::selectionMovesInEachDirection()
-{
-    Stacked stacked;
-    Fixture &fixture = stacked.fixture;
-
-    fixture.engine().setOverviewOpen(true);
-    fixture.engine().overviewSelectWindow(stacked.b);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.b));
-
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Left);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.a));
-
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Right);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.b));
-
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Down);
-    const auto below = selectedWindow(fixture.engine().overviewViews(), fixture.engine().overviewSelectedWindow());
-    QVERIFY(below);
-    QCOMPARE(below->workspaceIndex, 2);
-
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Up);
-    const auto above = selectedWindow(fixture.engine().overviewViews(), fixture.engine().overviewSelectedWindow());
-    QVERIFY(above);
-    QCOMPARE(above->workspaceIndex, 1);
-}
-
-void TestOverviewKeyboard::selectionStopsAtTheEdges()
-{
-    Stacked stacked;
-    Fixture &fixture = stacked.fixture;
-
-    fixture.engine().setOverviewOpen(true);
-    fixture.engine().overviewSelectWindow(stacked.a);
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Up);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.a));
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Left);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.a));
-
-    fixture.engine().overviewSelectWindow(stacked.d);
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Down);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.d));
-}
-
-void TestOverviewKeyboard::selectionWithoutCurrentStartsAtTheEdge()
-{
-    Stacked stacked;
-    Fixture &fixture = stacked.fixture;
-    fixture.engine().setOverviewOpen(true);
-
-    fixture.engine().overviewSelectWindow(std::nullopt);
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Left);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.a));
-
-    fixture.engine().overviewSelectWindow(std::nullopt);
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Right);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.b));
-
-    fixture.engine().overviewSelectWindow(std::nullopt);
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Down);
-    QCOMPARE(fixture.engine().overviewSelectedWindow(), std::optional(stacked.d));
-
-    fixture.engine().overviewSelectWindow(std::nullopt);
-    fixture.engine().overviewMoveSelection(Layout::OverviewDirection::Up);
-    const auto top = selectedWindow(fixture.engine().overviewViews(), fixture.engine().overviewSelectedWindow());
-    QVERIFY(top);
-    QCOMPARE(top->workspaceIndex, 1);
-}
 
 void TestOverviewKeyboard::selectionCyclesForwardAndBackward()
 {
@@ -161,7 +90,7 @@ void TestOverviewKeyboard::selectionScrollsOffscreenWindowIntoView()
     QCOMPARE(fixture.state(stacked.d).workspaceIndex, 3);
 
     fixture.engine().setOverviewOpen(true);
-    fixture.engine().overviewPan(QStringLiteral("DP-1"), QPointF(0, 1e6));
+    fixture.engine().overviewSelectWindow(stacked.d);
     const Layout::OverviewView bottom = fixture.engine().overviewViews().first();
     QVERIFY(bottom.camera.y() > 0.0);
 

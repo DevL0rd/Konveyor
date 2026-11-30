@@ -25,8 +25,6 @@ private Q_SLOTS:
     void blankWorkspaceStillGetsACard();
     void activeHiddenEmptyWorkspaceMapsToTheNearestCard();
     void selectionFollowsFocus();
-    void panOnlyMovesItsOwnOutput();
-    void reservedInsetsOnlyShrinkTheirOutput();
     void closingClearsViews();
 };
 
@@ -145,49 +143,6 @@ void TestOverviewViews::selectionFollowsFocus()
 
     pair.fixture.engine().overviewSelectWindow(9999);
     QCOMPARE(pair.fixture.engine().overviewSelectedWindow(), std::optional(pair.a));
-}
-
-void TestOverviewViews::panOnlyMovesItsOwnOutput()
-{
-    Config::Config config = overviewConfig();
-    config.workspaces
-        = {namedWorkspace(QStringLiteral("web")), namedWorkspace(QStringLiteral("chat")), namedWorkspace(QStringLiteral("mail"))};
-    TwoOutputs outputs(config);
-    Fixture &fixture = outputs.fixture;
-    const QList<Layout::OverviewView> before = outputs.openOneOnEach();
-    const Layout::OverviewView *laptopBefore = viewFor(before, QStringLiteral("DP-1"));
-    const QPointF externalCamera = viewFor(before, QStringLiteral("HDMI-A-1"))->camera;
-    QVERIFY(laptopBefore->workspaceRects.size() >= 3);
-
-    fixture.engine().overviewPan(QStringLiteral("DP-1"), QPointF(0, 25));
-    const QList<Layout::OverviewView> after = fixture.engine().overviewViews();
-    const Layout::OverviewView *laptopAfter = viewFor(after, QStringLiteral("DP-1"));
-    QCOMPARE(laptopAfter->camera, laptopBefore->camera + QPointF(0, 25));
-    QCOMPARE(viewFor(after, QStringLiteral("HDMI-A-1"))->camera, externalCamera);
-
-    fixture.engine().overviewPan(QStringLiteral("DP-1"), QPointF(0, 1e6));
-    const QList<Layout::OverviewView> clampedViews = fixture.engine().overviewViews();
-    const Layout::OverviewView *clamped = viewFor(clampedViews, QStringLiteral("DP-1"));
-    QCOMPARE(clamped->camera.y(), clamped->contentBounds.bottom() - 1080);
-    QCOMPARE(clamped->camera.x(), laptopAfter->camera.x());
-}
-
-void TestOverviewViews::reservedInsetsOnlyShrinkTheirOutput()
-{
-    TwoOutputs outputs;
-    Fixture &fixture = outputs.fixture;
-    const QList<Layout::OverviewView> before = outputs.openOneOnEach();
-    const double laptopScale = viewFor(before, QStringLiteral("DP-1"))->scale;
-    const double externalScale = viewFor(before, QStringLiteral("HDMI-A-1"))->scale;
-
-    fixture.engine().setOverviewReserved(QStringLiteral("DP-1"), QMarginsF(0, 0, 0, 400));
-    const QList<Layout::OverviewView> after = fixture.engine().overviewViews();
-    const Layout::OverviewView *laptop = viewFor(after, QStringLiteral("DP-1"));
-    const Layout::OverviewView *external = viewFor(after, QStringLiteral("HDMI-A-1"));
-    QCOMPARE(laptop->reserved, QMarginsF(0, 0, 0, 400));
-    QVERIFY(laptop->scale < laptopScale);
-    QCOMPARE(external->reserved, QMarginsF());
-    QCOMPARE(external->scale, externalScale);
 }
 
 void TestOverviewViews::closingClearsViews()
