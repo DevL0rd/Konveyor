@@ -19,6 +19,9 @@ constexpr ElasticLimit DragDetachResistance {1.0, 0.5};
 
 QPointF WindowDrag::renderLocation() const
 {
+    if (!tile && canvas) {
+        return pointerPos - QPointF(pointerRatio.x() * canvasSize.width(), pointerRatio.y() * canvasSize.height()) - canvasOffset;
+    }
     if (!tile) {
         return pointerPos;
     }
@@ -46,7 +49,9 @@ bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer, const WindowDr
 
     WindowDrag move;
     move.window = id;
-    move.activateWorkspace = options.activateWorkspace;
+    move.canvas = options.canvas;
+    move.canvasSize = tile->windowSize();
+    move.canvasOffset = tile->windowOffset();
     move.origin
         = {*origin, monitor->outputName(), *monitor->indexOfWorkspace(workspace->id()), tile->window().requestedMode(), d->focused == id};
     move.output = monitor->outputName();
@@ -58,31 +63,26 @@ bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer, const WindowDr
     move.pointerRatio = QPointF(
         std::clamp(within.x() / std::max(size.width(), 1.0), 0.0, 1.0), std::clamp(within.y() / std::max(size.height(), 1.0), 0.0, 1.0));
     d->windowDrag = move;
-
-    for (Monitor &each : d->monitors) {
-        if (!move.isFloating) {
-            for (Workspace &ws : each.workspaces()) {
-                ws.beginEdgeScroll();
-            }
-        }
+    if (!move.isFloating && !move.canvas) {
+        d->beginDragEdgeScroll();
     }
     return true;
 }
 
-void Engine::Private::beginInteractiveMoving(const QString &output)
+bool Engine::Private::liftDraggedTile()
 {
     WindowDrag &move = *windowDrag;
     Workspace *workspace = workspaceOf(move.window);
     if (!workspace) {
         windowDrag.reset();
-        return;
+        return false;
     }
     workspace->setFullscreen(move.window, false);
     workspace->setMaximized(move.window, false);
     workspace = workspaceOf(move.window);
     if (!workspace) {
         windowDrag.reset();
-        return;
+        return false;
     }
 
     DetachedTile removed = workspace->removeTile(move.window);
@@ -91,11 +91,20 @@ void Engine::Private::beginInteractiveMoving(const QString &output)
     move.width = removed.width;
     move.fillsWidth = removed.fillsWidth;
     move.isFloating = removed.isFloating;
-    if (!move.isFloating) {
-        removed.tile.fadeOpacity(1.0, DraggedWindowOpacity, options->animations.windowMovement);
-        removed.tile.keepFadeAfterFinish();
-    }
     move.tile = std::move(removed.tile);
+    return true;
+}
+
+void Engine::Private::beginInteractiveMoving(const QString &output)
+{
+    if (!liftDraggedTile()) {
+        return;
+    }
+    WindowDrag &move = *windowDrag;
+    if (!move.isFloating) {
+        move.tile->fadeOpacity(1.0, DraggedWindowOpacity, options->animations.windowMovement);
+        move.tile->keepFadeAfterFinish();
+    }
     move.moving = true;
     move.output = output;
     if (const auto idx = monitorIndexByName(output)) {
@@ -115,17 +124,18 @@ void Engine::updateWindowDrag(const QPointF &pointer, const QString &output)
     const QPointF delta = pointer - move.lastPointer;
     move.lastPointer = pointer;
 
-    if (!move.moving) {
-        move.pointerDelta += delta;
-        const double squared = QPointF::dotProduct(move.pointerDelta, move.pointerDelta);
-        const double factor = DragDetachResistance.band(squared / DragDetachDistanceSq);
-        if (Workspace *workspace = d->workspaceOf(move.window)) {
-            if (Tile *tile = workspace->tileFor(move.window)) {
-                tile->dragOffset = move.pointerDelta * factor;
-            }
+    if (move.canvas) {
+        if (d->monitorIndexByName(output)) {
+            move.output = output;
         }
-        if (move.isFloating || squared >= DragDetachDistanceSq) {
-            d->beginInteractiveMoving(output);
+        move.pointerPos = pointer - d->originOf(move.output);
+        d->updateDropHint();
+        return;
+    }
+    if (!move.moving) {
+        d->pullDraggedTile(delta, output);
+        if (!d->windowDrag) {
+            return;
         }
     } else if (move.output != output) {
         if (const auto idx = d->monitorIndexByName(output)) {
@@ -138,6 +148,22 @@ void Engine::updateWindowDrag(const QPointF &pointer, const QString &output)
     d->updateDropHint();
 }
 
+void Engine::Private::pullDraggedTile(QPointF delta, const QString &output)
+{
+    WindowDrag &move = *windowDrag;
+    move.pointerDelta += delta;
+    const double squared = QPointF::dotProduct(move.pointerDelta, move.pointerDelta);
+    const double factor = DragDetachResistance.band(squared / DragDetachDistanceSq);
+    if (Workspace *workspace = workspaceOf(move.window)) {
+        if (Tile *tile = workspace->tileFor(move.window)) {
+            tile->dragOffset = move.pointerDelta * factor;
+        }
+    }
+    if (move.isFloating || squared >= DragDetachDistanceSq) {
+        beginInteractiveMoving(output);
+    }
+}
+
 void Engine::Private::scrollDragEdges()
 {
     if (!windowDrag->moving || windowDrag->isFloating) {
@@ -145,6 +171,15 @@ void Engine::Private::scrollDragEdges()
     }
     if (Monitor *monitor = monitorByName(windowDrag->output)) {
         edgeScrollAt(*monitor, windowDrag->pointerPos);
+    }
+}
+
+void Engine::Private::beginDragEdgeScroll()
+{
+    for (Monitor &monitor : monitors) {
+        for (Workspace &workspace : monitor.workspaces()) {
+            workspace.beginEdgeScroll();
+        }
     }
 }
 
@@ -176,6 +211,9 @@ void Engine::Private::placeDragPointerOnFloatingTile()
 
 void Engine::Private::setDragFloating(bool floating)
 {
+    if (windowDrag && windowDrag->canvas) {
+        return;
+    }
     if (windowDrag && !windowDrag->moving) {
         if (windowDrag->isFloating) {
             placeDragPointerOnFloatingTile();
@@ -191,11 +229,7 @@ void Engine::Private::setDragFloating(bool floating)
         FloatingLayer::prepareTileSize(*move.tile);
         move.tile->fadeOpacity(DraggedWindowOpacity, 1.0, options->animations.windowMovement);
     } else {
-        for (Monitor &monitor : monitors) {
-            for (Workspace &workspace : monitor.workspaces()) {
-                workspace.beginEdgeScroll();
-            }
-        }
+        beginDragEdgeScroll();
         move.tile->fadeOpacity(1.0, DraggedWindowOpacity, options->animations.windowMovement);
         move.tile->keepFadeAfterFinish();
     }
@@ -210,161 +244,6 @@ bool Engine::toggleWindowDragFloating()
     d->setDragFloating(!d->windowDrag->isFloating);
     d->refresh();
     return true;
-}
-
-void Engine::Private::dropInteractiveTile(Monitor &monitor, const Monitor::InsertTarget &insertTarget)
-{
-    WindowDrag &move = *windowDrag;
-    std::size_t workspaceIndex = 0;
-    if (insertTarget.workspace.existing) {
-        workspaceIndex = monitor.indexOfWorkspace(insertTarget.workspace.id).value_or(monitor.activeWorkspaceIndex());
-    } else {
-        const std::size_t requested = insertTarget.workspace.newAt;
-        if (monitor.options()->layout.emptyWorkspaceAboveFirst && requested == 0) {
-            workspaceIndex = 0;
-        } else if (monitor.workspaces().size() - 1 <= requested) {
-            workspaceIndex = monitor.workspaces().size() - 1;
-        } else {
-            monitor.insertEmptyWorkspace(requested);
-            workspaceIndex = requested;
-        }
-    }
-
-    const QPointF renderLoc = move.renderLocation();
-    Tile tile = std::move(*move.tile);
-    tile.fadeOpacity(tile.alpha(), 1.0, options->animations.windowMovement);
-    const WorkspaceId workspaceId = monitor.workspaces()[workspaceIndex].id();
-    const DropSlot position = move.isFloating
-        ? DropSlot {DropSlot::Kind::Floating, 0, 0}
-        : monitor.workspaces()[workspaceIndex].tiledDropSlotAt(
-              move.pointerPos - QPointF(0.0, insertTarget.workspaceY), tile.window().rules().columnPosition);
-
-    if (position.kind == DropSlot::Kind::InColumn) {
-        monitor.insertIntoColumn(workspaceIndex, position.column, position.tile, std::move(tile), true, move.activateWorkspace);
-        return;
-    }
-    if (position.kind == DropSlot::Kind::Floating) {
-        tile.savedFloatingPosition
-            = monitor.workspaces()[workspaceIndex].floating().absoluteToRelative(renderLoc - QPointF(0.0, insertTarget.workspaceY));
-        if (const auto size = tile.window().pendingSize()) {
-            tile.savedFloatingSize = size;
-        }
-    }
-    MonitorAddRequest request;
-    request.target = MonitorAddTarget::onWorkspace(
-        workspaceId, position.kind == DropSlot::Kind::NewColumn ? std::optional<std::size_t>(position.column) : std::nullopt);
-    request.activate = Activation::Always;
-    request.allowActivateWorkspace = move.activateWorkspace;
-    request.width = move.width;
-    request.fillsWidth = move.fillsWidth;
-    request.isFloating = move.isFloating;
-    monitor.addTile(std::move(tile), request);
-}
-
-void Engine::Private::interactiveMoveFinish()
-{
-    if (!windowDrag) {
-        return;
-    }
-    stopEdgeScroll();
-
-    WindowDrag move = std::move(*windowDrag);
-    windowDrag.reset();
-    if (!move.moving || !move.tile) {
-        if (Workspace *workspace = workspaceOf(move.window)) {
-            if (Tile *tile = workspace->tileFor(move.window)) {
-                const QPointF offset = tile->dragOffset;
-                tile->dragOffset = QPointF();
-                tile->slideFrom(offset);
-            }
-            workspace->activateWindow(move.window);
-        }
-        return;
-    }
-
-    windowDrag = std::move(move);
-    if (const auto idx = monitorIndexByName(windowDrag->output)) {
-        activeMonitorIndex = *idx;
-    }
-    if (Monitor *monitor = activeMonitor()) {
-        dropInteractiveTile(*monitor, dragInsertTarget(*monitor));
-    }
-    windowDrag.reset();
-}
-
-void Engine::Private::dropDraggedWindow(std::optional<WindowId> window)
-{
-    if (windowDrag && window == windowDrag->window) {
-        interactiveMoveFinish();
-    }
-}
-
-void Engine::endWindowDrag()
-{
-    d->interactiveMoveFinish();
-    d->refresh();
-}
-
-void Engine::Private::returnDraggedTile(WindowDrag &move)
-{
-    DragOrigin origin = move.origin;
-    Monitor *monitor = monitorByName(origin.output);
-    if (!monitor) {
-        monitor = activeMonitor();
-    }
-    if (!monitor) {
-        return;
-    }
-    if (!workspaceById(origin.placement.workspace)) {
-        const std::size_t last = monitor->workspaces().size() - 1;
-        const std::size_t index = std::min(origin.workspaceIndex, last);
-        if (monitor->options()->layout.fixedWorkspaceCount == 0 && index < last) {
-            monitor->insertEmptyWorkspace(index);
-        }
-        origin.placement.workspace = monitor->workspaces()[index].id();
-    }
-    Tile tile = std::move(*move.tile);
-    tile.fadeOpacity(tile.alpha(), 1.0, options->animations.windowMovement);
-    const Activation activation = origin.focused ? Activation::Always : Activation::Never;
-    NewWindowPlan plan;
-    plan.activate = activation;
-    plan.isFloating = origin.placement.isFloating;
-    MonitorAddRequest request;
-    request.activate = activation;
-    request.width = move.width;
-    request.fillsWidth = move.fillsWidth;
-    request.isFloating = origin.placement.isFloating;
-    if (placeRestored(tile, plan, origin.placement, request)) {
-        return;
-    }
-    for (Monitor &each : monitors) {
-        if (each.indexOfWorkspace(origin.placement.workspace)) {
-            each.addTile(std::move(tile), request);
-            return;
-        }
-    }
-}
-
-void Engine::cancelWindowDrag()
-{
-    if (!d->windowDrag || !d->windowDrag->moving || !d->windowDrag->tile) {
-        endWindowDrag();
-        return;
-    }
-    d->stopEdgeScroll();
-    WindowDrag move = std::move(*d->windowDrag);
-    d->windowDrag.reset();
-    d->returnDraggedTile(move);
-    Workspace *workspace = d->workspaceOf(move.window);
-    if (workspace && move.origin.mode == WindowMode::Fullscreen) {
-        workspace->setFullscreen(move.window, true);
-    } else if (workspace && move.origin.mode == WindowMode::Maximized) {
-        workspace->setMaximized(move.window, true);
-    }
-    if (workspace) {
-        d->restorePresentation(*workspace, move.window, move.origin.placement);
-    }
-    d->refresh();
 }
 
 }

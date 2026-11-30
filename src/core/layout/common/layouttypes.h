@@ -101,6 +101,20 @@ struct DropSlot
     bool operator==(const DropSlot &) const = default;
 };
 
+struct CanvasAnchor
+{
+    enum class Kind
+    {
+        End,
+        BeforeColumn,
+        Above,
+        Below
+    };
+    Kind kind = Kind::End;
+    quint64 window = 0;
+    bool operator==(const CanvasAnchor &) const = default;
+};
+
 struct DropWorkspace
 {
     bool existing = true;

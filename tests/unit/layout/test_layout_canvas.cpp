@@ -360,6 +360,18 @@ private Q_SLOTS:
         QCOMPARE(reorderedRow(1, 2), 1);
         QCOMPARE(reorderedRow(0, 3), 2);
     }
+
+    void aDraggedWindowIsPlacedLastInItsTargetRow()
+    {
+        WorkspaceStack stack = makeStack();
+        stack.dragged = StackDrag {2, window(900, QRectF(300, 200, 400, 300))};
+        const CanvasView view = canvasView(stack, alignedCamera(stack, 1), 0.5);
+        const CanvasFrame frame = placeCanvas(stack, view, 1, 1);
+        QCOMPARE(frame.windows.last().id, WindowId(900));
+        QCOMPARE(frame.windows.last().row, 2);
+        QVERIFY(near(frame.windows.last().screen, toScreen(stack, view, canvasRect(stack, 2, QRectF(300, 200, 400, 300)))));
+        QCOMPARE(contentBounds(stack), contentBounds(makeStack()));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestLayoutCanvas)

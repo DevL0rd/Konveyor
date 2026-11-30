@@ -245,6 +245,13 @@ struct StackDropHint
     bool operator==(const StackDropHint &) const = default;
 };
 
+struct StackDrag
+{
+    int row = 0;
+    StackWindow window;
+    bool operator==(const StackDrag &) const = default;
+};
+
 struct WorkspaceStack
 {
     QString output;
@@ -256,12 +263,13 @@ struct WorkspaceStack
     int activeIndex = 0;
     QList<StackWorkspace> workspaces;
     std::optional<StackDropHint> dropHint;
+    std::optional<StackDrag> dragged;
     bool operator==(const WorkspaceStack &) const = default;
 };
 
 struct WindowDragOptions
 {
-    bool activateWorkspace = true;
+    bool canvas = false;
 };
 
 struct Hooks
@@ -328,6 +336,7 @@ public:
     bool toggleWindowDragFloating();
     void endWindowDrag();
     void cancelWindowDrag();
+    void releaseCanvasViews();
     bool beginResize(WindowId id, quint8 edges);
     void updateResize(const QPointF &delta);
     void endResize();

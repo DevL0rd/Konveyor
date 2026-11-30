@@ -350,6 +350,20 @@ private Q_SLOTS:
         QCOMPARE(fixture.state(first).columnIndex, 1);
         VERIFY_INVARIANTS(fixture);
     }
+
+    void aCanvasDragNeverScrollsTheRow()
+    {
+        Row row(Primary, animatedWideColumns());
+        const QPointF grab = row.fixture.frame(row.last).center();
+        QVERIFY(row.fixture.engine().beginWindowDrag(row.last, grab, Layout::WindowDragOptions {true}));
+        row.fixture.engine().updateWindowDrag(QPointF(960, 500), Primary);
+        row.fixture.settle();
+        const double before = row.fixture.frame(row.first).left();
+        row.holdWindowDragAt(QPointF(5, 500), 4);
+        QCOMPARE(row.fixture.frame(row.first).left(), before);
+        row.fixture.engine().endWindowDrag();
+        VERIFY_INVARIANTS(row.fixture);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestLayoutDragEdges)

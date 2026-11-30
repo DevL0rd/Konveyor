@@ -28,6 +28,12 @@ struct ColumnRef
     QPointF pos;
 };
 
+struct ViewHold
+{
+    double position = 0;
+    std::vector<std::pair<quint64, double>> columns;
+};
+
 class ColumnStrip
 {
 public:
@@ -55,6 +61,12 @@ public:
     const StripScroll &viewOffset() const { return m_scroll; }
 
     DropSlot dropSlotAt(QPointF pos, std::optional<Config::ColumnPosition> movingPin) const;
+    std::optional<DropSlot> canvasDropSlotAt(QPointF pos, WindowId dragged, std::optional<Config::ColumnPosition> movingPin) const;
+    CanvasAnchor canvasAnchor(DropSlot slot, WindowId dragged) const;
+    DropSlot canvasSlot(CanvasAnchor anchor) const;
+    ViewHold holdView() const;
+    void keepView(const ViewHold &hold);
+    void releaseView();
     QSize initialWindowSize(const std::optional<Config::PresetSize> &width, const std::optional<Config::PresetSize> &height,
         const EffectiveWindowRules &rules) const;
     void addTile(std::optional<std::size_t> colIndex, Tile tile, bool activate, ColumnWidth width, bool fillsWidth,
@@ -237,6 +249,7 @@ private:
 
     std::vector<Column> m_columns;
     bool m_defaultWidthsPending = false;
+    bool m_viewKept = false;
     std::optional<Config::PresetSize> m_replacedDefaultWidth;
     std::size_t m_activeColumnIndex = 0;
     std::optional<ResizeSession> m_resize;

@@ -146,7 +146,7 @@ void ZoomModel::restCameraStep(const WorkspaceStack &stack, OutputCamera &camera
         const CanvasView view = canvasView(stack, *std::exchange(camera.goal, std::nullopt), std::exp(m_u));
         moveCamera(camera, boundCameraFrom(stack, view, 0.0, camera.position),
             QPointF(axisVelocity(camera.animX, now), axisVelocity(camera.animY, now)));
-    } else if (!camera.dragging) {
+    } else if (!camera.dragging && !stack.dragged) {
         keepInBounds(stack, camera, now);
     }
 }

@@ -15,7 +15,10 @@ void ZoomController::updateShown()
     }
     if (shown) {
         claim();
+        return;
     }
+    host().changeEngine().releaseCanvasViews();
+    host().scheduleFlush();
 }
 
 void ZoomController::land(const QList<Layout::WorkspaceStack> &stacks)

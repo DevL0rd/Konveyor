@@ -289,6 +289,22 @@ private Q_SLOTS:
         failures.removeAll(QString());
         QVERIFY2(failures.isEmpty(), qPrintable(failures.join(QLatin1Char('\n'))));
     }
+
+    void aDraggedWindowHoldsTheCameraWhileTheRowsChangeUnderIt()
+    {
+        Rig rig(instant(), {makeWide()});
+        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
+        rig.evaluate(16ms);
+        const QPointF before = rig.model.frame(Output)->camera;
+        QList<StackWindow> &row = rig.stacks.first().workspaces[1].windows;
+        const StackWindow lifted = row.takeLast();
+        rig.stacks.first().dragged = StackDrag {1, lifted};
+        rig.evaluate(32ms);
+        QVERIFY(near(rig.model.frame(Output)->camera, before));
+        rig.stacks.first().dragged.reset();
+        rig.evaluate(48ms);
+        QVERIFY(!near(rig.model.frame(Output)->camera, before));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestLayoutZoomCamera)

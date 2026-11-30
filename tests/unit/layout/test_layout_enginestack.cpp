@@ -292,6 +292,29 @@ private Q_SLOTS:
         fixture.engine().focusWorkspace(QStringLiteral("DP-2"), 1);
         QCOMPARE(fixture.engine().focusedOutput(), std::optional(QStringLiteral("DP-2")));
     }
+
+    void aWindowDraggedOnTheCanvasIsListedInTheRowItIsOver()
+    {
+        Stacked rig;
+        const QList<Layout::StackWorkspace> rows = rig.stack().workspaces;
+        const int target = static_cast<int>(rows.indexOf(
+            *std::ranges::find_if(rows, [&](const Layout::StackWorkspace &workspace) { return containsWindow(workspace, rig.second); })));
+        const QPointF grab = rig.fixture.frame(rig.first).center();
+        QVERIFY(rig.fixture.engine().beginWindowDrag(rig.first, grab, Layout::WindowDragOptions {true}));
+        rig.fixture.engine().updateWindowDrag(grab + QPointF(400, 100), Primary);
+        rig.fixture.engine().setWindowDragWorkspace(rows.at(target).id);
+        const Layout::WorkspaceStack stack = rig.stack();
+        QVERIFY(stack.dragged.has_value());
+        QCOMPARE(stack.dragged->row, target);
+        QCOMPARE(stack.dragged->window.id, rig.first);
+        QVERIFY(stack.dragged->window.frame.contains(grab + QPointF(400, 100)));
+        for (const Layout::StackWorkspace &workspace : stack.workspaces) {
+            QVERIFY(!containsWindow(workspace, rig.first));
+        }
+        rig.fixture.engine().endWindowDrag();
+        QVERIFY(!rig.stack().dragged.has_value());
+        QCOMPARE(rig.fixture.state(rig.first).workspace, rows.at(target).id);
+    }
 };
 
 QTEST_MAIN(TestLayoutEngineStack)

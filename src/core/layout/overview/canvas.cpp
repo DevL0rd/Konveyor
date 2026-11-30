@@ -307,6 +307,9 @@ CanvasFrame placeCanvas(const WorkspaceStack &stack, const CanvasView &view, dou
         }
     }
     frame.windows.append(floating);
+    if (stack.dragged) {
+        frame.windows.append(placeWindow(stack, view, stack.dragged->row, stack.dragged->window));
+    }
     markOffscreen(frame, stack.workArea);
     return frame;
 }

@@ -179,7 +179,7 @@ void OverviewInteraction::beginWindowDrag(const QPointF &position)
 {
     const std::optional<CanvasPick> pick = m_hits.pickAt(m_press->start);
     const Layout::WindowId id = m_press->hit.window;
-    if (!pick || !host().changeEngine().beginWindowDrag(id, m_hits.engineLocal(*pick, m_press->start), Layout::WindowDragOptions {false})) {
+    if (!pick || !host().changeEngine().beginWindowDrag(id, m_hits.engineLocal(*pick, m_press->start), Layout::WindowDragOptions {true})) {
         qCWarning(lcKonveyor) << "konveyor: the overview could not start dragging window" << id;
         m_press->mode = Mode::Dead;
         return;

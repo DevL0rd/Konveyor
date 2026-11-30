@@ -182,7 +182,9 @@ void Engine::removeOutput(const QString &name)
         return;
     }
     const bool draggedHere = d->windowDrag && d->windowDrag->output.compare(name, Qt::CaseInsensitive) == 0;
-    if (d->windowDrag && d->monitors.size() == 1) {
+    if (draggedHere && d->windowDrag->canvas) {
+        d->windowDrag.reset();
+    } else if (d->windowDrag && d->monitors.size() == 1) {
         d->interactiveMoveFinish();
     }
     d->lastActiveWorkspace.insert(name, d->monitors[*idx].activeWorkspace().id());

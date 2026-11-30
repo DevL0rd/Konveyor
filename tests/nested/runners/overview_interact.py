@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import overview_kit as kit
+import seams
 from checks import Checks
 from fakepointer import Held, click, keys, wheel
 from keycodes import KEY_CODES
@@ -115,10 +116,76 @@ def drag_to_another_workspace(checks):
     with Held() as pointer:
         pointer.send(f"move:{source[0]}:{source[1]}", f"button:{LEFT_BUTTON}:1")
         pointer.glide(source, target, steps=24)
+        kit.start_recording()
+        pointer.glide(target, (target[0] + 4, target[1]), steps=4)
+        held = kit.shown_rects(kit.finish_recording())
         pointer.send(f"button:{LEFT_BUTTON}:0")
     kit.quiet()
+    lifted = held.get("A")
+    checks.expect(lifted is not None and kit.intersection(lifted, (target[0] + 3, target[1] - 1, 2, 2)) is not None,
+                  f"the dragged window is painted under the pointer while it is held ({lifted}, pointer {target})")
+    checks.expect(held.get("D") is not None and kit.intersection(held["D"], (target[0] + 3, target[1] - 1, 2, 2)) is not None,
+                  f"and the row it is held over stays under the pointer ({held.get('D')})")
     checks.expect(wait_for(lambda: kit.workspace_of("A") == kit.workspace_of("D"), 10), "dragging a window onto another workspace's window moves it there")
     checks.expect(kit.overview_open(), "the overview stays open after a drop")
+    kit.reset_to_workspace()
+
+
+def columns():
+    return {window["title"]: tuple(window["layout"]["pos_in_scrolling_layout"]) for window in kit.konveyor_windows()}
+
+
+def moved_windows(trace, dragged):
+    locals_, titles = kit.trace_context()
+    first = {}
+    moved = set()
+    for frame in trace:
+        for title, rect in seams.painted(frame, locals_, titles).items():
+            if title == dragged:
+                continue
+            start = first.setdefault(title, rect)
+            if max(abs(a - b) for a, b in zip(start, rect)) > 1.0:
+                moved.add(f"{title} {tuple(round(v) for v in start)} -> {tuple(round(v) for v in rect)}")
+    return sorted(moved)
+
+
+def held_drag_moves_nothing_else(checks):
+    opened, trace, rects = kit.open_with_rects()
+    shown = kit.shown_rects(trace)
+    if any(shown.get(title) is None for title in ("A", "B", "C", "D")):
+        checks.expect(False, f"A, B, C and D are painted on the screen ({shown})")
+        return
+    source = at(kit.center(shown["B"]))
+    path = [source, at(kit.center(shown["C"])), at(kit.center(shown["D"])), at(kit.center(shown["A"])), (source[0] + 30, source[1] + 200)]
+    with Held() as pointer:
+        pointer.send(f"move:{source[0]}:{source[1]}", f"button:{LEFT_BUTTON}:1")
+        kit.start_recording()
+        for start, end in zip(path, path[1:]):
+            pointer.glide(start, end, steps=16)
+        held = kit.finish_recording()
+        keys((KEY_CODES["Escape"], 1), (KEY_CODES["Escape"], 0))
+        pointer.send(f"button:{LEFT_BUTTON}:0")
+    kit.quiet()
+    moved = moved_windows(held, "B")
+    checks.expect(len(held) > 10 and not moved, f"while B is held over C, D and A no other window moves on screen ({len(held)} frames, moved {moved})")
+    checks.expect(kit.overview_open(), "Escape cancels the drag and leaves the overview open")
+    kit.reset_to_workspace()
+
+
+def small_drag_does_not_stack(checks):
+    before = columns()
+    opened, trace, rects = kit.open_with_rects()
+    shown = kit.shown_rects(trace)
+    if shown.get("B") is None:
+        checks.expect(False, f"B is painted on the screen ({shown})")
+        return
+    source = at(kit.center(shown["B"]))
+    with Held() as pointer:
+        pointer.send(f"move:{source[0]}:{source[1]}", f"button:{LEFT_BUTTON}:1")
+        pointer.glide(source, (source[0] + 120, source[1]), steps=12)
+        pointer.send(f"button:{LEFT_BUTTON}:0")
+    kit.quiet()
+    checks.equal(columns(), before, "a 120 pixel drag inside B's own middle changes no column")
     kit.reset_to_workspace()
 
 
@@ -142,4 +209,5 @@ def drag_empty_canvas_pans(checks):
 
 
 if __name__ == "__main__":
-    Checks().run(setup, click_a_window, empty_click_and_escape, arrows_and_enter, typing_reaches_no_client, wheel_pans, drag_to_another_workspace, drag_empty_canvas_pans)
+    Checks().run(setup, click_a_window, empty_click_and_escape, arrows_and_enter, typing_reaches_no_client, wheel_pans, held_drag_moves_nothing_else,
+                 small_drag_does_not_stack, drag_to_another_workspace, drag_empty_canvas_pans)

@@ -322,14 +322,15 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(t.fixture);
     }
 
-    void droppingWithWorkspaceActivationOffKeepsTheActiveWorkspace()
+    void aCanvasDropOnTheActiveRowKeepsTheActiveWorkspace()
     {
         Three t;
         QVERIFY(t.fixture.perform(QStringLiteral("move-window-to-workspace-down")).ok);
         QVERIFY(t.fixture.perform(QStringLiteral("focus-workspace-up")).ok);
         const Layout::WorkspaceId active = t.fixture.state(t.a).workspace;
-        QVERIFY(t.fixture.engine().beginWindowDrag(t.b, t.fixture.frame(t.b).center(), Layout::WindowDragOptions {false}));
+        QVERIFY(t.fixture.engine().beginWindowDrag(t.b, t.fixture.frame(t.b).center(), Layout::WindowDragOptions {true}));
         t.fixture.engine().updateWindowDrag(QPointF(2, 540), QStringLiteral("DP-1"));
+        t.fixture.engine().setWindowDragWorkspace(active);
         t.fixture.engine().updateWindowDrag(QPointF(3, 541), QStringLiteral("DP-1"));
         t.fixture.engine().endWindowDrag();
         t.fixture.settle();
