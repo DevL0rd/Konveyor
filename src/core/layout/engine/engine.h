@@ -256,6 +256,7 @@ public:
     void windowSizeCommitted(WindowId id, const QSizeF &frameSize);
     void setWindowNativeSize(WindowId id, const QSizeF &frameSize);
     void setFloatingFrame(WindowId id, const QRectF &frame);
+    void moveFloatingWindowToOutput(WindowId id, const QString &output);
     void activateWindow(WindowId id);
     void setLayoutFocused(bool focused);
     void setWindowFullscreen(WindowId id, bool fullscreen);
@@ -309,11 +310,11 @@ public:
     void refreshRules();
     void setOverviewOpen(bool open);
 
-    QString checkConsistency() const;
-
     struct Private;
 
 private:
+    friend struct ConsistencyCheck;
+
     std::unique_ptr<Private> d;
 };
 
