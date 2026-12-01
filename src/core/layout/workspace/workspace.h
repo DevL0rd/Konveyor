@@ -54,6 +54,7 @@ public:
     Workspace(const OutputArea &area, const Anim::Clock &clock, OptionsPtr globalOptions, std::optional<Config::NamedWorkspace> config);
 
     WorkspaceId id() const { return m_id; }
+    void adoptId(WorkspaceId id) { m_id = id; }
     const QString &name() const { return m_name; }
     void setName(const QString &name) { m_name = name; }
     void unname() { m_name.clear(); }

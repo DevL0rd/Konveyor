@@ -62,6 +62,18 @@ bool Monitor::insertEmptyWorkspace(std::size_t idx)
     return true;
 }
 
+void Monitor::reviveWorkspace(WorkspaceId id, std::size_t idx)
+{
+    if (m_options->layout.fixedWorkspaceCount > 0) {
+        return;
+    }
+    idx = std::min(idx, m_workspaces.size() - 1);
+    if (m_workspaces[idx].isOccupiedOrNamed()) {
+        insertEmptyWorkspace(idx);
+    }
+    m_workspaces[idx].adoptId(id);
+}
+
 bool Monitor::prependEmptyWorkspace()
 {
     return insertEmptyWorkspace(0);
