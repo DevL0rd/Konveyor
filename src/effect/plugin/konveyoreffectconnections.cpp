@@ -149,7 +149,8 @@ void KonveyorEffect::connectWindowLifecycle()
         d->homeOutputs.remove(id);
     });
     connect(&d->windows, &WindowRegistry::windowHiding, this, [this](Layout::WindowId id, KWin::Window *window) {
-        if (const std::optional<Layout::RestorePlacement> placement = readEngine().placementOf(id)) {
+        if (std::optional<Layout::RestorePlacement> placement = readEngine().placementOf(id)) {
+            placement->revivesWorkspace = !window->isOnCurrentActivity();
             rememberHiddenPlacement(window, *placement);
         }
     });

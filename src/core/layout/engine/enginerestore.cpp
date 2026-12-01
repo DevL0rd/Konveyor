@@ -33,6 +33,11 @@ void Engine::addWindow(WindowId id, const WindowProperties &properties, const QS
     if (d->monitors.empty() && d->orphanWorkspaces.empty()) {
         d->orphanWorkspaces.emplace_back(OutputArea(), d->clock, d->options, std::nullopt);
     }
+    if (restore && restore->revivesWorkspace && restore->slot && !d->workspaceById(restore->workspace)) {
+        if (Monitor *monitor = d->monitorByName(restore->slot->output)) {
+            monitor->reviveWorkspace(restore->workspace, restore->slot->index);
+        }
+    }
     NewWindowPlan plan = d->planNewWindow(properties, preferredOutput, policy);
     const bool restoring = restore && d->workspaceById(restore->workspace);
     if (restoring) {
@@ -98,6 +103,11 @@ std::optional<RestorePlacement> Engine::placementOf(WindowId id) const
     }
     RestorePlacement placement;
     placement.workspace = workspace->id();
+    for (const Monitor &monitor : d->monitors) {
+        if (const auto index = monitor.indexOfWorkspace(workspace->id())) {
+            placement.slot = WorkspaceSlot {monitor.outputName(), *index};
+        }
+    }
     const Tile *tile = workspace->tileFor(id);
     placement.requestedSizingMode = tile->window().requestedMode();
     placement.returnsToFloating = tile->returnsToFloating && placement.requestedSizingMode != WindowMode::Normal;

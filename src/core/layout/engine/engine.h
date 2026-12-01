@@ -152,9 +152,17 @@ struct WindowState
     bool operator==(const WindowState &) const = default;
 };
 
+struct WorkspaceSlot
+{
+    QString output;
+    std::size_t index = 0;
+};
+
 struct RestorePlacement
 {
     WorkspaceId workspace = 0;
+    std::optional<WorkspaceSlot> slot;
+    bool revivesWorkspace = false;
     bool isFloating = false;
     bool coversLockedOutput = false;
     bool returnsToFloating = false;
