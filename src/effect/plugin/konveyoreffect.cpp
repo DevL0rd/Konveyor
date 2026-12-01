@@ -105,9 +105,12 @@ bool KonveyorEffect::placedBefore(KWin::Window *first, KWin::Window *second) con
         const std::optional<Layout::RestorePlacement> placement = id ? readEngine().placementOf(*id)
             : hidden != d->hiddenPlacements.constEnd()               ? std::optional(*hidden)
                                                                      : std::nullopt;
-        return placement
-            ? std::tuple(false, placement->workspace, placement->isFloating, placement->columnIndex, placement->tileIndex.value_or(0))
-            : std::tuple(true, Layout::WorkspaceId(0), false, std::size_t(0), std::size_t(0));
+        if (!placement) {
+            return std::tuple(true, std::size_t(0), Layout::WorkspaceId(0), false, std::size_t(0), std::size_t(0));
+        }
+        const std::size_t workspaceIndex = placement->slot ? placement->slot->index : 0;
+        return std::tuple(
+            false, workspaceIndex, placement->workspace, placement->isFloating, placement->columnIndex, placement->tileIndex.value_or(0));
     };
     return key(first) < key(second);
 }
