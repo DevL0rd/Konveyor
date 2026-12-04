@@ -18,6 +18,7 @@ PlasmoidItem {
     property var friends: []
     property var friendsById: ({})
     property string error: ""
+    property string errorCode: ""
     property bool saving: false
     property bool ready: false
     property string searchText: ""
@@ -190,6 +191,7 @@ PlasmoidItem {
         let s
         try { s = JSON.parse(text || "{}") } catch (e) { root.error = i18n("Could not read friends data"); return }
         root.error = (s.ok === false) ? (s.error || i18n("No data")) : ""
+        root.errorCode = (s.ok === false) ? String(s.error_code || "") : ""
         root.saving = false
         const list = s.friends || []
         const signature = JSON.stringify(list)

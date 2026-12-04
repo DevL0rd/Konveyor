@@ -36,14 +36,15 @@ Rectangle {
                     level: 4
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: i18n("Steam Web API key needed")
+                    text: root.errorCode === "access_denied" ? i18n("Steam friend list is not public")
+                                                             : i18n("Steam Web API key needed")
                 }
                 PlasmaComponents.Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     opacity: 0.7
                     font: Kirigami.Theme.smallFont
-                    text: i18n("The friends collector couldn't authenticate: %1", root.error)
+                    text: root.error
                 }
             }
         }
@@ -51,12 +52,22 @@ Rectangle {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             textFormat: Text.StyledText
+            visible: root.errorCode !== "access_denied"
             text: i18n('Get a free key at <a href="https://steamcommunity.com/dev/apikey">steamcommunity.com/dev/apikey</a>')
+            onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+        }
+        PlasmaComponents.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            textFormat: Text.StyledText
+            visible: root.errorCode === "access_denied"
+            text: i18n('The Web API only serves public friend lists — set <a href="https://steamcommunity.com/edit/settings/privacy">Friends List to Public</a> in your Steam privacy settings.')
             onLinkActivated: function(link) { Qt.openUrlExternally(link) }
         }
         RowLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
+            visible: root.errorCode !== "access_denied"
             QQC2.TextField {
                 id: keyField
                 Layout.fillWidth: true

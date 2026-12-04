@@ -219,8 +219,35 @@ class TestPortalFriends(unittest.TestCase):
         self.steam.failure = urllib.error.HTTPError("https://api.steampowered.com/?key=" + KEY, 403, "Forbidden", {}, None)
         code, output = self.run_mode("--check")
         self.assertEqual(code, 1)
-        self.assertIn("NOT OK: HTTP Error 403: Forbidden", output)
+        self.assertIn("NOT OK: the Steam Web API key was rejected (HTTP 403)", output)
+        self.assertIn("steamcommunity.com/dev/apikey", output)
         self.assertNotIn(KEY, output)
+
+    def test_a_401_on_the_friend_list_points_at_the_privacy_setting(self):
+        self.configure(steam_api_key=KEY, steamid=ME)
+        self.steam.failure = urllib.error.HTTPError("https://api.steampowered.com/ISteamUser/GetFriendList/v1/?key=" + KEY,
+                                                    401, "Unauthorized", {}, io.BytesIO(b"{}"))
+        code, output = self.run_mode("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 401", output)
+        self.assertIn("Friends List", output)
+        self.assertIn("privacy", output)
+        self.assertNotIn(KEY, output)
+        _, errors, snapshot = self.serve_once()
+        self.assertEqual(snapshot["ok"], False)
+        self.assertEqual(snapshot["error_code"], "access_denied")
+        self.assertIn("HTTP 401", snapshot["error"])
+        self.assertIn("portal-friends:", errors)
+        self.assertNotIn(KEY, errors)
+
+    def test_api_errors_carry_a_code_and_never_leak_the_key(self):
+        self.configure(steam_api_key=KEY, steamid=ME)
+        self.steam.failure = urllib.error.HTTPError("https://api.steampowered.com/x?key=" + KEY, 500, "Server Error", {}, io.BytesIO(b"oops"))
+        with self.assertRaises(self.module.SteamAPIError) as caught:
+            self.module.build_snapshot(self.module.load_config())
+        self.assertEqual((caught.exception.code, caught.exception.error_code), (500, "http_500"))
+        self.assertIn("HTTP 500", str(caught.exception))
+        self.assertNotIn(KEY, str(caught.exception))
 
     def test_snapshot_prints_the_last_poll(self):
         self.assertEqual(self.run_mode("--snapshot"), (None, '{"ts":0,"ok":false,"by_appid":{},"error":"no snapshot"}'))
@@ -244,8 +271,12 @@ class TestPortalFriends(unittest.TestCase):
         self.configure(steamid=ME)
         self.steam.failure = urllib.error.HTTPError("https://api.steampowered.com/", 403, "Forbidden", {}, None)
         code, output = self.run_mode("--set-key", KEY)
-        self.assertEqual((code, output), (1, "HTTP Error 403: Forbidden\n"))
-        self.assertEqual(json.loads(self.snapshot.read_text())["error"], "HTTP Error 403: Forbidden")
+        self.assertEqual(code, 1)
+        self.assertIn("the Steam Web API key was rejected (HTTP 403)", output)
+        self.assertNotIn(KEY, output)
+        snapshot = json.loads(self.snapshot.read_text())
+        self.assertIn("the Steam Web API key was rejected (HTTP 403)", snapshot["error"])
+        self.assertEqual(snapshot["error_code"], "bad_api_key")
 
     def test_set_key_needs_a_key(self):
         for arguments in (["--set-key"], ["--set-key", "   "]):
