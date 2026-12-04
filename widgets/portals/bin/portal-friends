@@ -8,7 +8,10 @@ friends in a right-click menu. Needs a free Steam Web API key in the config
 (see config.example.json); your SteamID is auto-detected from the Steam client
 but can be overridden in the config.
 
-Privacy note: the Web API only reports friends whose "game details" are public.
+Privacy note: the Web API only serves public friend lists — if the account's
+"Friends List" privacy is not Public, GetFriendList answers 401 and the poll
+fails with error_code "access_denied". It also only reports friends whose
+"game details" are public.
 "Join Game" is offered for everyone as a best-effort steam:// call -- the real
 join/lobby token isn't exposed over the Web API, so it may not connect for
 every game.
@@ -92,12 +95,52 @@ def detect_steamid():
 
 
 # ---------------------------------------------------------------- steam web api
+class SteamAPIError(Exception):
+    """A Steam Web API call failed. str() is safe to show to users and in logs:
+    it never contains the request URL, so the API key cannot leak through it.
+
+    Steam answers 403 when the key itself is bad, and 401 when the key is fine
+    but the data is off-limits -- for GetFriendList that means the account's
+    friends list is not public."""
+
+    def __init__(self, path, code, detail=""):
+        self.path = path
+        self.code = code
+        if code == 403:
+            self.error_code = "bad_api_key"
+            message = ("the Steam Web API key was rejected (HTTP 403) — get a fresh key at "
+                       "https://steamcommunity.com/dev/apikey and save it again")
+        elif code == 401 and "GetFriendList" in path:
+            self.error_code = "access_denied"
+            message = ("Steam refused the friend list (HTTP 401) — the Web API only serves public "
+                       "friend lists; set \"Friends List\" to Public in your Steam privacy settings "
+                       "(https://steamcommunity.com/edit/settings/privacy)")
+        elif code == 401:
+            self.error_code = "access_denied"
+            message = f"Steam refused {path} (HTTP 401)"
+        else:
+            self.error_code = f"http_{code}"
+            message = f"Steam Web API {path} answered HTTP {code}" + (f": {detail}" if detail else "")
+        super().__init__(message)
+
+
 def api(path, params, key):
     q = urllib.parse.urlencode({**params, "key": key})
     req = urllib.request.Request(f"{API}/{path}/?{q}",
                                  headers={"User-Agent": "portal-friends"})
-    with urllib.request.urlopen(req, timeout=12) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            detail = e.read().decode("utf-8", "replace").strip()[:200]
+        except Exception:
+            detail = ""
+        try:
+            e.close()
+        except Exception:
+            pass
+        raise SteamAPIError(path, e.code, detail) from None
 
 
 def get_friend_ids(key, sid):
@@ -159,15 +202,22 @@ def friend_full(p):
     }
 
 
+def error_snapshot(error):
+    """Snapshot for a failed poll; error_code lets the widget show the right hint."""
+    return {"ts": time.time(), "ok": False, "by_appid": {},
+            "error": str(error), "error_code": getattr(error, "error_code", "error")}
+
+
 def build_snapshot(cfg):
     key = (cfg.get("steam_api_key") or "").strip()
     if not key or "PASTE" in key:
         return {"ts": time.time(), "ok": False, "by_appid": {},
-                "needs_api_key": True, "error": "no steam_api_key in config"}
+                "needs_api_key": True, "error": "no steam_api_key in config",
+                "error_code": "no_api_key"}
     sid = str(cfg.get("steamid") or "").strip() or detect_steamid()
     if not sid:
         return {"ts": time.time(), "ok": False, "by_appid": {},
-                "error": "could not determine SteamID"}
+                "error": "could not determine SteamID", "error_code": "no_steamid"}
     ids = get_friend_ids(key, sid)
     players = get_summaries(key, ids) if ids else []
     friends = [friend_full(p) for p in players]
@@ -201,7 +251,7 @@ def cmd_check():
     try:
         snap = build_snapshot(cfg)
     except Exception as error:
-        snap = {"ok": False, "error": str(error)}
+        snap = error_snapshot(error)
     if not snap["ok"]:
         print("NOT OK:", snap["error"])
         print(f"  config:  {CONFIG} (exists: {os.path.exists(CONFIG)})")
@@ -243,8 +293,7 @@ def cmd_serve():
             write_snapshot(build_snapshot(cfg))
         except Exception as e:
             try:
-                write_snapshot({"ts": time.time(), "ok": False, "by_appid": {},
-                                "error": str(e)})
+                write_snapshot(error_snapshot(e))
             except Exception:
                 pass
             sys.stderr.write(f"portal-friends: {e}\n")
@@ -277,7 +326,7 @@ def cmd_set_key():
     try:
         write_snapshot(build_snapshot(cfg))
     except Exception as error:
-        write_snapshot({"ts": time.time(), "ok": False, "by_appid": {}, "error": str(error)})
+        write_snapshot(error_snapshot(error))
         print(str(error))
         return 1
     print("ok")
