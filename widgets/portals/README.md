@@ -38,7 +38,8 @@ and the widgets read cached snapshots:
 * KDE Plasma 6 (Qt 6)
 * `python3`, `kpackagetool6`
 * A free **Steam Web API key** for the friends features (badges, glow, the Friends
-  widget). The launcher and games art work without it.
+  widget), and a **public friends list** — the Web API answers 401 for private ones.
+  The launcher and games art work without a key.
 
 ## Installation
 
