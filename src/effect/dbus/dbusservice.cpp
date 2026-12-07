@@ -136,6 +136,11 @@ QString DBusService::SetAppRule(const QString &json)
     return m_handlers.setAppRule(json);
 }
 
+QString DBusService::SetConfig(const QString &json)
+{
+    return m_handlers.setConfig(json);
+}
+
 bool DBusService::MultiTouchActive() const
 {
     return m_multiTouchActive;

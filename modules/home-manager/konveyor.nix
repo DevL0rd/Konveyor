@@ -2,6 +2,7 @@
 
 let
   cfg = config.programs.konveyor;
+  settingsSchema = import ../common/settings.nix { inherit lib; };
 
   # `osConfig` only exists when home-manager runs as a NixOS module. Using
   # `@args` keeps the module usable in standalone home-manager configurations.
@@ -50,6 +51,12 @@ let
   '';
 
   kontrolPanelOnly = cfg.kontrolPanelOnly;
+
+  # Declarative settings are translated into the same operations the CLI and
+  # the running effect understand. `null` means "leave this leaf alone".
+  settingsBatch = settingsSchema.toOperations cfg.settings;
+  settingsManaged = settingsBatch.config != [ ] || settingsBatch.taskbar != { };
+  settingsJson = pkgs.writeText "konveyor-settings.json" (builtins.toJSON settingsBatch);
 
   plasmoidDirs = lib.optionals (!kontrolPanelOnly) [
     "system-monitor/plasmoids/org.devl0rd.sysmon"
@@ -192,7 +199,21 @@ in
       description = ''
         If true, Nix owns `~/.config/konveyor/config.kdl` and replaces UI edits
         on every switch. If false (default), the file is seeded once and then
-        left to the user/Konveyor UI.
+        left to the user/Konveyor UI. Cannot be combined with `settings`, which
+        takes ownership of individual leaves instead.
+      '';
+    };
+
+    settings = lib.mkOption {
+      type = lib.types.submodule { options = settingsSchema.settingsOptions; };
+      default = osConfig.programs.konveyor.settings or { };
+      defaultText = lib.literalExpression "osConfig.programs.konveyor.settings or { }";
+      description = ''
+        Declarative Konveyor settings. Every leaf defaults to `null`, meaning
+        that Nix leaves it alone. Set leaves are re-applied on every switch via
+        `konveyor config set`, which writes through the app's own config path so
+        the KCM, Kontrol Panel and running KWin effect all see the change.
+        Explicit `false`, `0`, `""` and `[]` values are applied as written.
       '';
     };
 
@@ -235,6 +256,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = !(cfg.manageConfig && settingsManaged);
+        message = "programs.konveyor.manageConfig cannot be combined with programs.konveyor.settings; use one ownership model";
+      }
+    ];
+
     home.packages =
       with pkgs;
       [
@@ -394,6 +422,14 @@ in
       ${seedFile ".config/konveyor/kontrolpanelrc" 644 kontrolPanelSeed}
       ${lib.optionalString (!kontrolPanelOnly) (seedFile ".config/konveyor/taskbarrc" 644 taskbarSeed)}
     '';
+
+    # Re-assert the declarative leaves after seeding. `--no-dbus` keeps this
+    # deterministic during a switch; the config and taskbar file watchers
+    # refresh the KCM, Kontrol Panel and KWin effect automatically.
+    home.activation.konveyorSettings = lib.mkIf settingsManaged
+      (lib.hm.dag.entryAfter [ "konveyorSeedConfigs" ] ''
+        run ${konveyor}/bin/konveyor config set --no-dbus --operations ${settingsJson}
+      '');
 
     # Make the new .desktop entries (especially Meta+G) known to KDE without
     # needing the upstream installer.

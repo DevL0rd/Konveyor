@@ -4,6 +4,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 
+#include <QFile>
 #include <QTest>
 
 #include <memory>
@@ -35,7 +36,8 @@ private Q_SLOTS:
             for (const QString &word : {QStringLiteral("msg [--json] <request>"), QStringLiteral("validate [-c <path>]"),
                      QStringLiteral("restore-shortcuts"), QStringLiteral("windows"), QStringLiteral("workspaces"),
                      QStringLiteral("outputs"), QStringLiteral("focused-window"), QStringLiteral("focused-output"), QStringLiteral("binds"),
-                     QStringLiteral("action <name> [args]"), QStringLiteral("load-config-file"), QStringLiteral("version")}) {
+                     QStringLiteral("action <name> [args]"), QStringLiteral("load-config-file"), QStringLiteral("version"),
+                     QStringLiteral("config set")}) {
                 QVERIFY2(result.out.contains(word), qPrintable(word));
             }
         }
@@ -119,6 +121,38 @@ private Q_SLOTS:
         const ProgramResult result = konveyor({QStringLiteral("validate"), QStringLiteral("-c")});
         QCOMPARE(result.exitCode, 1);
         QVERIFY(result.err.startsWith(QStringLiteral("Error: ")));
+    }
+
+    void configSetAppliesOperationsDirectly()
+    {
+        const QString config = m_session->dir(QStringLiteral("home")) + QStringLiteral("/settings.kdl");
+        QVERIFY(writeFile(config, "layout {\n    gaps 16\n}\n"));
+        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/ops.json");
+        QVERIFY(writeFile(operations,
+            R"({"config":[{"op":"setValue","path":"layout/gaps","args":[8]},{"op":"setFlag","path":"disable-minimize","enabled":true}]})"));
+
+        const ProgramResult result = konveyor(
+            {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"), QStringLiteral("--operations"), operations,
+                QStringLiteral("--file"), config});
+        QCOMPARE(result.exitCode, 0);
+        QCOMPARE(result.err, QString());
+        QFile file(config);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(file.readAll());
+        QVERIFY(text.contains(QStringLiteral("gaps 8")));
+        QVERIFY(text.contains(QStringLiteral("disable-minimize")));
+    }
+
+    void configSetRejectsInvalidOperations()
+    {
+        const QString config = m_session->dir(QStringLiteral("home")) + QStringLiteral("/settings.kdl");
+        QVERIFY(writeFile(config, "layout {\n}\n"));
+        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/bad-ops.json");
+        QVERIFY(writeFile(operations, R"({"config":[{"op":"nope"}]})"));
+        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
+            QStringLiteral("--operations"), operations, QStringLiteral("--file"), config});
+        QCOMPARE(result.exitCode, 1);
+        QVERIFY(result.err.contains(QStringLiteral("unknown config operation")));
     }
 
     void restoreShortcutsGivesTheKeysBackAndForgetsThem()
