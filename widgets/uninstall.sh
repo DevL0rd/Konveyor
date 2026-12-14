@@ -31,16 +31,21 @@ COMMANDS=(sysmon-collect procmon-collect routermon-collect routermon-ctl routerm
 RUNTIME_DIRS=(Linux-System-Monitor Linux-Process-Mon Linux-Router-Monitor Linux-Log-Monitor Plasma-App-Portal Konveyor-Monitor-Overlay)
 
 KEEP_KONTROL_PANEL=false
+KONTROL_PANEL_ONLY=false
 for argument in "$@"; do
     case "$argument" in
     --keep-kontrol-panel) KEEP_KONTROL_PANEL=true ;;
+    --kontrol-panel-only) KONTROL_PANEL_ONLY=true ;;
     -h | --help)
-        printf 'Usage: widgets/uninstall.sh [--keep-kontrol-panel]\n\nRemoves the Konveyor widgets, the Kontrol Panel and their commands.\n\n  --keep-kontrol-panel  Leave the Kontrol Panel, its shortcuts and its commands installed\n'
+        printf 'Usage: widgets/uninstall.sh [--keep-kontrol-panel | --kontrol-panel-only]\n\nRemoves the Konveyor widgets, the Kontrol Panel and their commands.\n\n  --keep-kontrol-panel  Leave the Kontrol Panel, its shortcuts and its commands installed\n  --kontrol-panel-only  Only the Kontrol Panel is installed, without the widgets: remove it and give Meta and Alt+F1 back to the Application Launcher\n'
         exit 0
         ;;
     *) die "unknown option: $argument" ;;
     esac
 done
+if $KEEP_KONTROL_PANEL && $KONTROL_PANEL_ONLY; then
+    die "--keep-kontrol-panel and --kontrol-panel-only contradict each other; choose one"
+fi
 
 [[ $EUID -ne 0 ]] || die "run the widget uninstaller as your normal user"
 
@@ -51,11 +56,47 @@ remove_router_collector() {
         && say "Removed the Router Monitor collector from $ROUTER_HOST" || true
 }
 
-main() {
+stop_collector_service() {
     say "Stopping $SERVICE"
     systemctl --user disable --now "$SERVICE" >/dev/null 2>&1 || true
     rm -f "$USER_UNITS/$SERVICE"
     systemctl --user daemon-reload
+}
+
+remove_empty_directories() {
+    local item
+    for item in "$(dirname "$WIDGETS_RUNTIME_DIR")" "$(dirname "$LAUNCHER_SET_UP")" "$BIN_DIR" "${XDG_DATA_HOME:-$HOME/.local/share}/applications" "${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids" "${XDG_DATA_HOME:-$HOME/.local/share}/plasma"; do
+        [[ -d $item ]] && rmdir --ignore-fail-on-non-empty "$item"
+    done
+    return 0
+}
+
+remove_kontrol_panel_alone() {
+    [[ ! -L $BIN_DIR/sysmon-collect ]] || die "the Konveyor widgets are installed too; run widgets/uninstall.sh without --kontrol-panel-only"
+    stop_collector_service
+    say "Removing the Kontrol Panel and giving Meta and Alt+F1 back to the Application Launcher"
+    remove_kontrol_panel
+    if [[ -e $LAUNCHER_SET_UP ]]; then
+        say "Restoring the application launcher in the panel"
+        systemctl --user stop "$PLASMA_SERVICE" 2>/dev/null || true
+        trap start_plasma EXIT
+        python3 "$WIDGETS_DIR/service/panel-launcher" uninstall "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+        rm -f "$LAUNCHER_SET_UP"
+        trap - EXIT
+        start_plasma
+    fi
+    kpackagetool6 -t Plasma/Applet -r org.devl0rd.portal.launcher >/dev/null 2>&1 && say "  removed org.devl0rd.portal.launcher" || true
+    rm -rf "$WIDGETS_RUNTIME_DIR"
+    remove_empty_directories
+    say "The Kontrol Panel config in ~/.config (Steam credentials) was kept"
+}
+
+main() {
+    if $KONTROL_PANEL_ONLY; then
+        remove_kontrol_panel_alone
+        return
+    fi
+    stop_collector_service
 
     remove_router_collector
     remove_games_shortcut
@@ -90,9 +131,7 @@ main() {
 
     rm -rf "$WIDGETS_RUNTIME_DIR"
     systemctl --user unset-environment QML_XHR_ALLOW_FILE_READ
-    for item in "$(dirname "$WIDGETS_RUNTIME_DIR")" "$(dirname "$LAUNCHER_SET_UP")" "$BIN_DIR" "${XDG_DATA_HOME:-$HOME/.local/share}/applications" "${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids" "${XDG_DATA_HOME:-$HOME/.local/share}/plasma"; do
-        [[ -d $item ]] && rmdir --ignore-fail-on-non-empty "$item"
-    done
+    remove_empty_directories
     say "Widget configs in ~/.config (router and Steam credentials) were kept"
 }
 

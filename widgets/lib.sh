@@ -298,6 +298,10 @@ install_kontrol_panel_plasmoid() {
     install_plasmoid "$plasmoid"
 }
 
+remove_kontrol_panel_plasmoid() {
+    kpackagetool6 -t Plasma/Applet -r org.devl0rd.portal.launcher >/dev/null 2>&1 && say "  removed org.devl0rd.portal.launcher" || true
+}
+
 install_plasmoids() {
     say "Installing the widgets"
     local root="$WIDGETS_DIR" plasmoid
@@ -331,7 +335,11 @@ install_plasmoids() {
             cp -r "$root/portals/shared/launcher/." "$plasmoid/contents/ui/"
             ;;
         org.devl0rd.portal.launcher)
-            install_kontrol_panel_plasmoid
+            if $KONTROL_PANEL; then
+                install_kontrol_panel_plasmoid
+            else
+                remove_kontrol_panel_plasmoid
+            fi
             continue
             ;;
         *)
@@ -391,7 +399,10 @@ take_over_launcher_and_restart() {
     systemctl --user stop "$PLASMA_SERVICE"
     trap start_plasma EXIT
     python3 "$WIDGETS_DIR/service/overlay-hosts" install "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
-    if [[ ! -e $LAUNCHER_SET_UP ]]; then
+    if ! $KONTROL_PANEL; then
+        python3 "$WIDGETS_DIR/service/panel-launcher" uninstall "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+        rm -f "$LAUNCHER_SET_UP"
+    elif [[ ! -e $LAUNCHER_SET_UP ]]; then
         python3 "$WIDGETS_DIR/service/panel-launcher" install "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
         mkdir -p "$(dirname "$LAUNCHER_SET_UP")"
         touch "$LAUNCHER_SET_UP"

@@ -11,6 +11,7 @@ BUILD_DIR="${KONVEYOR_BUILD_DIR:-$SOURCE_DIR/build-release}"
 SKIP_DEPS=false
 SKIP_PULL=false
 WIDGETS=true
+KONTROL_PANEL=true
 AUR=false
 [[ ${KONVEYOR_AUR:-} == @(1|true|yes) ]] && AUR=true
 MODE=install
@@ -20,18 +21,20 @@ UPDATE_PENDING="$HOME/.local/state/konveyor/update-pending"
 
 usage() {
     cat <<EOF
-Usage: ./install.sh [--skip-deps] [--no-pull] [--no-widgets] [--aur]
+Usage: ./install.sh [--skip-deps] [--no-pull] [--no-widgets] [--no-kontrol-panel] [--aur]
 
-Builds and installs Konveyor, enables it in KWin, installs the Kontrol Panel and the Konveyor widgets and keeps a git
-checkout updated: every system update pulls new commits and reinstalls, and KWin, Qt or Plasma
-updates rebuild it. Run it again at any time to update.
+Builds and installs Konveyor, enables it in KWin, installs the Konveyor widgets and the Kontrol Panel
+and keeps a git checkout updated: every system update pulls new commits and reinstalls, and KWin, Qt
+or Plasma updates rebuild it. Run it again at any time to update; updates keep the options you chose.
 
-  --skip-deps   Do not install build and widget dependencies with the system package manager
-  --no-pull     Do not update the source checkout with git pull
-  --no-widgets  Install the window manager and the Kontrol Panel but not the other Konveyor widgets;
-                removes those widgets if installed
-  --aur         Installed by a package (also KONVEYOR_AUR=true); the package manager handles
-                updates, so no update hook is registered
+  --skip-deps         Do not install build and widget dependencies with the system package manager
+  --no-pull           Do not update the source checkout with git pull
+  --no-widgets        Install only the window manager: no widgets and no Kontrol Panel; removes them
+                      if installed and gives Meta back to the Plasma Application Launcher
+  --no-kontrol-panel  Install the window manager and the widgets but not the Kontrol Panel; removes it
+                      if installed and gives Meta back to the Plasma Application Launcher
+  --aur               Installed by a package (also KONVEYOR_AUR=true); the package manager handles
+                      updates, so no update hook is registered
 EOF
 }
 
@@ -41,6 +44,7 @@ parse_arguments() {
         --skip-deps) SKIP_DEPS=true ;;
         --no-pull) SKIP_PULL=true ;;
         --no-widgets) WIDGETS=false ;;
+        --no-kontrol-panel) KONTROL_PANEL=false ;;
         --aur) AUR=true ;;
         --system-update) MODE=system-update ;;
         --finish-update) MODE=finish-update ;;
@@ -50,6 +54,7 @@ parse_arguments() {
         *) die "unknown option: $argument" ;;
         esac
     done
+    $WIDGETS || KONTROL_PANEL=false
 }
 
 update_checkout() {
@@ -210,10 +215,29 @@ activate() {
     fi
 }
 
+install_option() {
+    local value
+    value=$(sed -n "s/^$2=//p" "$1")
+    [[ -z $value || $value == @(true|false) ]] || die "$1 has an invalid $2 option: $value; run ./install.sh again to record your install options"
+    printf '%s' "$value"
+}
+
 read_install_options() {
-    if grep -qx "widgets=false" "$1" 2>/dev/null; then
-        WIDGETS=false
+    local file="$1"
+    [[ -f $file && -r $file ]] || die "the install options file $file is missing or unreadable; run ./install.sh again to record your install options"
+    WIDGETS=$(install_option "$file" widgets)
+    [[ -n $WIDGETS ]] || die "$file does not say whether the widgets are installed; run ./install.sh again to record your install options"
+    KONTROL_PANEL=$(install_option "$file" kontrol-panel)
+    if [[ -z $KONTROL_PANEL ]]; then
+        KONTROL_PANEL=$WIDGETS
+        printf 'kontrol-panel=%s\n' "$KONTROL_PANEL" >>"$file"
+        say "Recorded kontrol-panel=$KONTROL_PANEL in $file"
     fi
+    [[ $WIDGETS == true || $KONTROL_PANEL == false ]] || die "$file asks for the Kontrol Panel without the widgets; run ./install.sh again to record your install options"
+}
+
+widget_installer_options() {
+    $KONTROL_PANEL || printf '%s\n' --no-kontrol-panel
 }
 
 finish_update() {
@@ -227,9 +251,11 @@ finish_update() {
     configure_session_paths
     activate
     if $WIDGETS; then
-        PATH="$KONVEYOR_PREFIX/bin:$PATH" "$SOURCE_DIR/widgets/install.sh" --no-restart
+        local options
+        mapfile -t options < <(widget_installer_options)
+        PATH="$KONVEYOR_PREFIX/bin:$PATH" "$SOURCE_DIR/widgets/install.sh" --no-restart "${options[@]}"
     else
-        install_kontrol_panel_alone
+        remove_widgets
     fi
     rm -f "$UPDATE_PENDING"
     notify_owner "Konveyor updated" "Konveyor $(git -C "$SOURCE_DIR" describe --always --tags 2>/dev/null) is installed. Restart Plasma or log out and back in to load the updated widgets."
@@ -260,15 +286,16 @@ system_update() {
 }
 
 remove_widgets() {
-    widgets_installed || return 0
-    say "Removing the Konveyor widgets because of --no-widgets"
+    [[ -d $WIDGETS_RUNTIME_DIR ]] || return 0
+    if ! widgets_installed; then
+        say "Removing the Kontrol Panel because of --no-widgets"
+        "$SOURCE_DIR/widgets/uninstall.sh" --kontrol-panel-only
+        return
+    fi
+    say "Removing the Konveyor widgets and the Kontrol Panel because of --no-widgets"
     local widget_uninstaller="$WIDGETS_RUNTIME_DIR/uninstall.sh"
     [[ -x $widget_uninstaller ]] || widget_uninstaller="$SOURCE_DIR/widgets/uninstall.sh"
-    "$widget_uninstaller" --keep-kontrol-panel
-}
-
-install_kontrol_panel_alone() {
-    PATH="$KONVEYOR_PREFIX/bin:$PATH" "$SOURCE_DIR/widgets/install.sh" --kontrol-panel-only
+    "$widget_uninstaller"
 }
 
 main() {
@@ -295,14 +322,18 @@ main() {
     configure_session_paths
     activate
     mkdir -p "$(dirname "$OPTIONS_FILE")"
-    printf 'widgets=%s\nprefix=%s\n' "$WIDGETS" "$KONVEYOR_PREFIX" >"$OPTIONS_FILE"
+    printf 'widgets=%s\nkontrol-panel=%s\nprefix=%s\n' "$WIDGETS" "$KONTROL_PANEL" "$KONVEYOR_PREFIX" >"$OPTIONS_FILE"
     if $WIDGETS; then
-        PATH="$KONVEYOR_PREFIX/bin:$PATH" "$SOURCE_DIR/widgets/install.sh"
-        say "Settings: press Meta+K and open Settings in the Kontrol Panel, or open System Settings > Window Management > Konveyor"
+        local options
+        mapfile -t options < <(widget_installer_options)
+        PATH="$KONVEYOR_PREFIX/bin:$PATH" "$SOURCE_DIR/widgets/install.sh" "${options[@]}"
     else
         remove_widgets
-        install_kontrol_panel_alone
+    fi
+    if $KONTROL_PANEL; then
         say "Settings: press Meta+K and open Settings in the Kontrol Panel, or open System Settings > Window Management > Konveyor"
+    else
+        say "Settings: open System Settings > Window Management > Konveyor"
     fi
     say "Config file: ~/.config/konveyor/config.kdl (created on first start)"
 }

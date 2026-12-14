@@ -124,8 +124,9 @@ class TestUninstall(HarnessTest):
         self.assertEqual(self.harness.config("kwinrc")[("Plugins",)]["process_monitor_telemetry_1700000000Enabled"], "true")
         self.assertNotIn("konveyor_effect_1700000000Enabled", self.harness.config("kwinrc")[("Plugins",)])
 
-    def test_keep_widgets_without_widgets_removes_the_kontrol_panel_with_konveyor(self):
+    def test_keep_widgets_with_only_the_kontrol_panel_removes_it_with_konveyor(self):
         self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
+        self.assertSucceeded(self.harness.run(str(self.harness.source / "widgets" / "install.sh"), "--kontrol-panel-only"))
         self.assertSucceeded(self.harness.uninstall("--keep-widgets"))
         home = self.harness.home
         self.assertFalse((home / ".config" / "systemd" / "user" / "konveyor-kontrol-panel.service").exists())
