@@ -116,7 +116,7 @@ def vignette_layers(checks):
 
 def blur(checks):
     base_o, base_f = STATE["O"], STATE["F"]
-    fx.only("backdrop { on; blur 0.9; desaturate 0; tint \"#000000\"; tint-strength 0; parallax 0; }")
+    fx.only("backdrop { on; blur 0.5; desaturate 0; tint \"#000000\"; tint-strength 0; parallax 0; }")
     blurred_o = fx.at_overview("blur-overview")
     kit.reset_to_workspace()
     blurred_f = fx.at_floor("blur-floor")

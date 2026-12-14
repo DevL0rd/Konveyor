@@ -26,7 +26,8 @@ Rows=1
 def main():
     from nested import run_runner
 
-    return run_runner(HERE / "runners" / "kde_integration.py", timeout=300, extra_kwinrc=DESKTOPS, files={"config/kwinrulesrc": USER_RULES})
+    return run_runner(HERE / "runners" / "kde_integration.py", timeout=300, config_kdl="animations { off; }\n", extra_kwinrc=DESKTOPS,
+                      files={"config/kwinrulesrc": USER_RULES})
 
 
 if __name__ == "__main__":

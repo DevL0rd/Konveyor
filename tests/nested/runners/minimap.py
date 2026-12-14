@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 import sys
 import time
 from pathlib import Path
@@ -61,8 +62,6 @@ def every_window_is_drawn(checks):
     wanted = current_titles(layout)
     checks.expect(wanted == drawn, f"by default the current workspace of each output is drawn, nothing else ({sorted(drawn)} against {sorted(wanted)})")
     checks.expect(rect[2] <= 0.3 * support.SCREEN[0] + 2 * support.LINE_WIDTH + 8, f"the minimap is no wider than max-width ({rect[2]} px)")
-    STATE["rect"] = rect
-    STATE["held"] = array
     checks.expect(load_config(default_config().replace('workspaces "current"', 'workspaces "all"')), "a config with every workspace loads")
     kit.quiet()
     every = support.held_snapshot("minimap-every-workspace")
@@ -85,17 +84,27 @@ def expected_miniature(rect, dim):
     return np.asarray(resized.crop((cut_x, cut_y, cut_x + rect[2], cut_y + rect[3])), dtype=np.float64) * (1.0 - dim)
 
 
+def without_focus_binds(config_text):
+    return re.sub(r"^[^\n]*\{\s*focus-(?:column|window)[\w-]*[^}]*\}[^\n]*\n", "", config_text, flags=re.M)
+
+
 def no_sections(checks):
-    rect = STATE.get("rect")
-    if rect is None:
-        checks.expect(False, "the minimap rect is known")
+    hintless = without_focus_binds(default_config())
+    if not checks.expect(hintless != default_config() and load_config(hintless), "a config without focus binds loads"):
         return
-    array = STATE["held"]
+    kit.quiet()
+    image = support.held_snapshot("minimap-no-hints")
+    rect = support.minimap_rect(image)
+    if not checks.expect(rect is not None, "the minimap without focus labels is found"):
+        return
+    array = pix.pixels(image)
     inner = (rect[0] + EDGE_INSET, rect[1] + EDGE_INSET, rect[2] - 2 * EDGE_INSET, rect[3] - 2 * EDGE_INSET)
     expected = np.zeros(array.shape, dtype=np.float64)
     expected[rect[1] : rect[1] + rect[3], rect[0] : rect[0] + rect[2]] = expected_miniature(rect, config.number("backdrop-dim"))
     share = pix.deviation(array, expected, pix.all_windows(array, WINDOW_RADIUS), pix.region_of(inner), SECTION_TOLERANCE)
     checks.expect(share <= SECTION_SHARE, f"between the windows the minimap is the one dimmed wallpaper, no card, tint or workspace box ({share:.4f} deviate)")
+    load_config(default_config())
+    kit.quiet()
 
 
 def click_expands_without_moving_a_window(checks):

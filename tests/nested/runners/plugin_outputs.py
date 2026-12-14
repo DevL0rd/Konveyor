@@ -14,13 +14,13 @@ from kwinsession import (
     managed_titles,
     qdbus,
     reload_konveyor,
+    screen_spans,
     wait_for,
 )
 from multimonitor_ownership import (
     active_output,
     engine_output,
     green_columns_on,
-    outputs,
     spill_b_onto,
 )
 
@@ -35,7 +35,7 @@ def spilled_window_without_border_styles(checks):
     checks.expect(
         load_config(without_border_styles()), "a config without border styles loads"
     )
-    screens = outputs()
+    screens = screen_spans()
     left, right = sorted(screens, key=lambda name: screens[name][0])
     problems = []
     spill_b_onto(left, right, problems)
@@ -47,7 +47,7 @@ def spilled_window_without_border_styles(checks):
 
 
 def window_activated_from_the_other_output(checks):
-    screens = outputs()
+    screens = screen_spans()
     left, right = sorted(screens, key=lambda name: screens[name][0])
     move(screens[left][0] + 400, 540)
     checks.expect(activate("A"), "A on the first output is active")
@@ -62,13 +62,13 @@ def window_activated_from_the_other_output(checks):
 
 
 def output_unplugged(checks):
-    screens = outputs()
+    screens = screen_spans()
     left, right = sorted(screens, key=lambda name: screens[name][0])
     subprocess.run(
         ["kscreen-doctor", f"output.{right}.disable"], capture_output=True, text=True
     )
     checks.expect(
-        wait_for(lambda: len(outputs()) == 1, 60), "the second output went away"
+        wait_for(lambda: len(screen_spans()) == 1, 60), "the second output went away"
     )
     checks.expect(
         wait_for(lambda: len(managed_titles()) == 3, 60),
@@ -77,11 +77,11 @@ def output_unplugged(checks):
     subprocess.run(
         ["kscreen-doctor", f"output.{right}.enable"], capture_output=True, text=True
     )
-    checks.expect(wait_for(lambda: len(outputs()) == 2, 60), "the output came back")
+    checks.expect(wait_for(lambda: len(screen_spans()) == 2, 60), "the output came back")
 
 
 def reloaded_without_the_output(checks):
-    screens = outputs()
+    screens = screen_spans()
     left, right = sorted(screens, key=lambda name: screens[name][0])
     activate("C")
     konveyor_action("move-column-to-monitor", right)
@@ -100,7 +100,7 @@ def reloaded_without_the_output(checks):
         ["kscreen-doctor", f"output.{right}.disable"], capture_output=True, text=True
     )
     checks.expect(
-        wait_for(lambda: len(outputs()) == 1, 60),
+        wait_for(lambda: len(screen_spans()) == 1, 60),
         "the second output went away while the effect was unloaded",
     )
     checks.expect(
@@ -109,7 +109,7 @@ def reloaded_without_the_output(checks):
     subprocess.run(
         ["kscreen-doctor", f"output.{right}.enable"], capture_output=True, text=True
     )
-    checks.expect(wait_for(lambda: len(outputs()) == 2, 60), "the output came back")
+    checks.expect(wait_for(lambda: len(screen_spans()) == 2, 60), "the output came back")
 
 
 def main():

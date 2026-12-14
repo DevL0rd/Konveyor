@@ -12,7 +12,7 @@ KWINRC = "zoomEnabled=true\nslideEnabled=true\nkonveyor_test_touchpadEnabled=tru
 def main():
     from nested import run_runner
 
-    return run_runner(HERE / "runners" / "workspace_transition.py", timeout=420, extra_kwinrc=KWINRC, global_shortcuts=True)
+    return run_runner(HERE / "runners" / "workspace_transition.py", timeout=420, extra_kwinrc=KWINRC, global_shortcuts=True, force_animations=True)
 
 
 if __name__ == "__main__":

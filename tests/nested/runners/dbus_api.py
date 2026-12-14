@@ -71,8 +71,12 @@ def zoom_trace_debug(on):
 
 def overview_queries(checks):
     status = json.loads(konveyor("OverviewStatus"))
-    checks.equal(sorted(status), ["enabled", "kde_overview", "kde_zoom", "opengl"], "OverviewStatus names its four facts")
-    checks.expect(all(isinstance(value, bool) for value in status.values()), f"OverviewStatus answers with booleans ({status})")
+    checks.equal(sorted(status), ["enabled", "hints", "hints_shown", "kde_overview", "kde_zoom", "opengl"], "OverviewStatus names its six facts")
+    checks.equal(status["hints"], {}, "OverviewStatus lists no window hints while none are shown")
+    checks.expect(
+        all(isinstance(status[key], bool) for key in ("enabled", "hints_shown", "kde_overview", "kde_zoom", "opengl")),
+        f"OverviewStatus answers its flags with booleans ({status})",
+    )
     checks.equal(json.loads(konveyor("ZoomTrace")), {"recording": False, "frames": []}, "ZoomTrace before recording is empty")
     checks.equal(zoom_trace_debug(True), "", "the zoom-trace debug action starts recording")
     activate("A")

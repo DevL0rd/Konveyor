@@ -36,10 +36,18 @@ def watch_while(trigger):
     thread.start()
     time.sleep(TRIGGER_AFTER)
     effects = []
+    watching = threading.Event()
+
+    def sample_effects():
+        while not watching.wait(0.05):
+            effects.extend(kit.kde_effects())
+
+    sampler = threading.Thread(target=sample_effects)
+    sampler.start()
     trigger()
-    for _ in range(12):
-        effects.extend(kit.kde_effects())
-        time.sleep(0.1)
+    time.sleep(1.2)
+    watching.set()
+    sampler.join()
     thread.join()
     timeline = {}
     for line in lines:

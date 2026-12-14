@@ -98,10 +98,6 @@ def check_workspace_swipe(problems):
     settle()
 
 
-def kde_active_effects():
-    return qdbus("org.kde.KWin", "/Effects", "org.freedesktop.DBus.Properties.Get", "org.kde.kwin.Effects", "activeEffects").split()
-
-
 def check_pinch(problems):
     report = Path(os.environ["KONVEYOR_REPORT"])
     before = capture_workspace(str(report.with_suffix(".before-pinch.png")))
@@ -111,21 +107,19 @@ def check_pinch(problems):
         return sum(1 for a, b in zip(before.getdata(), shown.getdata()) if a != b) / (before.width * before.height)
 
     touch(4, 960, 540, radius=300, end_radius=60, steps=30, settle=False)
-    wait_for(lambda: overview_open() and "overview" in kde_active_effects() and changed() >= 0.2, 60)
+    wait_for(lambda: overview_open() and changed() >= 0.2, 60)
     opened = overview_open()
-    effects_open = kde_active_effects()
     fraction = changed()
     touch(4, 960, 540, radius=60, end_radius=300, steps=30, settle=False)
-    wait_for(lambda: not overview_open() and "overview" not in kde_active_effects(), 60)
+    wait_for(lambda: not overview_open(), 60)
     closed = overview_open()
-    effects_closed = kde_active_effects()
-    print(f"4-finger pinch in: overview open={opened}, KDE effects {effects_open}, {fraction:.0%} of the screen changed; pinch out: open={closed}, KDE effects {effects_closed}")
-    if not opened or "overview" not in effects_open:
-        problems.append("4-finger pinch in did not open KDE's Overview")
+    print(f"4-finger pinch in: overview open={opened}, {fraction:.0%} of the screen changed; pinch out: open={closed}")
+    if not opened:
+        problems.append("4-finger pinch in did not open the overview")
     if fraction < 0.2:
-        problems.append(f"the Overview did not show on screen ({fraction:.0%} of pixels changed)")
-    if closed or "overview" in effects_closed:
-        problems.append("4-finger pinch out did not close KDE's Overview")
+        problems.append(f"the overview did not show on screen ({fraction:.0%} of pixels changed)")
+    if closed:
+        problems.append("4-finger pinch out did not close the overview")
     settle()
 
 

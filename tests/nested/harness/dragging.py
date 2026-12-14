@@ -12,8 +12,9 @@ def drag_config(hint=None):
     config = (REPO / "data" / "default-config.kdl").read_text()
     if hint is not None:
         config = config.replace("    gaps 16\n", "    gaps 16\n    insert-hint {\n" + hint + "    }\n", 1)
-    if config.count('titlebar-drag "move-window"') != 1 or (hint is not None and config.count("insert-hint") != 1):
-        raise RuntimeError("the default config no longer has the titlebar-drag and gaps lines the drag tests rely on")
+    config = config.replace("minimap {\n    on\n", "minimap {\n    off\n", 1)
+    if config.count('titlebar-drag "move-window"') != 1 or (hint is not None and config.count("insert-hint") != 1) or "minimap {\n    off\n" not in config:
+        raise RuntimeError("the default config no longer has the titlebar-drag, gaps and minimap lines the drag tests rely on")
     return config
 
 

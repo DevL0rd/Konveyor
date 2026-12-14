@@ -33,7 +33,7 @@ def settle():
     raise RuntimeError("configure stream did not settle")
 
 
-def request(process, command, expected, problems, context):
+def request(process, command, expected, problems, context, count=1):
     before = settle()
     process.stdin.write(command + "\n")
     process.stdin.flush()
@@ -47,8 +47,8 @@ def request(process, command, expected, problems, context):
     print(f"{context}: serials {serials}, states {states}, native {window_state(TITLE)}")
     if any(state != expected for state in states):
         problems.append(f"{context}: expected {expected}, received {states}")
-    if len(responses) != 1:
-        problems.append(f"{context}: expected one configure, received {len(responses)}")
+    if len(responses) != count:
+        problems.append(f"{context}: expected {count} configure(s), received {len(responses)}")
     if len(set(serials + [int(response[1]) for response in before])) != len(serials) + len(before):
         problems.append(f"{context}: configure serial was reused")
 
@@ -86,9 +86,9 @@ def main():
     activate(TITLE)
     request(process, "unset", "normal", problems, "guards off: already normal")
     request(process, "unset", "normal", problems, "guards off: repeated unset")
-    request(process, "fullscreen", "fullscreen", problems, "guards off: enter fullscreen")
+    request(process, "fullscreen", "fullscreen", problems, "guards off: enter fullscreen", count=2)
     activate("A")
-    request(process, "unset", "normal", problems, "guards off: inactive exit")
+    request(process, "unset", "normal", problems, "guards off: inactive exit", count=2)
     set_experiments(True)
     activate(TITLE)
     error = konveyor_action("toggle-window-floating")

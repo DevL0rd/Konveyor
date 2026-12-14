@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ from bindlog import fired, last_bind
 from checks import Checks, default_config, load_config
 from fakepointer import Held, chord, move
 from keycodes import MODIFIER_CODES
-from kwinsession import qdbus, run_script, wait_for
+from kwinsession import konveyor, konveyor_action, qdbus, run_script, wait_for
 
 SUPER, CTRL, ALT = (MODIFIER_CODES[name] for name in ("Super", "Ctrl", "Alt"))
 MODIFIERS = ("Super", "Ctrl", "Alt", "Shift")
@@ -68,6 +69,8 @@ def user_binds_on_kwin_wheel_shortcuts(checks):
     checks.expect(wait_for(zoomed, 10), "the wheel zooms in")
     chord([SUPER, CTRL], WHEEL_DOWN)
     checks.expect(wait_for(lambda: not zoomed(), 10), "and zooms back out")
+    turned_off = config.replace("overview {\n    on\n", "overview {\n    off\n", 1)
+    checks.expect(turned_off != config and load_config(turned_off), "a config with the overview off loads")
     set_zoom_modifiers("")
     checks.equal(fired(lambda: chord([SUPER, CTRL], WHEEL_UP)), "Super+Ctrl+WheelScrollUp",
                  "once zoom gives up its wheel modifiers the user's bind runs")
@@ -92,6 +95,11 @@ def label(combo, trigger):
     return "+".join((*combo, trigger))
 
 
+def finger_scroll(horizontal, delta):
+    virtualtouchpad.scroll(horizontal, delta)
+    virtualtouchpad.scroll(horizontal, 0.0)
+
+
 def press(combo, trigger):
     codes = [MODIFIER_CODES[name] for name in combo]
     if trigger in BUTTONS:
@@ -103,13 +111,33 @@ def press(combo, trigger):
     def scroll():
         with Held() as held:
             held.send(*[(code, 1) for code in codes])
-            virtualtouchpad.scroll(horizontal, delta)
+            finger_scroll(horizontal, delta)
             held.send(*[(code, 0) for code in reversed(codes)])
     return scroll
 
 
 def claimed_by_kwin(combo, trigger):
     return combo in KWIN_AXIS_COMBOS and trigger.endswith(("ScrollUp", "ScrollDown"))
+
+
+def overview_open():
+    return json.loads(konveyor("OverviewState"))["is_open"]
+
+
+def close_overview_if_zoomed_out():
+    if wait_for(overview_open, 2):
+        konveyor_action("close-overview")
+        wait_for(lambda: not overview_open(), 10)
+
+
+def taken_by_kwin(combo, trigger):
+    action = press(combo, trigger)
+
+    def press_and_settle():
+        action()
+        close_overview_if_zoomed_out()
+
+    return missed(press_and_settle)
 
 
 def missed(action):
@@ -124,14 +152,14 @@ def every_pointer_bind(checks):
     wrong = []
     for combo, trigger in triggers():
         if claimed_by_kwin(combo, trigger):
-            if not missed(press(combo, trigger)):
+            if not taken_by_kwin(combo, trigger):
                 wrong.append((label(combo, trigger), "ran although KWin owns it"))
         elif fired(press(combo, trigger)) != label(combo, trigger):
             wrong.append((label(combo, trigger), last_bind()["key"]))
     checks.equal(wrong, [], "pointer binds that did not go to the right place")
     for name, action in (("an unmodified click", lambda: chord([], "button:272:1", "button:272:0")),
                          ("an unmodified wheel", lambda: chord([], "axis:0:15")),
-                         ("an unmodified finger scroll", lambda: virtualtouchpad.scroll(False, 15)),
+                         ("an unmodified finger scroll", lambda: finger_scroll(False, 15)),
                          ("Meta with a mouse button no bind knows", lambda: chord([SUPER], "button:277:1", "button:277:0")),
                          ("a wheel event without movement", lambda: chord([SUPER], "axis:0:0"))):
         checks.expect(missed(action), f"{name} runs no bind")
