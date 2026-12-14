@@ -16,6 +16,7 @@ BOTTOM = 4
 TOP_LEFT = 7
 TOP_LEFT_POINT = (0, 0)
 STILL = 1.0
+OVERVIEW_OFF = default_config().replace("overview {\n    on\n", "overview {\n    off\n", 1)
 EDGE_DWELL = 0.6
 
 
@@ -73,10 +74,27 @@ def hot_corner_wins_the_edge(checks):
     write_overview("BorderActivate", TOP_LEFT)
 
 
+def effects_call(method, name):
+    return qdbus("org.kde.KWin", "/Effects", f"org.kde.kwin.Effects.{method}", name)
+
+
+def overview_effect_missing_then_present(checks):
+    write_overview("BorderActivate", TOP_LEFT)
+    checks.expect(load_config(OVERVIEW_OFF), "a config with the overview off loads")
+    effects_call("unloadEffect", "overview")
+    checks.expect(wait_for(lambda: effects_call("isEffectLoaded", "overview") == "false", 10), "KDE's Overview effect unloads")
+    checks.expect(load_config(default_config()), "the default config loads while KDE's Overview effect is missing")
+    time.sleep(STILL)
+    stays_closed(checks, lambda: push(TOP_LEFT_POINT), "with no KDE Overview effect the edge does nothing")
+    checks.expect(effects_call("loadEffect", "overview") == "true", "KDE's Overview effect loads again")
+    checks.expect(load_config(OVERVIEW_OFF) and load_config(default_config()), "the config is loaded off and on again")
+    time.sleep(STILL)
+    opens(checks, lambda: push(TOP_LEFT_POINT), "the reloaded KDE Overview's edge opens Konveyor's overview once the overview is turned on again")
+
+
 def turned_off_gives_the_edges_back(checks):
     write_overview("TouchBorderActivate", TOP)
-    off = default_config().replace("overview {\n    on\n", "overview {\n    off\n", 1)
-    checks.expect(load_config(off), "a config with the overview off loads")
+    checks.expect(load_config(OVERVIEW_OFF), "a config with the overview off loads")
     time.sleep(STILL)
     swipe_in(960, 0, 300)
     checks.expect(wait_for(lambda: "overview" in kit.kde_effects(), 10), "the touch swipe from the top edge opens KDE's Overview again")
@@ -87,4 +105,4 @@ def turned_off_gives_the_edges_back(checks):
 
 
 if __name__ == "__main__":
-    Checks().run(touch_borders_follow_kwinrc, hot_corner_wins_the_edge, turned_off_gives_the_edges_back)
+    Checks().run(touch_borders_follow_kwinrc, hot_corner_wins_the_edge, overview_effect_missing_then_present, turned_off_gives_the_edges_back)
