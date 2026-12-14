@@ -12,9 +12,11 @@ from fakepointer import Held, chord, click, move, wheel
 from integrity_explicit import separator_label_point
 from keycodes import KEY_CODES, MODIFIER_CODES
 from kwinsession import CLIENTS, active_title, column_titles, konveyor_action, wait_for
-from overview_input_edges import after, at, hold_key, setup, tap_key
+import virtualtouchpad as touchpad
+from overview_input_edges import after, at, chevron_centres, hold_key, overflow_every_side, setup, tap_key
 
 LEFT_BUTTON = 0x110
+OVERVIEW_OFF = default_config().replace("overview {\n    on\n", "overview {\n    off\n", 1)
 
 
 def land():
@@ -52,6 +54,9 @@ def enter_on_an_empty_workspace(checks):
     kit.quiet()
     workspace = kit.active_workspace_id()
     kit.open_overview()
+    tap_key("Right")
+    kit.quiet()
+    checks.expect(kit.overview_open(), "an arrow key with nothing to select leaves the overview open")
     tap_key("Return")
     checks.expect(kit.settle_overview(False), "Enter with nothing selected closes the overview")
     checks.expect(kit.active_workspace_id() == workspace, "and stays on the empty workspace")
@@ -120,7 +125,7 @@ def leave_with(checks, label, press_at, glide_to):
     with Held() as pointer:
         pointer.send(f"move:{where[0]}:{where[1]}", f"button:{LEFT_BUTTON}:1")
         pointer.glide(where, glide_to(where), steps=10)
-        checks.expect(load_config(default_config().replace("overview {\n    on\n", "overview {\n    off\n", 1)), f"{label}: a config with the overview off loads")
+        checks.expect(load_config(OVERVIEW_OFF), f"{label}: a config with the overview off loads")
         checks.expect(wait_for(lambda: not kit.status()["enabled"], 10), f"{label}: the overview is off")
         pointer.send(f"button:{LEFT_BUTTON}:0")
     kit.quiet()
@@ -155,6 +160,7 @@ def pointer_and_touch_over_a_panel(checks):
         wheel(0, 15)
         click(960, 20)
         with Held() as pointer:
+            pointer.send(f"{MODIFIER_CODES['Ctrl']}:1", "move:960:20", f"button:{LEFT_BUTTON}:1", f"button:{LEFT_BUTTON}:0", f"{MODIFIER_CODES['Ctrl']}:0")
             pointer.send("touchdown:0:960:20", "touchup:0")
         kit.quiet()
         checks.expect(kit.overview_open(), "hovering, scrolling, clicking and touching a panel leave the overview open")
@@ -164,6 +170,63 @@ def pointer_and_touch_over_a_panel(checks):
         panel.terminate()
         panel.wait(timeout=30)
         kit.quiet()
+
+
+def wheel_notches_follow_each_other(checks):
+    kit.open_overview()
+    still = kit.snapshot("before-notches")
+    wheel(0, 15, settle=False)
+    wheel(0, 15, settle=False)
+    kit.quiet()
+    checks.expect(kit.overview_open() and kit.changed_fraction(still, kit.snapshot("after-notches")) > 0.02, "two quick wheel notches pan the canvas and keep the overview open")
+    kit.reset_to_workspace()
+
+
+def key_held_through_the_opening(checks):
+    with Held() as pointer:
+        pointer.send(f"{KEY_CODES['A']}:1")
+        kit.open_overview()
+        time.sleep(1.5)
+        pointer.send(f"{KEY_CODES['A']}:0")
+    kit.quiet()
+    checks.expect(kit.overview_open(), "a key that was already down when the overview opened repeats without closing it")
+    kit.reset_to_workspace()
+
+
+def finger_scroll_cut_by_the_config(checks):
+    touchpad.add()
+    kit.open_overview()
+    touchpad.scroll(False, 20)
+    time.sleep(0.5)
+    checks.expect(load_config(OVERVIEW_OFF), "a config with the overview off loads during a two finger scroll")
+    touchpad.scroll(False, 0.0)
+    kit.quiet()
+    checks.expect(not kit.overview_open(), "the overview is closed after the config cut the scroll")
+    checks.expect(load_config(default_config()) and wait_for(lambda: kit.status()["enabled"], 10), "the default config is back")
+    touchpad.remove()
+
+
+def chevron_drags_and_hints_with_windows_off_screen(checks):
+    overflow_every_side()
+    konveyor_action("focus-column-first")
+    kit.quiet()
+    kit.open_overview()
+    point = at(chevron_centres()["right"])
+    still = kit.snapshot("before-chevron-drag")
+    with Held() as pointer:
+        pointer.send(f"move:{point[0]}:{point[1]}", f"button:{LEFT_BUTTON}:1")
+        pointer.glide(point, (point[0] - 200, point[1] + 100), steps=8)
+        pointer.send(f"button:{LEFT_BUTTON}:0")
+        pointer.send(f"touchdown:0:{point[0]}:{point[1]}", f"touchmotion:0:{point[0] - 200}:{point[1] + 100}", "touchcancel")
+    kit.quiet()
+    checks.expect(kit.overview_open() and kit.changed_fraction(still, kit.snapshot("after-chevron-drag")) < 0.02, "dragging from a chevron by pointer or touch pans nothing")
+    with Held() as pointer:
+        pointer.send((MODIFIER_CODES["Super"], 1))
+        checks.expect(wait_for(lambda: kit.status()["hints_shown"], 5), "holding Meta shows the key hints")
+        hinted = len(kit.status()["hints"])
+        pointer.send((MODIFIER_CODES["Super"], 0))
+    checks.expect(0 < hinted < len(kit.konveyor_windows()), f"only the windows on screen get a hint ({hinted} of {len(kit.konveyor_windows())})")
+    kit.reset_to_workspace()
 
 
 def config_off_mid_gesture(checks):
@@ -183,5 +246,9 @@ if __name__ == "__main__":
         second_finger_ends_the_touch_pan,
         hint_letter_matching_nothing,
         pointer_and_touch_over_a_panel,
+        key_held_through_the_opening,
+        finger_scroll_cut_by_the_config,
         config_off_mid_gesture,
+        chevron_drags_and_hints_with_windows_off_screen,
+        wheel_notches_follow_each_other,
     )

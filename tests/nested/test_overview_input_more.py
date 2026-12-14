@@ -6,7 +6,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "harness"))
 
-KWINRC = "zoomEnabled=true\noverviewEnabled=true\n"
+KWINRC = "zoomEnabled=true\noverviewEnabled=true\nkonveyor_test_touchpadEnabled=true\n"
 
 
 def main():
