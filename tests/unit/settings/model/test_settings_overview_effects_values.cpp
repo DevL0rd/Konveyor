@@ -15,6 +15,7 @@ private Q_SLOTS:
     void overridesShowOverThePreset();
     void everyPresetIsListed();
     void hoverSpring();
+    void cascadeOriginFollowsTheSelection();
 };
 
 namespace
@@ -127,6 +128,13 @@ void TestSettingsOverviewEffectsValues::hoverSpring()
               .toMap();
     QCOMPARE(tuned.value(QStringLiteral("damping-ratio")).toDouble(), 0.6);
     QCOMPARE(tuned.value(QStringLiteral("stiffness")).toDouble(), 500.0);
+}
+
+void TestSettingsOverviewEffectsValues::cascadeOriginFollowsTheSelection()
+{
+    const QVariantMap look
+        = loaded(QStringLiteral("overview-effects {\n    cascade { origin \"selection\"; }\n}\n")).value(QStringLiteral("overview-effects")).toMap();
+    QCOMPARE(block(look, QStringLiteral("cascade")).value(QStringLiteral("origin")).toString(), QStringLiteral("selection"));
 }
 
 QTEST_MAIN(TestSettingsOverviewEffectsValues)

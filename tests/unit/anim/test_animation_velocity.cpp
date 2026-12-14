@@ -40,6 +40,18 @@ private Q_SLOTS:
         QVERIFY(qAbs(animation.velocity() - 2.0) < 1e-6);
     }
 
+    void aClockThatSkipsAnimationsGivesNoVelocity()
+    {
+        ManualClock clock(Duration::zero());
+        const Animation animation = Animation::ease(clock, 0.0, 2.0, 0.0, 1000ms, Curve(EasingCurve::Linear));
+        clock.setRawNow(Duration(250ms));
+        QVERIFY(animation.velocity() > 0.0);
+        clock.setSkipAnimations(true);
+        QCOMPARE(animation.velocity(), 0.0);
+        clock.setSkipAnimations(false);
+        QVERIFY(animation.velocity() > 0.0);
+    }
+
     void aFinishedAnimationHasNoVelocity()
     {
         ManualClock clock(Duration::zero());
