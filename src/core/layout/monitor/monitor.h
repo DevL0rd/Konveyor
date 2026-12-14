@@ -76,7 +76,7 @@ public:
     bool insertEmptyWorkspace(std::size_t idx);
     bool prependEmptyWorkspace();
     bool appendEmptyWorkspace();
-    void reviveWorkspace(WorkspaceId id, std::size_t idx);
+    bool reviveWorkspace(WorkspaceId id, std::size_t idx);
     void activateWorkspace(std::size_t idx);
     void selectWorkspaceWith(std::size_t idx, const std::optional<Config::AnimationParams> &config);
     void pruneWorkspaces();

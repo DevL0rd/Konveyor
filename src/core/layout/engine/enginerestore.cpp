@@ -34,8 +34,13 @@ void Engine::addWindow(WindowId id, const WindowProperties &properties, const QS
         d->orphanWorkspaces.emplace_back(OutputArea(), d->clock, d->options, std::nullopt);
     }
     if (restore && restore->revivesWorkspace && restore->slot && !d->workspaceById(restore->workspace)) {
-        if (Monitor *monitor = d->monitorByName(restore->slot->output)) {
-            monitor->reviveWorkspace(restore->workspace, restore->slot->index);
+        Monitor *monitor = d->monitorByName(restore->slot->output);
+        if (!monitor) {
+            qCWarning(lcKonveyor) << "konveyor: cannot bring back workspace" << restore->workspace << "of window" << id << "because output"
+                                  << restore->slot->output << "is gone; placing the window normally";
+        } else if (!monitor->reviveWorkspace(restore->workspace, restore->slot->index)) {
+            qCWarning(lcKonveyor) << "konveyor: could not bring back workspace" << restore->workspace << "of window" << id << "on"
+                                  << restore->slot->output << "; placing the window normally";
         }
     }
     NewWindowPlan plan = d->planNewWindow(properties, preferredOutput, policy);

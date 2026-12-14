@@ -149,6 +149,52 @@ private Q_SLOTS:
         QCOMPARE(fixture.state(ids[1]).workspaceIndex, fixture.state(ids[0]).workspaceIndex);
         VERIFY_INVARIANTS(fixture);
     }
+
+    void atTheWorkspaceLimitNoOtherWorkspaceLosesItsIdentity()
+    {
+        Fixture fixture;
+        const QList<Layout::WindowId> ids = addOnWorkspaces(fixture, {1, 1, 1});
+        QList<Parked> parked = park(fixture, {ids[0]});
+        focusWorkspace(fixture, 1);
+        const int limit = fixture.engine().workspaceStates().size();
+        fixture.engine().setMaxWorkspaces(limit);
+        const Layout::WorkspaceId secondBefore = fixture.state(ids[1]).workspace;
+        const Layout::WorkspaceId thirdBefore = fixture.state(ids[2]).workspace;
+        bringBack(fixture, parked);
+        QCOMPARE(fixture.state(ids[1]).workspace, secondBefore);
+        QCOMPARE(fixture.state(ids[2]).workspace, thirdBefore);
+        QVERIFY(fixture.engine().workspaceStates().size() <= limit);
+        QVERIFY(fixture.engine().hasWindow(ids[0]));
+        VERIFY_INVARIANTS(fixture);
+    }
+
+    void aGoneOutputPlacesTheWindowNormally()
+    {
+        Fixture fixture;
+        fixture.addOutput(QStringLiteral("DP-2"), QRectF(1920, 0, 1920, 1080));
+        fixture.engine().focusOutput(QStringLiteral("DP-2"));
+        const QList<Layout::WindowId> ids = addOnWorkspaces(fixture, {1, 1});
+        const QList<Parked> parked = park(fixture, {ids[1]});
+        fixture.removeOutput(QStringLiteral("DP-2"));
+        bringBack(fixture, parked);
+        QVERIFY(fixture.engine().hasWindow(ids[1]));
+        QCOMPARE(fixture.state(ids[1]).output, QStringLiteral("DP-1"));
+        VERIFY_INVARIANTS(fixture);
+    }
+
+    void fixedWorkspacesKeepTheirPlaceWithoutRevival()
+    {
+        Config::Config config = instantConfig();
+        config.layout.fixedWorkspaceCount = 3;
+        Fixture fixture(config);
+        const QList<Layout::WindowId> ids = addOnWorkspaces(fixture, {1, 1, 1});
+        const Places before = places(fixture, ids);
+        const QList<Parked> parked = park(fixture, ids);
+        bringBack(fixture, parked);
+        QCOMPARE(places(fixture, ids), before);
+        QCOMPARE(fixture.engine().workspaceStates().size(), 3);
+        VERIFY_INVARIANTS(fixture);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestLayoutRestoreWorkspaces)
