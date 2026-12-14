@@ -19,6 +19,11 @@ PlasmoidItem {
     property var friendsById: ({})
     property string error: ""
     property string errorCode: ""
+    readonly property bool keyProblem: errorCode === "no_api_key" || errorCode === "bad_api_key" || errorCode === "save_failed"
+    function setError(message, code) {
+        root.error = message
+        root.errorCode = code
+    }
     property bool saving: false
     property bool ready: false
     property string searchText: ""
@@ -179,7 +184,7 @@ PlasmoidItem {
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
             if (!xhr.responseText) {
-                root.error = i18n("No snapshot — is the collector running?")
+                root.setError(i18n("No snapshot — is the collector running?"), "no_snapshot")
                 return
             }
             root.processSnapshot(xhr.responseText)
@@ -189,9 +194,11 @@ PlasmoidItem {
     property string snapshotSignature: ""
     function processSnapshot(text) {
         let s
-        try { s = JSON.parse(text || "{}") } catch (e) { root.error = i18n("Could not read friends data"); return }
-        root.error = (s.ok === false) ? (s.error || i18n("No data")) : ""
-        root.errorCode = (s.ok === false) ? String(s.error_code || "") : ""
+        try { s = JSON.parse(text || "{}") } catch (e) { root.setError(i18n("Could not read friends data"), "unreadable_snapshot"); return }
+        if (s.ok === false)
+            root.setError(s.error || i18n("No data"), String(s.error_code))
+        else
+            root.setError("", "")
         root.saving = false
         const list = s.friends || []
         const signature = JSON.stringify(list)
@@ -309,7 +316,7 @@ PlasmoidItem {
         root.keySource = ""
         root.saving = false
         if (data["exit code"] !== 0)
-            root.error = String(data.stderr || data.stdout || "").trim() || i18n("Could not save the Steam Web API key")
+            root.setError(String(data.stderr || data.stdout || "").trim() || i18n("Could not save the Steam Web API key"), "save_failed")
     }
 
     FileWatcher { path: root.dataWanted ? root.cachePath : ""; onChanged: root.read() }

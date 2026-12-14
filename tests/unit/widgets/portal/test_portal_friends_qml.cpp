@@ -19,11 +19,12 @@ QJsonObject friendJson(const QString &id, const QString &name, int state, const 
         {QStringLiteral("chat"), QStringLiteral("steam://friends/message/") + id}};
 }
 
-QString snapshot(const QJsonArray &friends, bool ok = true, const QString &error = {})
+QString snapshot(const QJsonArray &friends, bool ok = true, const QString &error = {},
+    const QString &errorCode = {})
 {
-    return QString::fromUtf8(
-        QJsonDocument(QJsonObject {{QStringLiteral("ok"), ok}, {QStringLiteral("error"), error}, {QStringLiteral("friends"), friends}})
-            .toJson(QJsonDocument::Compact));
+    return QString::fromUtf8(QJsonDocument(QJsonObject {{QStringLiteral("ok"), ok}, {QStringLiteral("error"), error},
+                                               {QStringLiteral("error_code"), errorCode}, {QStringLiteral("friends"), friends}})
+                                 .toJson(QJsonDocument::Compact));
 }
 
 const QJsonArray crowd {
@@ -67,6 +68,7 @@ private Q_SLOTS:
     {
         answerPath(m_harness->runtimeFile(QStringLiteral("missing.json")));
         QTRY_COMPARE_WITH_TIMEOUT(root()->property("error").toString(), QStringLiteral("No snapshot — is the collector running?"), 30000);
+        QCOMPARE(root()->property("errorCode").toString(), QStringLiteral("no_snapshot"));
     }
 
     void aRewrittenSnapshotIsPickedUp()
@@ -109,13 +111,22 @@ private Q_SLOTS:
     {
         process(QStringLiteral("{nope"));
         QCOMPARE(root()->property("error").toString(), QStringLiteral("Could not read friends data"));
-        process(snapshot({}, false, QStringLiteral("no steam_api_key in config")));
+        QCOMPARE(root()->property("errorCode").toString(), QStringLiteral("unreadable_snapshot"));
+        process(snapshot({}, false, QStringLiteral("no steam_api_key in config"), QStringLiteral("no_api_key")));
         QCOMPARE(root()->property("error").toString(), QStringLiteral("no steam_api_key in config"));
+        QCOMPARE(root()->property("errorCode").toString(), QStringLiteral("no_api_key"));
+        QVERIFY(root()->property("keyProblem").toBool());
         QCOMPARE(root()->property("toolTipSubText").toString(), QStringLiteral("no steam_api_key in config"));
-        process(snapshot({}, false));
+        process(snapshot({}, false, QString(), QStringLiteral("unexpected")));
         QCOMPARE(root()->property("error").toString(), QStringLiteral("No data"));
+        process(snapshot({}, false, QStringLiteral("private"), QStringLiteral("access_denied")));
+        QCOMPARE(root()->property("errorCode").toString(), QStringLiteral("access_denied"));
+        QVERIFY(!root()->property("keyProblem").toBool());
+        process(QStringLiteral("{nope"));
+        QCOMPARE(root()->property("errorCode").toString(), QStringLiteral("unreadable_snapshot"));
         process(snapshot(crowd));
         QCOMPARE(root()->property("error").toString(), QString());
+        QCOMPARE(root()->property("errorCode").toString(), QString());
     }
 
     void tabsFilterTheList_data()
@@ -260,6 +271,8 @@ private Q_SLOTS:
         QVERIFY(QMetaObject::invokeMethod(runner(), "newData", Q_ARG(QString, command), Q_ARG(QVariant, QVariant(failed))));
         QVERIFY(!root()->property("saving").toBool());
         QCOMPARE(root()->property("error").toString(), QStringLiteral("HTTP Error 403: Forbidden"));
+        QCOMPARE(root()->property("errorCode").toString(), QStringLiteral("save_failed"));
+        QVERIFY(root()->property("keyProblem").toBool());
 
         m_harness->call("saveKey", QStringLiteral("bad"));
         const QVariantMap silent {{QStringLiteral("exit code"), 127}};
