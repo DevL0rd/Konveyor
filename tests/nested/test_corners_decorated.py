@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clip Breeze decorated and undecorated windows to a 32 px radius and check every corner, title bar corners included, is cut to that shape with no shadow or outline sticking out and the focus ring following it. Pass a directory to keep the screenshots."""
+"""Clip Breeze decorated and undecorated windows to a 32 px radius and check every corner, title bar corners included, is cut to that shape with only the decoration's shadow behind it and the focus ring following it. Pass a directory to keep the screenshots."""
 import sys
 from pathlib import Path
 

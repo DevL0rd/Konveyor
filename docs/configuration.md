@@ -51,7 +51,7 @@ window-rule {
 }
 ```
 
-With `clip-to-geometry true`, windows with a KWin title bar (a server-side decoration) are cut to the shape as a whole: the title bar, its outline and the app content. The decoration's shadow is left out while the cut is on, so nothing square sticks out past the corners. The focus ring and border follow the same shape. Without `clip-to-geometry`, those windows keep the corners their decoration draws.
+With `clip-to-geometry true`, windows with a KWin title bar (a server-side decoration) are cut to the shape as a whole: the title bar, its outline and the app content. Only the window itself is cut: the decoration's shadow and the blur behind a translucent window are drawn by KWin and its blur effects as usual. The focus ring and border follow the same shape. Without `clip-to-geometry`, those windows keep the corners their decoration draws.
 
 ## Animated borders
 

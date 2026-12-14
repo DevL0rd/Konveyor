@@ -76,14 +76,19 @@ def settled(clip, ring="off", shot=None):
     return pixels
 
 
-def expect_cut(checks, pixels, what):
+def behind(pixel, shadow):
+    return pixel[:3] == (0, 0, 0) and pixel[3] < 128 if shadow else pixel[3] == 0
+
+
+def expect_cut(checks, pixels, what, shadow=False):
+    seen = "only the decoration's shadow" if shadow else "nothing"
     for key in ("center", "title"):
         checks.expect(pixels[key][3] == 255, f"{what}: the window's {key} stays opaque ({pixels[key]})")
     for name in CORNERS:
-        checks.expect(pixels[f"{name} cut"][3] == 0,
-                      f"{what}: {name} is see-through {CUT} px in from the corner, outside the {RADIUS} px shape ({pixels[f'{name} cut']})")
-        checks.expect(pixels[f"{name} outside"][3] == 0,
-                      f"{what}: no shadow or outline sticks out {-OUTSIDE} px past the {name} corner ({pixels[f'{name} outside']})")
+        checks.expect(behind(pixels[f"{name} cut"], shadow),
+                      f"{what}: {name} shows {seen} {CUT} px in from the corner, outside the {RADIUS} px shape ({pixels[f'{name} cut']})")
+        checks.expect(behind(pixels[f"{name} outside"], shadow),
+                      f"{what}: {name} shows {seen} {-OUTSIDE} px past the corner, no outline or title bar sticks out ({pixels[f'{name} outside']})")
         checks.expect(pixels[f"{name} inside"][3] == 255,
                       f"{what}: {name} stays opaque {INSIDE} px in, inside the {RADIUS} px shape ({pixels[f'{name} inside']})")
 
@@ -93,7 +98,7 @@ def decorated_window_is_cut(checks):
     for name in ("top-left", "top-right"):
         checks.expect(uncut[f"{name} cut"][3] == 255,
                       f"without clip-to-geometry the title bar fills the {name} corner {CUT} px in ({uncut[f'{name} cut']})")
-    expect_cut(checks, settled(True, shot="clip-on"), f"radius {RADIUS} with clip-to-geometry")
+    expect_cut(checks, settled(True, shot="clip-on"), f"radius {RADIUS} with clip-to-geometry", shadow=True)
 
 
 def undecorated_window_is_cut(checks):

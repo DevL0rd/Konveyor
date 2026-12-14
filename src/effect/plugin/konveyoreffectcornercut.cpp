@@ -40,11 +40,9 @@ void KonveyorEffect::updateCornerCuts(const QList<Layout::WindowState> &states)
     }
     const CornerCut::Retarget retarget = d->cornerCut.retarget(cuts);
     for (KWin::EffectWindow *window : retarget.dropped) {
-        unredirect(window);
         window->addRepaintFull();
     }
     for (KWin::EffectWindow *window : retarget.changed) {
-        redirect(window);
         window->addRepaintFull();
     }
 }
@@ -52,15 +50,9 @@ void KonveyorEffect::updateCornerCuts(const QList<Layout::WindowState> &states)
 bool KonveyorEffect::drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w,
     int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data)
 {
-    KWin::GLShader *shader = d->cornerCut.prepare(w, viewport);
-    if (!shader) {
-        return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-    }
-    setShader(w, shader);
-    const CornerCut::Paint paint {renderTarget, viewport, mask, deviceRegion, data};
-    return CornerCut::drawOwnItems(w, CornerCut::Layer::Below, paint)
-        && KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data)
-        && CornerCut::drawOwnItems(w, CornerCut::Layer::Above, paint);
+    d->cornerCut.hold(w);
+    return KWin::Effect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data)
+        && d->cornerCut.drawDecoration(w, {renderTarget, viewport, deviceRegion, data});
 }
 
 }

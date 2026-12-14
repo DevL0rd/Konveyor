@@ -6,7 +6,7 @@
 #include "layout/common/metahold.h"
 #include "layout/engine/engine.h"
 
-#include <effect/offscreeneffect.h>
+#include <effect/effect.h>
 
 #include <QJsonDocument>
 
@@ -38,7 +38,7 @@ using PaintWindowResult = decltype(std::declval<KWin::Effect &>().paintWindow(st
     std::declval<const KWin::RenderViewport &>(), std::declval<KWin::EffectWindow *>(), 0, std::declval<const KWin::Region &>(),
     std::declval<KWin::WindowPaintData &>()));
 
-class KonveyorEffect : public KWin::OffscreenEffect
+class KonveyorEffect : public KWin::Effect
 {
     Q_OBJECT
 

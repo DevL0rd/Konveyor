@@ -6,14 +6,21 @@
 
 #include <QHash>
 #include <QList>
+#include <QMetaObject>
+#include <QPointer>
+#include <QSize>
 
 #include <memory>
 #include <optional>
+#include <unordered_map>
 
 namespace KWin
 {
 class EffectWindow;
+class GLFramebuffer;
 class GLShader;
+class GLTexture;
+class Item;
 class Region;
 class RenderTarget;
 class RenderViewport;
@@ -32,16 +39,18 @@ public:
     CornerCut(const CornerCut &) = delete;
     CornerCut &operator=(const CornerCut &) = delete;
 
-    enum class Layer
-    {
-        Below,
-        Above,
-    };
-
     struct Retarget
     {
         QList<KWin::EffectWindow *> dropped;
         QList<KWin::EffectWindow *> changed;
+    };
+
+    struct Paint
+    {
+        const KWin::RenderTarget &renderTarget;
+        const KWin::RenderViewport &viewport;
+        const KWin::Region &deviceRegion;
+        const KWin::WindowPaintData &data;
     };
 
     static std::optional<KWin::BorderRadius> wanted(const KWin::Window *window, const Layout::WindowState &state);
@@ -49,22 +58,27 @@ public:
     void forget(KWin::EffectWindow *window);
     bool isEmpty() const;
     bool contains(KWin::EffectWindow *window) const;
-    KWin::GLShader *prepare(KWin::EffectWindow *window, const KWin::RenderViewport &viewport);
-    struct Paint
-    {
-        const KWin::RenderTarget &renderTarget;
-        const KWin::RenderViewport &viewport;
-        int mask;
-        const KWin::Region &deviceRegion;
-        const KWin::WindowPaintData &data;
-    };
-
-    static bool drawOwnItems(KWin::EffectWindow *window, Layer layer, const Paint &paint);
+    void hold(KWin::EffectWindow *window);
+    void release(KWin::EffectWindow *window);
+    bool drawDecoration(KWin::EffectWindow *window, const Paint &paint);
 
 private:
-    bool load();
+    struct Cut
+    {
+        KWin::BorderRadius radius;
+        QPointer<KWin::Item> decoration;
+        QMetaObject::Connection damage;
+        std::unique_ptr<KWin::GLTexture> texture;
+        std::unique_ptr<KWin::GLFramebuffer> framebuffer;
+    };
 
-    QHash<KWin::EffectWindow *, KWin::BorderRadius> m_cuts;
+    bool load();
+    static void show(Cut &cut);
+    bool capture(Cut &cut, const QSize &size, const QSizeF &frame, const Paint &paint);
+    static int upload(const Cut &cut, const QSizeF &frame, double scale);
+    void bindUniforms(KWin::EffectWindow *window, const Cut &cut, const QSize &size, const Paint &paint);
+
+    std::unordered_map<KWin::EffectWindow *, Cut> m_cuts;
     std::unique_ptr<KWin::GLShader> m_shader;
     bool m_failed = false;
 };
