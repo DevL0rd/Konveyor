@@ -16,6 +16,16 @@ Config::Config withHeightRule(std::optional<Config::PresetSize> height)
     return config;
 }
 
+Config::Config titleFloatConfig()
+{
+    Config::Config config = instantConfig();
+    Config::WindowRule rule = ruleFor(QStringLiteral("browser"));
+    rule.matches[0].title = QRegularExpression(QStringLiteral("^Extension:"));
+    rule.openFloating = true;
+    config.windowRules.append(rule);
+    return config;
+}
+
 Config::WindowRule startupRule()
 {
     Config::WindowRule rule;
@@ -32,6 +42,36 @@ class TestLayoutRuleEffects : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void titleChangeAfterMapAppliesOpenFloating()
+    {
+        Fixture fixture(titleFloatConfig());
+        const auto id = fixture.addWith(makeWindow(QStringLiteral("browser"), QStringLiteral("Browser")));
+        QVERIFY(!fixture.state(id).isFloating);
+        fixture.engine().updateWindowProperties(id, makeWindow(QStringLiteral("browser"), QStringLiteral("Extension: popup")));
+        QVERIFY(fixture.state(id).isFloating);
+    }
+
+    void titleChangeDoesNotRefloatAWindowTheUserTiled()
+    {
+        Fixture fixture(titleFloatConfig());
+        const auto id = fixture.addWith(makeWindow(QStringLiteral("browser"), QStringLiteral("Browser")));
+        fixture.engine().updateWindowProperties(id, makeWindow(QStringLiteral("browser"), QStringLiteral("Extension: popup")));
+        QVERIFY(fixture.state(id).isFloating);
+        fixture.perform(QStringLiteral("toggle-window-floating"), {}, idProperty(id));
+        QVERIFY(!fixture.state(id).isFloating);
+        fixture.engine().updateWindowProperties(id, makeWindow(QStringLiteral("browser"), QStringLiteral("Extension: popup 2")));
+        QVERIFY(!fixture.state(id).isFloating);
+    }
+
+    void titleChangeThatStopsMatchingKeepsTheWindowFloating()
+    {
+        Fixture fixture(titleFloatConfig());
+        const auto id = fixture.addWith(makeWindow(QStringLiteral("browser"), QStringLiteral("Extension: popup")));
+        QVERIFY(fixture.state(id).isFloating);
+        fixture.engine().updateWindowProperties(id, makeWindow(QStringLiteral("browser"), QStringLiteral("Other")));
+        QVERIFY(fixture.state(id).isFloating);
+    }
+
     void defaultWindowHeightSizesALoneWindow()
     {
         Fixture fixture(withHeightRule(Config::Proportion {0.25}));

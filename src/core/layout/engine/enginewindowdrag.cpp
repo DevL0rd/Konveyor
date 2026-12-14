@@ -47,6 +47,8 @@ bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer, const WindowDr
         return false;
     }
 
+    workspace->tileFor(id)->window().setOpenPlacementPending(false);
+
     WindowDrag move;
     move.window = id;
     move.canvas = options.canvas;

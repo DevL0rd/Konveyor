@@ -243,12 +243,16 @@ void LayoutWindow::setActiveInColumn(bool active)
 void LayoutWindow::setFloating(bool floating)
 {
     m_needsRuleRecompute |= m_isFloating != floating;
+    if (m_isFloating != floating) {
+        m_openPlacementPending = false;
+    }
     m_isFloating = floating;
 }
 
 void LayoutWindow::setInteractiveResize(std::optional<quint8> edges)
 {
     if (edges) {
+        m_openPlacementPending = false;
         m_resizeEdges = edges;
         m_resizeEndPending = false;
         return;

@@ -204,6 +204,11 @@ void Engine::Private::finishPlacement(WindowId id, const NewWindowPlan &plan, co
     if (plan.wantsFullscreen && plan.wantsMaximized) {
         placed->setMaximized(id, true);
     }
+    if (!restore) {
+        if (Tile *tile = tileOf(id)) {
+            tile->window().setOpenPlacementPending(true);
+        }
+    }
     placed->animateOpening(id);
     if (resolveActivation(plan.activate, false) && plan.monitorIndex < monitors.size()) {
         activeMonitorIndex = plan.monitorIndex;
@@ -268,6 +273,14 @@ void Engine::updateWindowProperties(WindowId id, const WindowProperties &propert
     window.setUrgent(properties.isUrgent);
     window.markRulesDirty();
     if (Workspace *workspace = d->workspaceOf(id)) {
+        if (window.isOpenPlacementPending()) {
+            const auto openFloating
+                = resolveWindowRules(d->config.windowRules, contextFor(properties, false), d->atStartup()).openFloating;
+            if (openFloating && *openFloating != workspace->isFloating(id)) {
+                workspace->placeWindowFloating(id, *openFloating);
+                d->tileOf(id)->window().setOpenPlacementPending(true);
+            }
+        }
         if (parentChanged && properties.parent) {
             workspace->childrenAdded(*properties.parent);
         }

@@ -66,6 +66,8 @@ public:
     void setActiveInColumn(bool active);
     bool isFloating() const { return m_isFloating; }
     void setFloating(bool floating);
+    bool isOpenPlacementPending() const { return m_openPlacementPending; }
+    void setOpenPlacementPending(bool pending) { m_openPlacementPending = pending; }
     bool needsRuleRecompute() const { return m_needsRuleRecompute; }
     void markRulesDirty() { m_needsRuleRecompute = true; }
 
@@ -97,6 +99,7 @@ private:
     bool m_isActivated = false;
     bool m_isActiveInColumn = true;
     bool m_isFloating = false;
+    bool m_openPlacementPending = false;
     bool m_needsRuleRecompute = false;
     bool m_ignoreOpacityRule = false;
     bool m_expansionForceResizable = false;
