@@ -1,4 +1,4 @@
-find_package(KF6 REQUIRED COMPONENTS GlobalAccel Config)
+find_package(KF6 6.33 REQUIRED COMPONENTS GlobalAccel Config)
 
 set_source_files_properties(${KGLOBALACCEL_DBUS_INTERFACES_DIR}/kf6_org.kde.KGlobalAccel.xml
     PROPERTIES INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/kglobalacceltypes.h CLASSNAME OrgKdeKGlobalAccelInterface)

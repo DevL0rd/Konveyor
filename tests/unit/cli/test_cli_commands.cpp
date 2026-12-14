@@ -187,7 +187,7 @@ private:
         entry.writeEntry("ComponentFriendlyName", QStringLiteral("KWin"));
         entry.writeEntry("ActionFriendlyName", QStringLiteral("Toggle Overview"));
         entry.writeEntry("Keys", QStringList {QStringLiteral("Meta+W")});
-        config.sync();
+        config.syncNow();
     }
 
     QStringList releasedGroups() const

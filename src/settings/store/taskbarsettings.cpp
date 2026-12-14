@@ -64,7 +64,7 @@ void TaskbarSettings::reset(const QString &key)
 {
     if (KConfigSkeletonItem *item = m_loader->findItemByName(key)) {
         m_config->group(item->group()).deleteEntry(item->key());
-        m_config->sync();
+        m_config->syncNow();
         reload();
     }
 }

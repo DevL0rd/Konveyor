@@ -65,7 +65,7 @@ void MinimizeRule::apply(bool blockMinimize)
         general.writeEntry("count", rules.size());
     }
     general.writeEntry(listKey, rules);
-    config->sync();
+    config->syncNow();
     reloadKWinRules();
 }
 

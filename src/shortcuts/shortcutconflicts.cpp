@@ -181,7 +181,7 @@ void ShortcutConflicts::save(const QList<ReleasedShortcut> &released)
         entry.writeEntry("ActionFriendlyName", shortcut.actionFriendlyName);
         entry.writeEntry("Keys", keysToStrings(shortcut.keys));
     }
-    config->sync();
+    config->syncNow();
 }
 
 void ShortcutConflicts::merge(QList<ReleasedShortcut> &into, const QList<ReleasedShortcut> &extra)
