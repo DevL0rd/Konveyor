@@ -399,7 +399,99 @@ let
       horizontalViewMovement = opt "Horizontal view movement animation." animationType;
       windowMovement = opt "Window movement animation." animationType;
       windowResize = opt "Window resize animation." animationType;
+      overviewZoom = opt "Overview zoom animation." animationType;
+      overviewHover = opt "Overview hover animation." animationType;
       reduceMotion = boolOpt "Draw animated styles still.";
+    };
+
+    overview = group "Overview settings." {
+      on = boolOpt "Turn the overview on or off.";
+      backdropDim = floatOpt "Wallpaper darkening from 0 to 1.";
+      offscreenIndicators = boolOpt "Show indicators for windows outside the view.";
+    };
+
+    overviewEffects = group "Overview looks." {
+      preset = enumOpt [ "none" "subtle" "default" "showy" ] "Preset the blocks below override.";
+      backdrop = group "Wallpaper backdrop." {
+        on = boolOpt "Turn the effect on or off.";
+        blur = floatOpt "Blur from 0 to 1.";
+        desaturate = floatOpt "Desaturation from 0 to 1.";
+        tint = opt "Tint color." paintType;
+        tintStrength = floatOpt "Tint strength from 0 to 1.";
+        parallax = floatOpt "Parallax from 0 to 0.1.";
+      };
+      vignette = group "Vignette." {
+        on = boolOpt "Turn the effect on or off.";
+        strength = floatOpt "Strength from 0 to 1.";
+        radius = floatOpt "Radius from 0 to 1.5.";
+        softness = floatOpt "Softness from 0.05 to 1.5.";
+        shape = enumOpt [ "ellipse" "edges" ] "Vignette shape.";
+        color = opt "Vignette color." paintType;
+        overWindows = boolOpt "Draw the vignette over windows.";
+      };
+      shadows = group "Window shadows." {
+        on = boolOpt "Turn the effect on or off.";
+        strength = floatOpt "Strength from 0 to 1.";
+        radius = floatOpt "Radius from 0 to 128.";
+        offset = floatOpt "Offset from -64 to 64.";
+      };
+      depth = group "Depth." {
+        on = boolOpt "Turn the effect on or off.";
+        fade = floatOpt "Fade from 0 to 1.";
+        desaturate = floatOpt "Desaturation from 0 to 1.";
+        reach = floatOpt "Reach from 0 to 4.";
+      };
+      hover = group "Hovered window." {
+        on = boolOpt "Turn the effect on or off.";
+        lift = floatOpt "Lift from 0 to 0.1.";
+        glow = floatOpt "Glow from 0 to 1.";
+        glowRadius = floatOpt "Glow radius from 0 to 96.";
+        glowColor = opt "Glow color." paintType;
+        pulse = boolOpt "Pulse the glow.";
+      };
+      selection = group "Selection ring." {
+        glide = boolOpt "Glide the ring between windows.";
+        style = strOpt "Border style name for the ring.";
+      };
+      edgeGlow = group "Edge glow." {
+        on = boolOpt "Turn the effect on or off.";
+        strength = floatOpt "Strength from 0 to 1.";
+        size = floatOpt "Size from 8 to 256.";
+        color = opt "Glow color." paintType;
+      };
+      separators = group "Workspace separators." {
+        reveal = boolOpt "Reveal separators as you zoom out.";
+      };
+      ambient = group "Ambient particles." {
+        on = boolOpt "Turn the effect on or off.";
+        style = enumOpt [ "stars" "motes" ] "Particle style.";
+        density = floatOpt "Density from 0 to 1.";
+        speed = floatOpt "Speed from 0 to 2.";
+        size = floatOpt "Size from 0.5 to 6.";
+        twinkle = floatOpt "Twinkle from 0 to 1.";
+        opacity = floatOpt "Opacity from 0 to 1.";
+        color = opt "Particle color." paintType;
+      };
+      cascade = group "Cascade." {
+        on = boolOpt "Turn the effect on or off.";
+        spread = floatOpt "Spread from 0 to 0.6.";
+        origin = enumOpt [ "pointer" "selection" ] "Where the cascade starts.";
+      };
+    };
+
+    minimap = group "Minimap shown while Meta is held." {
+      on = boolOpt "Turn the minimap on or off.";
+      delayMs = intOpt "Delay before the minimap shows.";
+      size = floatOpt "Window scale from 0.05 to 0.5.";
+      maxWidth = floatOpt "Largest share of the screen width from 0.1 to 1.";
+      workspaces = enumOpt [ "current" "adjacent" "all" ] "Workspaces shown.";
+      windows = enumOpt [ "live" "outlines" ] "How windows are drawn.";
+      shortcutHint = boolOpt "Show the overview shortcut hint.";
+    };
+
+    zoom = group "Meta+Ctrl zoom settings." {
+      magnifier = boolOpt "Magnify the screen when zooming in past the workspace.";
+      touchpadSpeed = floatOpt "Zoom per pixel of two-finger scroll from 0.0005 to 0.05.";
     };
 
     borderStyles = opt "Named animated border styles." (types.attrsOf (types.submodule {
@@ -481,7 +573,7 @@ let
     "top-left" "top-right" "bottom-left" "bottom-right"
   ];
   sizeListNames = [ "presetColumnWidths" "presetWindowHeights" ];
-  animationNames = [ "workspaceSwitch" "windowOpen" "horizontalViewMovement" "windowMovement" "windowResize" ];
+  animationNames = [ "workspaceSwitch" "windowOpen" "horizontalViewMovement" "windowMovement" "windowResize" "overviewZoom" "overviewHover" ];
   ruleBlockNames = [ "focusRing" "border" ];
   scopeBlockNames = ruleBlockNames ++ [ "tabIndicator" "insertHint" ];
   collectionNames = [ "borderStyles" "monitorProfiles" "outputs" "workspaces" "windowRules" "binds" "eventEffects" ];
@@ -805,5 +897,5 @@ let
     };
 in
 {
-  inherit settingsOptions toOperations;
+  inherit settingsOptions toOperations camelToKebab;
 }

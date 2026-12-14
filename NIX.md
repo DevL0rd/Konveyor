@@ -39,7 +39,7 @@ The Home Manager module follows `programs.konveyor.enableWidgets` of the NixOS m
 
 ## Declarative settings
 
-Both modules expose `programs.konveyor.settings`. It covers every Konveyor leaf: globals, input, layout, gestures, animations, named border styles, monitor profiles, outputs, workspaces, window rules, binds and taskbar settings.
+Both modules expose `programs.konveyor.settings`. It covers the Konveyor config: globals, input, layout, gestures, animations, overview, overview effects, minimap, zoom, named border styles, monitor profiles, outputs, workspaces, window rules, binds and taskbar settings.
 
 ```nix
 {
@@ -274,9 +274,19 @@ Multi-touch block leaves (used for both `touchpad` and `touchscreen`):
 | `enabled` | bool | Enable animations. |
 | `slowdown` | number | Slowdown factor. |
 | `reduceMotion` | bool | Draw animated styles as still images. |
-| `workspaceSwitch`, `windowOpen`, `horizontalViewMovement`, `windowMovement`, `windowResize` | animation block | See below. |
+| `workspaceSwitch`, `windowOpen`, `horizontalViewMovement`, `windowMovement`, `windowResize`, `overviewZoom`, `overviewHover` | animation block | See below. |
 
 Animation block leaves: `kind` (enum: spring \| easing), `dampingRatio`, `stiffness`, `epsilon` (spring; all three are required), `durationMs` (int), `curve` (enum: linear \| ease-out-quad \| ease-out-cubic \| ease-out-expo \| cubic-bezier), `bezier` (list of four numbers).
+
+### `overview`, `overviewEffects`, `minimap`, `zoom`
+
+`overview`: `on` (bool), `backdropDim` (number), `offscreenIndicators` (bool).
+
+`overviewEffects`: `preset` (enum: none \| subtle \| default \| showy) plus the blocks `backdrop` (`blur`, `desaturate`, `tint`, `tintStrength`, `parallax`), `vignette` (`strength`, `radius`, `softness`, `shape` enum ellipse \| edges, `color`, `overWindows`), `shadows` (`strength`, `radius`, `offset`), `depth` (`fade`, `desaturate`, `reach`), `hover` (`lift`, `glow`, `glowRadius`, `glowColor`, `pulse`), `selection` (`glide`, `style`), `edgeGlow` (`strength`, `size`, `color`), `separators` (`reveal`), `ambient` (`style` enum stars \| motes, `density`, `speed`, `size`, `twinkle`, `opacity`, `color`) and `cascade` (`spread`, `origin` enum pointer \| selection). Every block except `selection` and `separators` also takes `on` (bool).
+
+`minimap`: `on` (bool), `delayMs` (int), `size`, `maxWidth` (number), `workspaces` (enum: current \| adjacent \| all), `windows` (enum: live \| outlines), `shortcutHint` (bool).
+
+`zoom`: `magnifier` (bool), `touchpadSpeed` (number).
 
 ### Named collections
 

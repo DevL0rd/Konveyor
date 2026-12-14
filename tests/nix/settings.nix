@@ -35,12 +35,21 @@ let
   bindOp = findOp (op: op.op == "setCollection" && op.parent == "binds" && op.name == "*");
   bind = lib.head bindOp.nodes;
 
+  topLevelNodes = lib.unique (lib.concatMap
+    (line:
+      let match = builtins.match "([a-z][a-z-]*)([ {].*)?" line; in
+      if match == null then [ ] else [ (builtins.head match) ])
+    (lib.splitString "\n" (builtins.readFile ../../data/default-config.kdl)));
+  optionNodes = map schema.camelToKebab (builtins.attrNames schema.settingsOptions);
+  unmanagedNodes = lib.filter (node: !(lib.elem node optionNodes) && !(lib.elem (node + "s") optionNodes)) topLevelNodes;
+
   evaluated = evalSettings {
     layout.gaps = 8;
     borderStyles.Nix.layers = [{ kind = "gradient"; colors = ["red"]; }];
     taskbar.iconSize = 48;
   };
 in
+assert unmanagedNodes == [ ];
 assert lib.generators.toJSON { } (schema.toOperations { }) == "{\"config\":[],\"taskbar\":{}}";
 assert contains { op = "setFlag"; path = "hide-desktop-widgets"; enabled = true; };
 assert contains { op = "setFlag"; path = "disable-minimize"; enabled = false; };
