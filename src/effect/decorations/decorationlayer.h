@@ -52,7 +52,7 @@ public:
     void hideDropHint();
     void remove(Layout::WindowId id);
     void retainOnly(const QSet<Layout::WindowId> &ids);
-    static Config::CornerRadius radiusFor(KWin::Window *window, const std::optional<Config::CornerRadius> &fromRules);
+    static Config::CornerRadius radiusFor(KWin::Window *window, const Layout::WindowState *state);
     void setBorderStyles(const QList<Config::BorderStyle> &styles, bool reduceMotion);
     void setAudioBeatThreshold(float threshold) { m_audioSignals.setBeatThreshold(threshold); }
     Render::SignalBus &signalBus() { return m_signalBus; }

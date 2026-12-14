@@ -45,7 +45,7 @@ Config::CornerRadius StackMinimap::radiusOf(Layout::WindowId id) const
         return {};
     }
     const std::optional<Layout::WindowState> state = host().readEngine().windowState(id);
-    return DecorationLayer::radiusFor(window, state ? state->cornerRadius : std::nullopt);
+    return DecorationLayer::radiusFor(window, state ? &*state : nullptr);
 }
 
 QList<StackMinimap::Copy> StackMinimap::copiesOf(const Layout::MinimapLayout &layout)

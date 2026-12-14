@@ -278,8 +278,7 @@ void KonveyorEffect::updateDropHint(const QList<Layout::WindowState> &states)
         return;
     }
     d->decorations.showDropHint(*moving, window,
-        {*hinted->dropHint, hinted->dropHintPaint, d->decorations.radiusFor(window, carrier->cornerRadius), output->geometryF(),
-            output->scale()});
+        {*hinted->dropHint, hinted->dropHintPaint, d->decorations.radiusFor(window, &*carrier), output->geometryF(), output->scale()});
 }
 
 void KonveyorEffect::updateDraggedOpacity(const QList<Layout::WindowState> &states)

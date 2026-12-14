@@ -1,6 +1,7 @@
 #include "decorations/decorationlayer.h"
 
 #include "decorations/accentcolor.h"
+#include "decorations/cornercut.h"
 
 #include <scene/borderoutline.h>
 #include <scene/borderradius.h>
@@ -51,7 +52,7 @@ void DecorationLayer::update(KWin::Window *window, const Layout::WindowState &st
     decorations.window = window;
     const QRectF frame = window->frameGeometry();
     const double borderInset = state.border.enabled ? state.border.width : 0.0;
-    const OutlineRequest request {frame, 0.0, radiusFor(window, state.cornerRadius), workspaceView, scale};
+    const OutlineRequest request {frame, 0.0, radiusFor(window, &state), workspaceView, scale};
     updatePart({StyledBorders::Part::Border, decorations.border, window, request}, state.border, state);
     updatePart({StyledBorders::Part::FocusRing, decorations.focusRing, window, {frame, borderInset, request.radius, workspaceView, scale}},
         state.focusRing, state);
@@ -115,7 +116,7 @@ void DecorationLayer::syncEventEffects(
     windows.reserve(states.size());
     for (const Layout::WindowState &state : states) {
         if (KWin::Window *window = windowOf(state.id); window && window->windowItem()) {
-            windows.append({window, &state, radiusFor(window, state.cornerRadius)});
+            windows.append({window, &state, radiusFor(window, &state)});
         }
     }
     m_events.sync(windows);
@@ -160,10 +161,10 @@ void DecorationLayer::remove(Layout::WindowId id)
     }
 }
 
-Config::CornerRadius DecorationLayer::radiusFor(KWin::Window *window, const std::optional<Config::CornerRadius> &fromRules)
+Config::CornerRadius DecorationLayer::radiusFor(KWin::Window *window, const Layout::WindowState *state)
 {
-    if (fromRules) {
-        return *fromRules;
+    if (state && state->cornerRadius && (!window->isDecorated() || CornerCut::wanted(window, *state))) {
+        return *state->cornerRadius;
     }
     const KWin::BorderRadius radius = window->borderRadius();
     return {radius.topLeft(), radius.topRight(), radius.bottomRight(), radius.bottomLeft()};

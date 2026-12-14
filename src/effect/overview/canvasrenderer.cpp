@@ -163,7 +163,7 @@ void CanvasRenderer::placeCanvas(const Pass &pass)
         placement.anchor = placement.baseScreen - placement.zoom * QPointF(effectWindow->frameGeometry().topLeft());
         placement.painted = mapped(placement.anchor, placement.zoom, effectWindow->expandedGeometry());
         placement.clip = pass.stack.geometry;
-        placement.radius = DecorationLayer::radiusFor(window, state ? state->cornerRadius : std::nullopt);
+        placement.radius = DecorationLayer::radiusFor(window, state ? &*state : nullptr);
         placement.visible = placed.visible;
         liftPlacement(placement, pass);
         m_placements.insert(effectWindow, placement);
@@ -198,7 +198,7 @@ void CanvasRenderer::placeTransients()
         placement.screen = mapped(placement.anchor, placement.zoom, window->frameGeometry());
         placement.rest = placement.screen;
         placement.reach = placement.reach.united(placement.painted).united(parentScreen);
-        placement.radius = DecorationLayer::radiusFor(window->window(), std::nullopt);
+        placement.radius = DecorationLayer::radiusFor(window->window(), nullptr);
         placement.visible = placement.visible && placement.painted.intersects(placement.clip);
         m_placements.insert(window, placement);
     }

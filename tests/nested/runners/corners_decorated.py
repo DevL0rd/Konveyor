@@ -19,6 +19,7 @@ CUT = 4
 OUTSIDE = -3
 INSIDE = 14
 RING_MIDDLE = 6
+DIAGONAL = range(-RING - 2, INSIDE + 1)
 MODE = sys.argv[1]
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 
@@ -46,6 +47,7 @@ def sample(image, geometry):
     for name in CORNERS:
         for label, offset in (("cut", CUT), ("outside", OUTSIDE), ("inside", INSIDE), ("ring", RING_MIDDLE)):
             pixels[f"{name} {label}"] = image.getpixel(corner_point(geometry, name, offset, offset))
+        pixels[f"{name} diagonal"] = tuple(image.getpixel(corner_point(geometry, name, offset, offset)) for offset in DIAGONAL)
     return pixels
 
 
@@ -98,9 +100,27 @@ def undecorated_window_is_cut(checks):
     expect_cut(checks, settled(True, shot="clip-on"), f"radius {RADIUS} with clip-to-geometry")
 
 
+def magenta_ring():
+    return f'width {RING}\n        active-color "#ff00ff"\n        inactive-color "#ff00ff"'
+
+
+def ring_follows_the_decoration_without_clip(checks):
+    pixels = settled(False, magenta_ring(), shot="ring-clip-off")
+    for name in CORNERS:
+        diagonal = pixels[f"{name} diagonal"]
+        ring = [index for index, pixel in enumerate(diagonal) if close(pixel, MAGENTA, TOLERANCE)]
+        checks.expect(bool(ring), f"without clip-to-geometry the focus ring crosses the {name} corner's diagonal ({diagonal})")
+        if not ring:
+            continue
+        poking = [DIAGONAL[index] for index in range(ring[0]) if diagonal[index][3] == 255]
+        checks.expect(not poking,
+                      f"without clip-to-geometry no square {name} window corner pokes through the ring, opaque at {poking} px in before the ring")
+        checks.expect(diagonal[-1][3] == 255 and not close(diagonal[-1], MAGENTA, TOLERANCE),
+                      f"without clip-to-geometry the window fills its {name} corner {INSIDE} px in ({diagonal[-1]})")
+
+
 def ring_follows_the_cut(checks):
-    ring = f'width {RING}\n        active-color "#ff00ff"\n        inactive-color "#ff00ff"'
-    pixels = settled(True, ring, shot="ring")
+    pixels = settled(True, magenta_ring(), shot="ring")
     for name in CORNERS:
         middle = pixels[f"{name} ring"]
         checks.expect(close(middle, MAGENTA, TOLERANCE),
@@ -112,7 +132,7 @@ def ring_follows_the_cut(checks):
 
 if __name__ == "__main__":
     if MODE == "decorated":
-        Checks().run(decorated_window_is_cut, ring_follows_the_cut)
+        Checks().run(decorated_window_is_cut, ring_follows_the_cut, ring_follows_the_decoration_without_clip)
     elif MODE == "undecorated":
         Checks().run(undecorated_window_is_cut, ring_follows_the_cut)
     else:

@@ -12,6 +12,7 @@ from screenshot import close
 MAGENTA = (255, 0, 255)
 RING = 8
 TOLERANCE = 48
+DECORATED = sys.argv[1] == "decorated"
 
 
 def config(radius, clip):
@@ -48,7 +49,7 @@ def rounded_then_square(checks):
     expect_corner(checks, 12, True, False)
     expect_corner(checks, 0, True, True)
     expect_corner(checks, 0, False, True)
-    expect_corner(checks, 12, False, False)
+    expect_corner(checks, 12, False, DECORATED)
     expect_corner(checks, 0, False, True)
 
 

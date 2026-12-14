@@ -278,7 +278,7 @@ std::optional<ShownRing> CanvasRenderer::targetRing(const Pass &pass) const
     }
     const auto placement = m_placements.constFind(window->effectWindow());
     const std::optional<Layout::WindowState> state = host().readEngine().windowState(*m_selection);
-    return ShownRing {pass.stack.output, placed->canvas, DecorationLayer::radiusFor(window, state ? state->cornerRadius : std::nullopt),
+    return ShownRing {pass.stack.output, placed->canvas, DecorationLayer::radiusFor(window, state ? &*state : nullptr),
         placement == m_placements.constEnd() ? 1.0 : placement->lift};
 }
 
