@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import sys
 from pathlib import Path
 
@@ -6,6 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 
 from checks import Checks, load_config
 from kwinsession import konveyor_action, open_client, qdbus, run_script, wait_for
+
+KWIN_MAXIMUM_DESKTOPS = 25
 
 
 def rows():
@@ -34,8 +37,18 @@ def toggle(checks):
     checks.expect(wait_for(lambda: rows() == 1), "the desktops return to one row")
 
 
+def workspace_limit(checks):
+    for index in range(3, 27):
+        konveyor_action("focus-workspace", str(index))
+        open_client(f"Limit {index}", width=200, height=150)
+    checks.expect(wait_for(lambda: desktop_count() == KWIN_MAXIMUM_DESKTOPS, 20), f"KWin stops at {KWIN_MAXIMUM_DESKTOPS} desktops ({desktop_count()})")
+    checks.expect(wait_for(lambda: "because the compositor supports at most" in Path(os.environ["KONVEYOR_KWIN_LOG"]).read_text(), 20),
+                  "Konveyor reports that it will not add a workspace beyond what KWin supports")
+    checks.equal(konveyor_action("focus-workspace", "1"), "", "Konveyor still switches workspaces after hitting the limit")
+
+
 def main():
-    Checks().run(horizontal, toggle)
+    Checks().run(horizontal, toggle, workspace_limit)
 
 
 if __name__ == "__main__":
