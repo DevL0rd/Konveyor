@@ -134,8 +134,78 @@ def windows_without_a_process_id(checks):
     checks.expect(all(frame["pid"] > 0 for frame in reported), f"Frames leaves out windows without a process id ({reported})")
 
 
+def private_subscriber(pid_list):
+    bus = dbus.SessionBus(private=True)
+    proxy = dbus.Interface(bus.get_object(SERVICE, "/FrameTelemetry"), SERVICE)
+    proxy.Watch(json.dumps(pid_list))
+    return bus, proxy
+
+
+def second_spinner():
+    subprocess.Popen(["qml6", str(CLIENTS / "animated-client.qml"), "--", "Second"])
+    if not wait_for(lambda: "Second" in managed_titles(), 60):
+        return None
+    return next(window["pid"] for window in konveyor_windows() if window["title"] == "Second")
+
+
+def batch_destinations(lines, pid):
+    destinations = []
+    for index, line in enumerate(lines):
+        if line.startswith("signal ") and "member=FrameBatch" in line:
+            body = " ".join(lines[index + 1:index + 3])
+            if re.search(f'"pid":{pid}[,}}]', body):
+                destinations.append(re.search(r"destination=(\S+)", line).group(1))
+    return destinations
+
+
+def subscriber_lifecycle(checks):
+    pid = spinner_pid()
+    other_pid = second_spinner()
+    checks.expect(other_pid is not None and other_pid != pid, "a second animated client opened")
+    checks.equal(watch_error("[]"), None, "an unsubscribed caller can stop watching")
+
+    first, first_proxy = private_subscriber([pid])
+    second, second_proxy = private_subscriber([other_pid])
+    first_name, second_name = first.get_unique_name(), second.get_unique_name()
+    match = f"type='signal',interface='{SERVICE}',member='FrameBatch'"
+    lines = watch_signals(match, lambda: None, lambda seen: batch_destinations(seen, pid) and batch_destinations(seen, other_pid), 20)
+    checks.equal(set(batch_destinations(lines, pid)), {first_name}, "a subscriber only receives the processes it watches")
+    checks.equal(set(batch_destinations(lines, other_pid)), {second_name}, "a second subscriber receives only its own process")
+
+    for _ in range(6):
+        first_proxy.Watch(json.dumps([pid, other_pid]))
+        time.sleep(0.06)
+        first_proxy.Watch(json.dumps([pid]))
+        time.sleep(0.06)
+    lines = watch_signals(match, lambda: None, lambda seen: batch_destinations(seen, pid), 20)
+    checks.expect(first_name in batch_destinations(lines, pid), "a subscriber that narrowed its processes still receives the one it kept")
+
+    first_proxy.Watch(json.dumps([1]))
+    time.sleep(0.7)
+    first_proxy.Watch(json.dumps([pid]))
+
+    first.close()
+    lines = watch_signals(match, lambda: None, lambda seen: batch_destinations(seen, other_pid), 20)
+    checks.expect(second_name in batch_destinations(lines, other_pid), "a remaining subscriber keeps receiving when another one leaves")
+    checks.equal(watch_error("[]"), None, "an unsubscribed caller can stop watching while others remain")
+    second_proxy.Watch("[]")
+    second.close()
+
+    third, _ = private_subscriber([pid])
+    third.close()
+    time.sleep(0.5)
+    checks.expect(isinstance(frames(), list), "the effect answers after its last subscriber left")
+    again, again_proxy = private_subscriber([pid])
+    again_name = again.get_unique_name()
+    lines = watch_signals(match, lambda: None, lambda seen: batch_destinations(seen, pid), 20)
+    checks.expect(again_name in batch_destinations(lines, pid), "a new subscriber is served after every earlier one left")
+    again_proxy.Watch("[]")
+    again.close()
+
+
 def main():
-    Checks().run(frame_rates, bad_requests, unwatch_stops_signals, windows_without_a_process_id, reload_keeps_reporting, name_held_elsewhere)
+    Checks().run(frame_rates, bad_requests, unwatch_stops_signals, subscriber_lifecycle, windows_without_a_process_id, reload_keeps_reporting,
+                 name_held_elsewhere)
 
 
 if __name__ == "__main__":
