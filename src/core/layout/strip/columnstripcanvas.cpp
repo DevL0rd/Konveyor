@@ -199,6 +199,9 @@ ViewHold ColumnStrip::holdView() const
 
 void ColumnStrip::keepView(const ViewHold &hold)
 {
+    if (hold.columns.empty()) {
+        return;
+    }
     m_viewKept = true;
     if (m_columns.empty()) {
         return;
