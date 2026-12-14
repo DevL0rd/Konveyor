@@ -92,6 +92,8 @@ def collect(samples, label, checks, windows_from=0.0, painted_cover=True):
         covers = fx.covered(array, radius=10)
         if painted_cover:
             covers |= fx.painted_cover(array.shape, rects, 10)
+        else:
+            covers |= fx.shaded_covered(array, 10)
         screen = first_screen()
         for index, (fraction_x, fraction_y) in enumerate(CANDIDATES):
             rect = (screen[0] + fraction_x * screen[2], screen[1] + fraction_y * screen[3], PATCH, PATCH)

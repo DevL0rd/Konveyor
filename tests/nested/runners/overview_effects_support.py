@@ -93,6 +93,13 @@ def covered(*arrays, radius=MARGIN):
     return union
 
 
+def shaded_covered(array, radius=MARGIN):
+    union = np.zeros(array.shape[:2], dtype=bool)
+    for mask in pix.shaded_window_masks(array).values():
+        union |= mask
+    return pix.dilate(union, radius)
+
+
 def free_patch(screen, covers, size=PATCH, avoid=()):
     left, top, width, height = (int(value) for value in screen)
     for y in range(top + 2 * size, top + height - 2 * size, GRID):
