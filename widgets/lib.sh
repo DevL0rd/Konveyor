@@ -292,6 +292,12 @@ copy_panel_ui() {
     cp "$source/contents/config/main.xml" "$source/contents/config/config.qml" "$target/contents/config/"
 }
 
+install_kontrol_panel_plasmoid() {
+    local plasmoid="$WIDGETS_DIR/portals/plasmoids/org.devl0rd.portal.launcher"
+    find "$plasmoid/contents/ui" -mindepth 1 -maxdepth 1 ! -name main.qml ! -name configButton.qml -exec rm -rf {} +
+    install_plasmoid "$plasmoid"
+}
+
 install_plasmoids() {
     say "Installing the widgets"
     local root="$WIDGETS_DIR" plasmoid
@@ -325,7 +331,8 @@ install_plasmoids() {
             cp -r "$root/portals/shared/launcher/." "$plasmoid/contents/ui/"
             ;;
         org.devl0rd.portal.launcher)
-            find "$plasmoid/contents/ui" -mindepth 1 -maxdepth 1 ! -name main.qml ! -name configButton.qml -exec rm -rf {} +
+            install_kontrol_panel_plasmoid
+            continue
             ;;
         *)
             stage_lib "$plasmoid" "$root/portals/shared/lib"

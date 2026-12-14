@@ -76,12 +76,13 @@ main() {
     systemctl --user stop "$PLASMA_SERVICE" 2>/dev/null || true
     trap start_plasma EXIT
     python3 "$WIDGETS_DIR/service/overlay-hosts" uninstall "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
-    python3 "$WIDGETS_DIR/service/panel-launcher" uninstall "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
-    rm -f "$LAUNCHER_SET_UP"
+    $KEEP_KONTROL_PANEL || python3 "$WIDGETS_DIR/service/panel-launcher" uninstall "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+    $KEEP_KONTROL_PANEL || rm -f "$LAUNCHER_SET_UP"
     python3 "$WIDGETS_DIR/service/panel-taskbar" uninstall "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" "$CONFIG_HOME/konveyor/taskbarrc"
     rm -f "$TASKBAR_SET_UP"
     "$WIDGETS_DIR/desktop-hider/desktop-containment" uninstall
     for item in "${PLASMOIDS[@]}"; do
+        $KEEP_KONTROL_PANEL && [[ $item == org.devl0rd.portal.launcher ]] && continue
         kpackagetool6 -t Plasma/Applet -r "$item" >/dev/null 2>&1 && say "  removed $item" || true
     done
     trap - EXIT

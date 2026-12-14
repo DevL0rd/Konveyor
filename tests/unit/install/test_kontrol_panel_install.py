@@ -148,6 +148,26 @@ class TestKontrolPanelInstall(unittest.TestCase):
         self.assertIn(["systemctl", "--user", "enable", "konveyor-kontrol-panel.service"], calls)
         self.assertIn(["systemctl", "--user", "restart", "konveyor-kontrol-panel.service"], calls)
 
+    def test_the_kontrol_panel_plasmoid_is_installed_with_only_its_launcher_files(self):
+        result = self.run_steps("install_kontrol_panel_plasmoid")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        package = self.widgets / "portals" / "plasmoids" / "org.devl0rd.portal.launcher"
+        self.assertEqual(sorted(path.name for path in (package / "contents" / "ui").iterdir()), ["configButton.qml", "main.qml"])
+        calls = self.calls()
+        self.assertEqual([call[:4] for call in calls], [["kpackagetool6", "-t", "Plasma/Applet", "-u"]])
+        self.assertEqual(calls[0][4], str(package))
+
+    def test_keeping_the_kontrol_panel_keeps_its_plasmoid_and_the_launcher_takeover(self):
+        for tool in ("ssh", "kwriteconfig6", "desktop-containment"):
+            (self.stubs / tool).write_text(STUB)
+            (self.stubs / tool).chmod(0o755)
+        result = subprocess.run(["bash", str(self.widgets / "uninstall.sh"), "--keep-kontrol-panel"],
+                                env=self.environment, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        removed = [call[-1] for call in self.calls() if call[:4] == ["kpackagetool6", "-t", "Plasma/Applet", "-r"]]
+        self.assertNotIn("org.devl0rd.portal.launcher", removed)
+        self.assertIn("org.devl0rd.portal", removed)
+
     def test_install_fails_visibly_without_the_kontrol_panel_program(self):
         (self.stubs / "konveyor-kontrol-panel").unlink()
         result = self.run_steps("install_kontrol_panel_service")

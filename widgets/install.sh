@@ -107,6 +107,7 @@ install_kontrol_panel_alone() {
     check_commands
     prepare_kontrol_panel
     install_collector_service portals
+    install_kontrol_panel_plasmoid
     install_kontrol_panel
     say "The Kontrol Panel is installed; the other Konveyor widgets are not"
 }
