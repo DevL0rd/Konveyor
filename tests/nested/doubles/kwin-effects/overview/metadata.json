@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Description": "Konveyor test double standing in for KDE's overview effect",
+        "EnabledByDefault": false,
+        "Id": "overview",
+        "License": "GPL",
+        "Name": "Konveyor overview double"
+    },
+    "X-Plasma-API": "declarativescript"
+}

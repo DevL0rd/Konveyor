@@ -399,3 +399,10 @@ target_link_libraries(test_selectionmotion PRIVATE konveyor_layout konveyor_conf
 target_compile_options(test_selectionmotion PRIVATE -Wall -Wextra)
 add_test(NAME test_selectionmotion COMMAND test_selectionmotion)
 set_tests_properties(test_selectionmotion PROPERTIES LABELS "unit;effect" ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(test_magnifier_methods unit/effect/test_magnifier_methods.cpp ${PROJECT_SOURCE_DIR}/src/effect/overview/magnifierbridge.cpp)
+target_include_directories(test_magnifier_methods PRIVATE ${PROJECT_SOURCE_DIR}/src/effect)
+target_link_libraries(test_magnifier_methods PRIVATE konveyor_layout konveyor_config konveyor_anim KWin::kwin Qt6::Test)
+target_compile_options(test_magnifier_methods PRIVATE -Wall -Wextra)
+add_test(NAME test_magnifier_methods COMMAND test_magnifier_methods)
+set_tests_properties(test_magnifier_methods PROPERTIES LABELS "unit;effect" ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

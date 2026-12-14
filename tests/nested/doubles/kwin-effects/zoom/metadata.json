@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Description": "Konveyor test double standing in for KDE's zoom effect",
+        "EnabledByDefault": false,
+        "Id": "zoom",
+        "License": "GPL",
+        "Name": "Konveyor zoom double"
+    },
+    "X-Plasma-API": "declarativescript"
+}
