@@ -287,7 +287,7 @@ void Engine::updateWindowProperties(WindowId id, const WindowProperties &propert
     } else {
         tile->updateWindow();
     }
-    if (!wasLocked && window.requestedMode() != WindowMode::Fullscreen && d->isLockedToOutputSize(id)) {
+    if (!wasLocked && d->tileOf(id)->window().requestedMode() != WindowMode::Fullscreen && d->isLockedToOutputSize(id)) {
         d->presentOverOutput(id);
     }
     d->refresh();
