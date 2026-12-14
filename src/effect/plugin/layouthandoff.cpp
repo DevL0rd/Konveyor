@@ -1,6 +1,7 @@
 #include "plugin/layouthandoff.h"
 
 #include "kwin/windowregistry.h"
+#include "layout/workspace/workspace.h"
 
 #include <window.h>
 #include <workspace.h>
@@ -36,6 +37,8 @@ QJsonObject entryToJson(const QUuid &window, const QString &output, int workspac
         {QStringLiteral("window"), window.toString()},
         {QStringLiteral("output"), output},
         {QStringLiteral("workspace"), workspaceIndex},
+        {QStringLiteral("workspaceId"), static_cast<qint64>(placement.workspace)},
+        {QStringLiteral("revivesWorkspace"), placement.revivesWorkspace},
         {QStringLiteral("floating"), placement.isFloating},
         {QStringLiteral("coversLockedOutput"), placement.coversLockedOutput},
         {QStringLiteral("returnsToFloating"), placement.returnsToFloating},
@@ -77,6 +80,9 @@ void LayoutHandoff::give(
         const auto workspace = std::ranges::find(workspaces, hidden->workspace, &Layout::WorkspaceState::id);
         if (workspace != workspaces.end()) {
             entries.append(entryToJson(hidden.key()->internalId(), workspace->output, workspace->index, *hidden));
+        } else if (hidden->revivesWorkspace && hidden->slot) {
+            entries.append(entryToJson(
+                hidden.key()->internalId(), hidden->slot->output, static_cast<int>(hidden->slot->index), *hidden));
         }
     }
     KWin::workspace()->setProperty(handoffProperty, QJsonDocument(entries).toJson(QJsonDocument::Compact));
@@ -88,11 +94,21 @@ LayoutHandoff LayoutHandoff::take()
     KWin::workspace()->setProperty(handoffProperty, QVariant());
     LayoutHandoff handoff;
     const QJsonArray entries = QJsonDocument::fromJson(json).array();
+    QHash<qint64, Layout::WorkspaceId> revivedIds;
     for (const auto &value : entries) {
         const QJsonObject object = value.toObject();
         Entry entry;
         entry.output = object.value(QStringLiteral("output")).toString();
         entry.workspaceIndex = object.value(QStringLiteral("workspace")).toInt();
+        if (object.value(QStringLiteral("revivesWorkspace")).toBool()) {
+            const qint64 handedId = object.value(QStringLiteral("workspaceId")).toInteger();
+            if (!revivedIds.contains(handedId)) {
+                revivedIds.insert(handedId, Layout::Workspace::reserveId());
+            }
+            entry.placement.revivesWorkspace = true;
+            entry.placement.workspace = revivedIds.value(handedId);
+            entry.placement.slot = Layout::WorkspaceSlot {entry.output, static_cast<std::size_t>(entry.workspaceIndex)};
+        }
         entry.placement.isFloating = object.value(QStringLiteral("floating")).toBool();
         entry.placement.coversLockedOutput = object.value(QStringLiteral("coversLockedOutput")).toBool();
         entry.placement.returnsToFloating = object.value(QStringLiteral("returnsToFloating")).toBool();
@@ -143,6 +159,9 @@ std::optional<HandedOverPlacement> LayoutHandoff::takePlacement(KWin::Window *wi
         return std::nullopt;
     }
     const Entry handed = m_entries.take(window->internalId());
+    if (handed.placement.revivesWorkspace) {
+        return HandedOverPlacement {handed.output, handed.placement};
+    }
     std::optional<Layout::WorkspaceState> target;
     const QList<Layout::WorkspaceState> workspaces = engine.workspaceStates();
     for (const Layout::WorkspaceState &workspace : workspaces) {

@@ -43,6 +43,11 @@ Workspace::Workspace(
     resolveHomeByConnector();
 }
 
+WorkspaceId Workspace::reserveId()
+{
+    return s_nextWorkspaceId++;
+}
+
 void Workspace::applyOptions()
 {
     m_options = resolveOptions(m_globalOptions, m_layoutOverride, m_area.scale);

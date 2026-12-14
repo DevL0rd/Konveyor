@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+#include "layout/workspace/workspace.h"
+
 #include <ranges>
 
 using namespace LayoutTest;
@@ -193,6 +195,22 @@ private Q_SLOTS:
         bringBack(fixture, parked);
         QCOMPARE(places(fixture, ids), before);
         QCOMPARE(fixture.engine().workspaceStates().size(), 3);
+        VERIFY_INVARIANTS(fixture);
+    }
+
+    void windowsHandedOverWithAFreshWorkspaceIdShareOneRevivedWorkspace()
+    {
+        Fixture fixture;
+        const QList<Layout::WindowId> ids = addOnWorkspaces(fixture, {2, 1});
+        const Places before = places(fixture, ids);
+        QList<Parked> parked = park(fixture, ids);
+        const Layout::WorkspaceId fresh = Layout::Workspace::reserveId();
+        for (Parked &window : parked) {
+            window.placement.workspace = window.placement.slot->index == parked[0].placement.slot->index ? fresh : Layout::Workspace::reserveId();
+        }
+        bringBack(fixture, parked);
+        QCOMPARE(places(fixture, ids), before);
+        QCOMPARE(fixture.state(ids[0]).workspace, fixture.state(ids[1]).workspace);
         VERIFY_INVARIANTS(fixture);
     }
 };
