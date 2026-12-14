@@ -233,12 +233,24 @@ class TestPortalFriends(unittest.TestCase):
         self.assertIn("Friends List", output)
         self.assertIn("privacy", output)
         self.assertNotIn(KEY, output)
+        self.steam.failure = urllib.error.HTTPError("https://api.steampowered.com/ISteamUser/GetFriendList/v1/?key=" + KEY,
+                                                    401, "Unauthorized", {}, io.BytesIO(b"{}"))
         _, errors, snapshot = self.serve_once()
         self.assertEqual(snapshot["ok"], False)
         self.assertEqual(snapshot["error_code"], "access_denied")
         self.assertIn("HTTP 401", snapshot["error"])
         self.assertIn("portal-friends:", errors)
         self.assertNotIn(KEY, errors)
+
+    def test_a_401_elsewhere_is_not_reported_as_a_private_friend_list(self):
+        self.configure(steam_api_key=KEY, steamid=ME)
+        self.steam.failure = urllib.error.HTTPError("https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=" + KEY,
+                                                    401, "Unauthorized", {}, io.BytesIO(b"{}"))
+        with self.assertRaises(self.module.SteamAPIError) as caught:
+            self.module.api("ISteamUser/GetPlayerSummaries/v2", {}, KEY)
+        self.assertEqual((caught.exception.code, caught.exception.error_code), (401, "http_401"))
+        self.assertNotIn("Friends List", str(caught.exception))
+        self.assertNotIn(KEY, str(caught.exception))
 
     def test_api_errors_carry_a_code_and_never_leak_the_key(self):
         self.configure(steam_api_key=KEY, steamid=ME)
@@ -300,8 +312,23 @@ class TestPortalFriends(unittest.TestCase):
         self.steam.failure = urllib.error.URLError("offline")
         interval, errors, snapshot = self.serve_once()
         self.assertEqual(interval, 60.0)
-        self.assertIn("portal-friends: <urlopen error offline>", errors)
-        self.assertEqual((snapshot["ok"], snapshot["error"]), (False, "<urlopen error offline>"))
+        self.assertIn("portal-friends: could not reach the Steam Web API for ISteamUser/GetFriendList/v1: offline", errors)
+        self.assertEqual((snapshot["ok"], snapshot["error_code"]), (False, "network"))
+        self.assertEqual(snapshot["error"], "could not reach the Steam Web API for ISteamUser/GetFriendList/v1: offline")
+
+    def test_a_timeout_is_a_network_error(self):
+        self.configure(steam_api_key=KEY, steamid=ME)
+        self.steam.failure = TimeoutError("timed out")
+        _, _, snapshot = self.serve_once()
+        self.assertEqual((snapshot["ok"], snapshot["error_code"]), (False, "network"))
+        self.assertIn("timed out", snapshot["error"])
+        self.assertNotIn(KEY, snapshot["error"])
+
+    def test_an_unexpected_failure_gets_an_explicit_code(self):
+        self.configure(steam_api_key=KEY, steamid=ME)
+        self.steam.failure = ValueError("boom")
+        _, _, snapshot = self.serve_once()
+        self.assertEqual((snapshot["ok"], snapshot["error_code"], snapshot["error"]), (False, "unexpected", "boom"))
 
 
 if __name__ == "__main__":

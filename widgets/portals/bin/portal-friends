@@ -96,32 +96,28 @@ def detect_steamid():
 
 # ---------------------------------------------------------------- steam web api
 class SteamAPIError(Exception):
-    """A Steam Web API call failed. str() is safe to show to users and in logs:
-    it never contains the request URL, so the API key cannot leak through it.
-
-    Steam answers 403 when the key itself is bad, and 401 when the key is fine
-    but the data is off-limits -- for GetFriendList that means the account's
-    friends list is not public."""
-
-    def __init__(self, path, code, detail=""):
+    def __init__(self, path, code, error_code, message):
         self.path = path
         self.code = code
+        self.error_code = error_code
+        super().__init__(message)
+
+    @classmethod
+    def http(cls, path, code):
         if code == 403:
-            self.error_code = "bad_api_key"
-            message = ("the Steam Web API key was rejected (HTTP 403) — get a fresh key at "
+            return cls(path, code, "bad_api_key",
+                       "the Steam Web API key was rejected (HTTP 403) — get a fresh key at "
                        "https://steamcommunity.com/dev/apikey and save it again")
-        elif code == 401 and "GetFriendList" in path:
-            self.error_code = "access_denied"
-            message = ("Steam refused the friend list (HTTP 401) — the Web API only serves public "
+        if code == 401 and "GetFriendList" in path:
+            return cls(path, code, "access_denied",
+                       "Steam refused the friend list (HTTP 401) — the Web API only serves public "
                        "friend lists; set \"Friends List\" to Public in your Steam privacy settings "
                        "(https://steamcommunity.com/edit/settings/privacy)")
-        elif code == 401:
-            self.error_code = "access_denied"
-            message = f"Steam refused {path} (HTTP 401)"
-        else:
-            self.error_code = f"http_{code}"
-            message = f"Steam Web API {path} answered HTTP {code}" + (f": {detail}" if detail else "")
-        super().__init__(message)
+        return cls(path, code, f"http_{code}", f"Steam Web API {path} answered HTTP {code}")
+
+    @classmethod
+    def network(cls, path, reason):
+        return cls(path, None, "network", f"could not reach the Steam Web API for {path}: {reason}")
 
 
 def api(path, params, key):
@@ -132,15 +128,12 @@ def api(path, params, key):
         with urllib.request.urlopen(req, timeout=12) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        try:
-            detail = e.read().decode("utf-8", "replace").strip()[:200]
-        except Exception:
-            detail = ""
-        try:
-            e.close()
-        except Exception:
-            pass
-        raise SteamAPIError(path, e.code, detail) from None
+        with e:
+            raise SteamAPIError.http(path, e.code) from None
+    except urllib.error.URLError as e:
+        raise SteamAPIError.network(path, e.reason) from None
+    except TimeoutError:
+        raise SteamAPIError.network(path, "timed out") from None
 
 
 def get_friend_ids(key, sid):
@@ -203,9 +196,9 @@ def friend_full(p):
 
 
 def error_snapshot(error):
-    """Snapshot for a failed poll; error_code lets the widget show the right hint."""
+    code = error.error_code if isinstance(error, SteamAPIError) else "unexpected"
     return {"ts": time.time(), "ok": False, "by_appid": {},
-            "error": str(error), "error_code": getattr(error, "error_code", "error")}
+            "error": str(error), "error_code": code}
 
 
 def build_snapshot(cfg):
