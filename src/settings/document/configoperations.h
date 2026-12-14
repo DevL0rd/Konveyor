@@ -24,6 +24,10 @@ namespace Konveyor::Settings
 ///   { name, args, props, children }
 std::expected<QString, QString> applyConfigOperations(const QString &text, const QJsonObject &batch);
 
+/// Check that every key of the `taskbar` object of a batch exists in the taskbar
+/// settings schema and has the type the schema declares. Nothing is written.
+std::expected<void, QString> validateTaskbarOperations(const QJsonObject &batch);
+
 /// Write the `taskbar` object of a batch into konveyor/taskbarrc, leaving all
 /// keys that are not part of the batch untouched.
 std::expected<void, QString> applyTaskbarOperations(const QJsonObject &batch);

@@ -16,6 +16,9 @@ QString KonveyorEffect::setConfigJson(const QString &json)
         return QStringLiteral("Invalid settings JSON: ") + error.errorString();
     }
     const QJsonObject batch = document.object();
+    if (const auto valid = Settings::validateTaskbarOperations(batch); !valid) {
+        return valid.error();
+    }
     if (!batch.value(QStringLiteral("config")).toArray().isEmpty()) {
         const auto rewritten = d->config.rewrite([&](const QString &text) { return Settings::applyConfigOperations(text, batch); });
         if (!rewritten) {
@@ -23,7 +26,7 @@ QString KonveyorEffect::setConfigJson(const QString &json)
         }
     }
     if (const auto written = Settings::applyTaskbarOperations(batch); !written) {
-        return written.error();
+        return QStringLiteral("The config was written but the taskbar settings were not: ") + written.error();
     }
     return {};
 }

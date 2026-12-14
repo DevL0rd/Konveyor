@@ -36,7 +36,7 @@ add_library(konveyor_settings_model STATIC
     values/paintvalues.cpp
 )
 target_include_directories(konveyor_settings_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(konveyor_settings_model PUBLIC konveyor_config konveyor_layout KF6::ConfigCore Qt6::Core Qt6::Gui)
+target_link_libraries(konveyor_settings_model PUBLIC konveyor_config konveyor_layout KF6::ConfigCore KF6::ConfigGui Qt6::Core Qt6::Gui)
 target_compile_options(konveyor_settings_model PRIVATE -Wall -Wextra -Wpedantic)
 set_target_properties(konveyor_settings_model PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -63,7 +63,7 @@ target_sources(konveyor_settings PRIVATE
     system/livesession.h
 )
 
-qt_add_resources(konveyor_settings taskbar_schema PREFIX /konveyor BASE store FILES store/taskbar.kcfg)
+qt_add_resources(konveyor_settings_model taskbar_schema PREFIX /konveyor BASE store FILES store/taskbar.kcfg)
 
 set(preview_preludes "${CMAKE_CURRENT_SOURCE_DIR}/preview/shaders")
 set(preview_shaders "${CMAKE_CURRENT_BINARY_DIR}/preview-shaders")

@@ -155,6 +155,49 @@ private Q_SLOTS:
         QVERIFY(result.err.contains(QStringLiteral("unknown config operation")));
     }
 
+    void configSetFailsLoudlyOnAnUnreadableConfigAndKeepsIt()
+    {
+        const QString config = m_session->dir(QStringLiteral("home")) + QStringLiteral("/locked.kdl");
+        QVERIFY(writeFile(config, "layout {\n    gaps 16\n}\n"));
+        QVERIFY(QFile::setPermissions(config, QFileDevice::WriteOwner));
+        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/ops2.json");
+        QVERIFY(writeFile(operations, R"({"config":[{"op":"setValue","path":"layout/gaps","args":[8]}]})"));
+        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
+            QStringLiteral("--operations"), operations, QStringLiteral("--file"), config});
+        QVERIFY(QFile::setPermissions(config, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+        QCOMPARE(result.exitCode, 1);
+        QVERIFY(result.err.contains(QStringLiteral("cannot read")));
+        QVERIFY(result.err.contains(config));
+        QFile file(config);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(file.readAll()).contains(QStringLiteral("gaps 16")));
+    }
+
+    void configSetReportsAnUnreadableOperationsFile()
+    {
+        const QString missing = m_session->dir(QStringLiteral("home")) + QStringLiteral("/missing.json");
+        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
+            QStringLiteral("--operations"), missing});
+        QCOMPARE(result.exitCode, 1);
+        QVERIFY(result.err.contains(QStringLiteral("cannot read %1").arg(missing)));
+    }
+
+    void configSetWritesNothingWhenTheTaskbarPartIsInvalid()
+    {
+        const QString config = m_session->dir(QStringLiteral("home")) + QStringLiteral("/mixed.kdl");
+        QVERIFY(writeFile(config, "layout {\n    gaps 16\n}\n"));
+        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/mixed-ops.json");
+        QVERIFY(writeFile(operations,
+            R"({"config":[{"op":"setValue","path":"layout/gaps","args":[8]}],"taskbar":{"noSuchKey":1}})"));
+        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
+            QStringLiteral("--operations"), operations, QStringLiteral("--file"), config});
+        QCOMPARE(result.exitCode, 1);
+        QVERIFY(result.err.contains(QStringLiteral("unknown taskbar setting")));
+        QFile file(config);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(file.readAll()).contains(QStringLiteral("gaps 16")));
+    }
+
     void restoreShortcutsGivesTheKeysBackAndForgetsThem()
     {
         FakeKGlobalAccel kglobalaccel;

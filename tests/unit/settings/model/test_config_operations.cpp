@@ -107,6 +107,40 @@ private Q_SLOTS:
         QVERIFY(edited.error().contains(QStringLiteral("unknown config operation")));
     }
 
+    void rejectsTaskbarKeysThatAreUnknownOrOfTheWrongType()
+    {
+        const auto check = [](const QString &key, const QJsonValue &value) {
+            return Konveyor::Settings::validateTaskbarOperations(QJsonObject {{QStringLiteral("taskbar"), QJsonObject {{key, value}}}});
+        };
+        QVERIFY(check(QStringLiteral("iconSize"), 48));
+        QVERIFY(check(QStringLiteral("showApps"), false));
+        QVERIFY(check(QStringLiteral("launchers"), QJsonArray {QStringLiteral("a")}));
+        QVERIFY(check(QStringLiteral("noSuchKey"), 1).error().contains(QStringLiteral("unknown taskbar setting")));
+        QVERIFY(check(QStringLiteral("iconSize"), 1.5).error().contains(QStringLiteral("integer")));
+        QVERIFY(check(QStringLiteral("iconSize"), QStringLiteral("big")).error().contains(QStringLiteral("invalid value")));
+        QVERIFY(check(QStringLiteral("showApps"), 1).error().contains(QStringLiteral("invalid value")));
+        QVERIFY(check(QStringLiteral("launchers"), QJsonArray {1}).error().contains(QStringLiteral("list of strings")));
+    }
+
+    void setFlagNeedsAnExplicitEnabled()
+    {
+        const QJsonObject batch {{QStringLiteral("config"),
+            QJsonArray {QJsonObject {{QStringLiteral("op"), QStringLiteral("setFlag")}, {QStringLiteral("path"), QStringLiteral("disable-minimize")}}}}};
+        const auto edited = Konveyor::Settings::applyConfigOperations(QStringLiteral("disable-minimize\n"), batch);
+        QVERIFY(!edited);
+        QVERIFY(edited.error().contains(QStringLiteral("enabled")));
+    }
+
+    void anIntegralValueOnAFloatLeafStillLoads()
+    {
+        const QJsonObject batch {{QStringLiteral("config"),
+            QJsonArray {QJsonObject {{QStringLiteral("op"), QStringLiteral("setValue")}, {QStringLiteral("path"), QStringLiteral("zoom/touchpad-speed")},
+                {QStringLiteral("args"), QJsonArray {1}}}}}};
+        const auto edited = Konveyor::Settings::applyConfigOperations(QStringLiteral("zoom {\n    magnifier true\n}\n"), batch);
+        QVERIFY2(edited, qPrintable(edited ? QString() : edited.error()));
+        QVERIFY(edited->contains(QStringLiteral("touchpad-speed 1")));
+    }
+
     void writesOnlyTheRequestedTaskbarKeys()
     {
         QTemporaryDir dir;
@@ -116,7 +150,7 @@ private Q_SLOTS:
 
         auto config = KSharedConfig::openConfig(path, KConfig::SimpleConfig);
         KConfigGroup(config, QStringLiteral("General")).writeEntry(QStringLiteral("showTooltips"), false);
-        config->sync();
+        config->syncNow();
 
         const QJsonObject batch {{QStringLiteral("taskbar"),
             QJsonObject {

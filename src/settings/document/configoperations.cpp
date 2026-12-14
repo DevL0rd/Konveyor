@@ -3,8 +3,10 @@
 #include "document/configdocument.h"
 
 #include <KConfigGroup>
+#include <KConfigLoader>
 #include <KSharedConfig>
 
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonValue>
 #include <QSet>
@@ -17,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 
 namespace Konveyor::Settings
 {
@@ -138,7 +141,10 @@ std::expected<void, QString> applyOperation(ConfigDocument &document, const QJso
         if (path.isEmpty()) {
             return std::unexpected(QStringLiteral("setFlag needs a path"));
         }
-        if (operation.value(QStringLiteral("enabled")).toBool(false)) {
+        if (!operation.value(QStringLiteral("enabled")).isBool()) {
+            return std::unexpected(QStringLiteral("setFlag needs a boolean enabled"));
+        }
+        if (operation.value(QStringLiteral("enabled")).toBool()) {
             const auto result = document.setNode(path, leafNode(path, {}, {}));
             if (!result) {
                 return std::unexpected(result.error());
@@ -213,12 +219,12 @@ std::expected<void, QString> applyOperation(ConfigDocument &document, const QJso
                 const QString identity = nodeIdentity(*node, key);
                 for (const QVariant &entry : existing) {
                     const QVariantMap candidate = entry.toMap();
-                    const QString path = candidate.value(QStringLiteral("path")).toString();
-                    if (kept.contains(path)) {
+                    const QString candidatePath = candidate.value(QStringLiteral("path")).toString();
+                    if (kept.contains(candidatePath)) {
                         continue;
                     }
                     if (nodeIdentity(candidate.value(QStringLiteral("node")).toMap(), key) == identity) {
-                        target = path;
+                        target = candidatePath;
                         break;
                     }
                 }
@@ -263,39 +269,47 @@ std::expected<void, QString> applyOperation(ConfigDocument &document, const QJso
     return std::unexpected(QStringLiteral("unknown config operation: ") + op);
 }
 
-const QStringList &taskbarKeys()
+KSharedConfig::Ptr taskbarConfig()
 {
-    static const QStringList keys {
-        QStringLiteral("launchers"),
-        QStringLiteral("placePinnedLaunches"),
-        QStringLiteral("showApps"),
-        QStringLiteral("autoIconSize"),
-        QStringLiteral("iconSize"),
-        QStringLiteral("iconSpacing"),
-        QStringLiteral("buttonPadding"),
-        QStringLiteral("appNames"),
-        QStringLiteral("appNameWidth"),
-        QStringLiteral("highlightStyle"),
-        QStringLiteral("indicatorStyle"),
-        QStringLiteral("indicatorEdge"),
-        QStringLiteral("showSeparator"),
-        QStringLiteral("animations"),
-        QStringLiteral("attentionPulse"),
-        QStringLiteral("groupMode"),
-        QStringLiteral("activeClick"),
-        QStringLiteral("middleClick"),
-        QStringLiteral("wheelCyclesTasks"),
-        QStringLiteral("showTooltips"),
-        QStringLiteral("onlyThisScreen"),
-        QStringLiteral("showFloating"),
-        QStringLiteral("showShortcutBadges"),
-        QStringLiteral("showWorkspaces"),
-        QStringLiteral("workspacesAfterTasks"),
-        QStringLiteral("pillContent"),
-        QStringLiteral("showEmptyWorkspaces"),
-        QStringLiteral("wheelSwitchesWorkspaces"),
-    };
-    return keys;
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/konveyor/taskbarrc");
+    return KSharedConfig::openConfig(path, KConfig::SimpleConfig);
+}
+
+std::expected<std::unique_ptr<KConfigLoader>, QString> openTaskbarLoader()
+{
+    QFile schema(QStringLiteral(":/konveyor/taskbar.kcfg"));
+    if (!schema.exists()) {
+        return std::unexpected(QStringLiteral("The taskbar settings schema is not built into this program"));
+    }
+    return std::make_unique<KConfigLoader>(taskbarConfig(), &schema);
+}
+
+std::expected<void, QString> checkTaskbarValue(const KConfigLoader &loader, const QString &key, const QJsonValue &value)
+{
+    const KConfigSkeletonItem *item = loader.findItemByName(key);
+    if (!item) {
+        return std::unexpected(QStringLiteral("unknown taskbar setting: ") + key);
+    }
+    const QMetaType::Type type = static_cast<QMetaType::Type>(item->property().typeId());
+    if (type == QMetaType::Bool && value.isBool()) {
+        return {};
+    }
+    if (type == QMetaType::Int && value.isDouble()) {
+        const double number = value.toDouble();
+        if (number == std::trunc(number) && number >= std::numeric_limits<int>::min() && number <= std::numeric_limits<int>::max()) {
+            return {};
+        }
+        return std::unexpected(QStringLiteral("taskbar setting ") + key + QStringLiteral(" must be an integer"));
+    }
+    if (type == QMetaType::QStringList && value.isArray()) {
+        for (const QJsonValue &entry : value.toArray()) {
+            if (!entry.isString()) {
+                return std::unexpected(QStringLiteral("taskbar setting ") + key + QStringLiteral(" must be a list of strings"));
+            }
+        }
+        return {};
+    }
+    return std::unexpected(QStringLiteral("invalid value for taskbar setting: ") + key);
 }
 
 }
@@ -314,46 +328,52 @@ std::expected<QString, QString> applyConfigOperations(const QString &text, const
     return document.text();
 }
 
-std::expected<void, QString> applyTaskbarOperations(const QJsonObject &batch)
+std::expected<void, QString> validateTaskbarOperations(const QJsonObject &batch)
 {
     const QJsonObject values = batch.value(QStringLiteral("taskbar")).toObject();
     if (values.isEmpty()) {
         return {};
     }
+    const auto loader = openTaskbarLoader();
+    if (!loader) {
+        return std::unexpected(loader.error());
+    }
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
-        if (!taskbarKeys().contains(it.key())) {
-            return std::unexpected(QStringLiteral("unknown taskbar setting: ") + it.key());
+        if (const auto checked = checkTaskbarValue(**loader, it.key(), it.value()); !checked) {
+            return std::unexpected(checked.error());
         }
     }
-    const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/konveyor/taskbarrc");
-    auto config = KSharedConfig::openConfig(path, KConfig::SimpleConfig);
+    return {};
+}
+
+std::expected<void, QString> applyTaskbarOperations(const QJsonObject &batch)
+{
+    if (const auto valid = validateTaskbarOperations(batch); !valid) {
+        return valid;
+    }
+    const QJsonObject values = batch.value(QStringLiteral("taskbar")).toObject();
+    if (values.isEmpty()) {
+        return {};
+    }
+    const auto config = taskbarConfig();
     KConfigGroup group(config, QStringLiteral("General"));
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
         const QJsonValue value = it.value();
         if (value.isArray()) {
             QStringList strings;
             for (const QJsonValue &entry : value.toArray()) {
-                if (!entry.isString()) {
-                    return std::unexpected(QStringLiteral("taskbar setting ") + it.key() + QStringLiteral(" must be a list of strings"));
-                }
                 strings.append(entry.toString());
             }
             group.writeEntry(it.key(), strings);
         } else if (value.isBool()) {
             group.writeEntry(it.key(), value.toBool());
-        } else if (value.isDouble()) {
-            const double number = value.toDouble();
-            if (number != std::trunc(number) || number < std::numeric_limits<int>::min() || number > std::numeric_limits<int>::max()) {
-                return std::unexpected(QStringLiteral("taskbar setting ") + it.key() + QStringLiteral(" must be an integer"));
-            }
-            group.writeEntry(it.key(), static_cast<int>(number));
-        } else if (value.isString()) {
-            group.writeEntry(it.key(), value.toString());
         } else {
-            return std::unexpected(QStringLiteral("invalid value for taskbar setting: ") + it.key());
+            group.writeEntry(it.key(), static_cast<int>(value.toDouble()));
         }
     }
-    config->sync();
+    if (!config->syncNow()) {
+        return std::unexpected(QStringLiteral("Could not write %1").arg(config->name()));
+    }
     return {};
 }
 
