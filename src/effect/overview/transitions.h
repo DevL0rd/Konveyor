@@ -14,7 +14,6 @@ class WorkspaceTransitions final : public OverviewPart
 {
 public:
     WorkspaceTransitions(OverviewHost &host, CanvasRenderer &renderer);
-    ~WorkspaceTransitions();
 
     bool isActive() const { return host().claim.held(ClaimOwner::Transition) || m_holding; }
     void flushed();

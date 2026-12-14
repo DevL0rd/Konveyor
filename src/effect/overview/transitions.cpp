@@ -20,8 +20,6 @@ WorkspaceTransitions::WorkspaceTransitions(OverviewHost &host, CanvasRenderer &r
     , m_renderer(renderer)
 { }
 
-WorkspaceTransitions::~WorkspaceTransitions() = default;
-
 void WorkspaceTransitions::desktopSwitching()
 {
     if (host().readEngine().isWorkspaceTransitioning()) {
