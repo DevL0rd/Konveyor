@@ -180,6 +180,16 @@ private Q_SLOTS:
         QCOMPARE(eval(QStringLiteral("launcherData.places.triggered[0].row")).toInt(), 0);
     }
 
+    void filesRecentsFollowTheRecentFilesSetting()
+    {
+        m_harness.respondWithLibrary();
+        QVERIFY(m_harness.openHost(false, {{QStringLiteral("showRecentFiles"), false}}));
+        QVERIFY(goTo(QStringLiteral("files")));
+        TRY_COMPARE(visibleSections(), QStringList {QStringLiteral("2")});
+        m_harness.config()->insert(QStringLiteral("showRecentFiles"), true);
+        TRY_COMPARE(visibleSections(), QStringList({QStringLiteral("2"), QStringLiteral("1"), QStringLiteral("1")}));
+    }
+
     void filesSearchButtonPrefillsTheQuery()
     {
         QVERIFY(m_harness.openHost(false));

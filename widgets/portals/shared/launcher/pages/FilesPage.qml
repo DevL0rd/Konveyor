@@ -10,11 +10,15 @@ import ".."
 PopScroll {
     id: page
 
+    readonly property bool showRecents: launcherData.config.showRecentFiles
     readonly property var sections: [places, documents, folders]
 
-    Kicker.RecentUsageModel {
+    Loader {
         id: recentFolders
-        shownItems: Kicker.RecentUsageModel.OnlyFolders
+        active: page.showRecents
+        sourceComponent: Kicker.RecentUsageModel {
+            shownItems: Kicker.RecentUsageModel.OnlyFolders
+        }
     }
 
     DelegateModel {
@@ -73,11 +77,12 @@ PopScroll {
     }
 
     SectionHeader {
+        visible: page.showRecents
         title: i18n("Recent documents")
         trailing: documents.count > 0 ? documents.count + "" : ""
     }
     RowLayout {
-        visible: documents.count === 0
+        visible: page.showRecents && documents.count === 0
         Layout.fillWidth: true
         spacing: Kirigami.Units.largeSpacing
         Kirigami.Icon {
@@ -103,6 +108,7 @@ PopScroll {
     }
     TileGrid {
         id: documents
+        visible: page.showRecents
         Layout.fillWidth: true
         Layout.preferredHeight: implicitHeight
         cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (Kirigami.Units.gridUnit * 16))))
@@ -112,17 +118,17 @@ PopScroll {
     }
 
     SectionHeader {
-        visible: folders.count > 0
+        visible: page.showRecents && folders.count > 0
         title: i18n("Recent folders")
     }
     TileGrid {
         id: folders
-        visible: count > 0
+        visible: page.showRecents && count > 0
         Layout.fillWidth: true
         Layout.preferredHeight: implicitHeight
         cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (Kirigami.Units.gridUnit * 16))))
         cellHeight: Kirigami.Units.gridUnit * 2.8
-        model: recentFolders
+        model: recentFolders.item
         delegate: KickerRow {}
     }
 
