@@ -59,7 +59,6 @@ public:
     bool isEmpty() const;
     bool contains(KWin::EffectWindow *window) const;
     void hold(KWin::EffectWindow *window);
-    void release(KWin::EffectWindow *window);
     bool drawDecoration(KWin::EffectWindow *window, const Paint &paint);
 
 private:

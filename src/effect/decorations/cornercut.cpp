@@ -144,14 +144,6 @@ void CornerCut::hold(KWin::EffectWindow *window)
         });
 }
 
-void CornerCut::release(KWin::EffectWindow *window)
-{
-    const auto found = m_cuts.find(window);
-    if (found != m_cuts.end()) {
-        show(found->second);
-    }
-}
-
 bool CornerCut::capture(Cut &cut, const QSize &size, const QSizeF &frame, const Paint &paint)
 {
     if (!cut.texture || cut.texture->size() != size) {
