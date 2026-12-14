@@ -6,6 +6,7 @@
 #include <KConfigWatcher>
 
 #include <QAction>
+#include <QHash>
 #include <QKeyCombination>
 #include <QList>
 #include <QObject>
@@ -45,9 +46,11 @@ public:
     bool togglesWith(const QKeyCombination &combination) const;
 
 private Q_SLOTS:
+    void onEffectLoaded(KWin::Effect *effect, const QString &name);
     void onEffectsChanged();
 
 private:
+    void watch(KWin::Effect *effect, const QString &name);
     void bind();
     void unbind();
     void takeEdges();
@@ -62,6 +65,8 @@ private:
     QPointer<KWin::Effect> m_overview;
     QPointer<KWin::EffectTogglableState> m_state;
     QList<QMetaObject::Connection> m_connections;
+    QMetaObject::Connection m_loaderConnection;
+    QHash<QString, QMetaObject::Connection> m_watches;
     KConfigWatcher::Ptr m_watcher;
     std::unique_ptr<QAction> m_touchAction;
     QSet<int> m_taken;

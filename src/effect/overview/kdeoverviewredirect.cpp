@@ -12,6 +12,7 @@
 #include <KSharedConfig>
 
 #include <algorithm>
+#include <array>
 
 namespace Konveyor
 {
@@ -21,6 +22,7 @@ namespace
 
 constexpr QLatin1StringView OverviewStateName("Overview");
 constexpr QLatin1StringView OverviewGroup("Effect-overview");
+constexpr std::array WatchedEffects {QLatin1StringView("overview"), QLatin1StringView("zoom")};
 
 QList<int> configuredBorders(const char *key)
 {
@@ -40,7 +42,34 @@ KdeOverviewRedirect::KdeOverviewRedirect(KWin::Effect &host, KdeRedirectHooks ho
     , m_touchAction(std::make_unique<QAction>())
 {
     connect(m_touchAction.get(), &QAction::triggered, this, [this] { m_hooks.toggle(); });
-    connect(KWin::effects, SIGNAL(effectsChanged()), this, SLOT(onEffectsChanged()));
+    for (QObject *child : KWin::effects->children()) {
+        if (child->inherits("KWin::AbstractEffectLoader")) {
+            m_loaderConnection
+                = connect(child, SIGNAL(effectLoaded(KWin::Effect *, QString)), this, SLOT(onEffectLoaded(KWin::Effect *, QString)));
+        }
+    }
+    if (!m_loaderConnection) {
+        qCCritical(lcKonveyor) << "konveyor: KWin has no effect loader with an effectLoaded signal, so KDE's Overview and Zoom being "
+                                  "loaded again is not followed";
+    }
+    for (const QLatin1StringView name : WatchedEffects) {
+        if (KWin::Effect *effect = KWin::effects->findEffect(name)) {
+            watch(effect, name);
+        }
+    }
+}
+
+void KdeOverviewRedirect::watch(KWin::Effect *effect, const QString &name)
+{
+    m_watches.insert(name, connect(effect, &QObject::destroyed, this, &KdeOverviewRedirect::onEffectsChanged, Qt::QueuedConnection));
+}
+
+void KdeOverviewRedirect::onEffectLoaded(KWin::Effect *effect, const QString &name)
+{
+    if (std::ranges::find(WatchedEffects, name) != WatchedEffects.cend()) {
+        watch(effect, name);
+        onEffectsChanged();
+    }
 }
 
 bool KdeOverviewRedirect::togglesWith(const QKeyCombination &combination) const
@@ -56,7 +85,7 @@ bool KdeOverviewRedirect::togglesWith(const QKeyCombination &combination) const
 void KdeOverviewRedirect::onEffectsChanged()
 {
     m_hooks.effectsChanged();
-    if (m_enabled && m_overview != KWin::effects->findEffect(QStringLiteral("overview"))) {
+    if (m_enabled && (!m_overview || m_overview != KWin::effects->findEffect(QStringLiteral("overview")))) {
         unbind();
         bind();
     }
@@ -94,6 +123,11 @@ void KdeOverviewRedirect::abandon()
         disconnect(connection);
     }
     m_connections.clear();
+    disconnect(m_loaderConnection);
+    for (const QMetaObject::Connection &connection : std::as_const(m_watches)) {
+        disconnect(connection);
+    }
+    m_watches.clear();
     m_watcher.reset();
     m_state.clear();
     m_overview.clear();

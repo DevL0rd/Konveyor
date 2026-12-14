@@ -70,11 +70,7 @@ bool MagnifierBridge::isActive() const
 
 std::optional<Layout::KdeState> MagnifierBridge::read(Anim::Duration framePeriod)
 {
-    if (!m_usable) {
-        return std::nullopt;
-    }
-    if (!m_zoom) {
-        fail(QStringLiteral("KDE Zoom was unloaded"));
+    if (!isUsable()) {
         return std::nullopt;
     }
     const std::optional<double> step = number("zoomFactor");
@@ -92,11 +88,7 @@ std::optional<Layout::KdeState> MagnifierBridge::read(Anim::Duration framePeriod
 
 bool MagnifierBridge::zoomTo(double factor)
 {
-    if (!m_usable) {
-        return false;
-    }
-    if (!m_zoom) {
-        fail(QStringLiteral("KDE Zoom was unloaded"));
+    if (!isUsable()) {
         return false;
     }
     if (!QMetaObject::invokeMethod(m_zoom.data(), "zoomTo", Q_ARG(double, std::clamp(factor, 1.0, MaximumMagnification)))) {

@@ -24,7 +24,7 @@ class MagnifierBridge
 {
 public:
     bool refresh();
-    bool isUsable() const { return m_usable; }
+    bool isUsable() const { return m_usable && m_zoom; }
 
     std::optional<Layout::KdeState> read(Anim::Duration framePeriod);
     bool isActive() const;
