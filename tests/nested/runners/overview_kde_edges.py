@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import overview_kit as kit
 from checks import Checks, default_config, load_config
 from fakepointer import move, touch
-from kwinsession import qdbus, wait_for
+from kwinsession import konveyor_action, qdbus, wait_for
 
 TOP = 0
 BOTTOM = 4
@@ -86,6 +86,13 @@ def overview_effect_missing_then_present(checks):
     checks.expect(load_config(default_config()), "the default config loads while KDE's Overview effect is missing")
     time.sleep(STILL)
     stays_closed(checks, lambda: push(TOP_LEFT_POINT), "with no KDE Overview effect the edge does nothing")
+    konveyor_action("open-overview")
+    checks.expect(kit.settle_overview(True), "open-overview opens Konveyor's overview without KDE's Overview effect")
+    kit.key_tap("Q")
+    kit.quiet()
+    checks.expect(kit.overview_open(), "a key in the overview is not taken for KDE's Overview shortcut when that effect is missing")
+    kit.key_tap("Escape")
+    checks.expect(kit.settle_overview(False), "Escape closes it")
     checks.expect(effects_call("loadEffect", "overview") == "true", "KDE's Overview effect loads again")
     checks.expect(load_config(OVERVIEW_OFF) and load_config(default_config()), "the config is loaded off and on again")
     time.sleep(STILL)

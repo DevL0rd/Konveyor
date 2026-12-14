@@ -175,8 +175,8 @@ def pointer_and_touch_over_a_panel(checks):
 def wheel_notches_follow_each_other(checks):
     kit.open_overview()
     still = kit.snapshot("before-notches")
-    wheel(0, 15, settle=False)
-    wheel(0, 15, settle=False)
+    with Held() as pointer:
+        pointer.send("move:960:540", "axis:0:15", "axis:0:15", "axis:0:15")
     kit.quiet()
     checks.expect(kit.overview_open() and kit.changed_fraction(still, kit.snapshot("after-notches")) > 0.02, "two quick wheel notches pan the canvas and keep the overview open")
     kit.reset_to_workspace()
