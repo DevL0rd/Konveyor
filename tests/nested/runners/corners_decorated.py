@@ -8,77 +8,112 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 from borderprobe import probe_config, screenshot, settle_to
 from checks import Checks, load_config
 from kwinsession import frame, wait_for
+from screenshot import close
 
 RADIUS = 32
-OUTSIDE = 10
-INSIDE = 34
+RING = 8
+MAGENTA = (255, 0, 255)
+TOLERANCE = 48
 CORNERS = ("top-left", "top-right", "bottom-right", "bottom-left")
+CUT = 4
+OUTSIDE = -3
+INSIDE = 14
+RING_MIDDLE = 6
+MODE = sys.argv[1]
+SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 
 
-def config(radius, clip, ring="off"):
-    text = probe_config("", "", ring=ring, radius=radius)
+def config(clip, ring="off"):
+    text = probe_config("", "", ring=ring, radius=RADIUS)
     return text.replace("clip-to-geometry true", f"clip-to-geometry {'true' if clip else 'false'}", 1)
 
 
-def corner_geometry(name):
-    x, y, width, height = (math.floor(value) for value in frame("B"))
+def corner_point(geometry, name, across, down):
+    x, y, width, height = geometry
     right, bottom = x + width - 1, y + height - 1
-    return {
+    origin, axes = {
         "top-left": ((x, y), (1, 1)),
         "top-right": ((right, y), (-1, 1)),
         "bottom-right": ((right, bottom), (-1, -1)),
         "bottom-left": ((x, bottom), (1, -1)),
     }[name]
+    return origin[0] + axes[0] * across, origin[1] + axes[1] * down
 
 
-def patch(image, name):
-    origin, axes = corner_geometry(name)
-    return [[image.getpixel((origin[0] + axes[0] * across, origin[1] + axes[1] * down))
-             for across in range(-OUTSIDE, INSIDE)] for down in range(-OUTSIDE, INSIDE)]
+def sample(image, geometry):
+    x, y, width, height = geometry
+    pixels = {"center": image.getpixel((x + width // 2, y + height // 2)), "title": image.getpixel((x + width // 2, y + CUT))}
+    for name in CORNERS:
+        for label, offset in (("cut", CUT), ("outside", OUTSIDE), ("inside", INSIDE), ("ring", RING_MIDDLE)):
+            pixels[f"{name} {label}"] = image.getpixel(corner_point(geometry, name, offset, offset))
+    return pixels
 
 
-def settled_patches(radius, clip, ring="off"):
-    load_config(config(radius, clip, ring))
+def settled(clip, ring="off", shot=None):
+    load_config(config(clip, ring))
     settle_to("B")
     taken = {}
 
     def stable():
         nonlocal taken
         image = screenshot()
-        current = {name: patch(image, name) for name in CORNERS}
-        same = bool(taken) and current == taken
+        geometry = tuple(math.floor(value) for value in frame("B"))
+        current = (geometry, sample(image, geometry), image)
+        same = bool(taken) and current[:2] == taken[:2]
         taken = current
         return same
 
     wait_for(stable, 20, 0.5)
-    return taken
+    geometry, pixels, image = taken
+    if SHOTS and shot:
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        image.save(SHOTS / f"{MODE}-{shot}.png")
+    print(f"{shot}: frame {geometry}")
+    for key, value in pixels.items():
+        print(f"  {key}: {value}")
+    return pixels
 
 
-def difference(first, second):
-    return max(abs(a - b) for row_a, row_b in zip(first, second) for pixel_a, pixel_b in zip(row_a, row_b) for a, b in zip(pixel_a, pixel_b))
-
-
-def decoration_keeps_its_corners(checks):
-    own = settled_patches(0, False)
-    clipped = settled_patches(RADIUS, True)
+def expect_cut(checks, pixels, what):
+    for key in ("center", "title"):
+        checks.expect(pixels[key][3] == 255, f"{what}: the window's {key} stays opaque ({pixels[key]})")
     for name in CORNERS:
-        worst = difference(own[name], clipped[name])
-        checks.expect(worst <= 4, f"{name}: radius {RADIUS} with clip-to-geometry leaves the decoration's own corner, shadow and outline as they are (largest channel difference {worst})")
-    for name in CORNERS:
-        origin, axes = corner_geometry(name)
-        image = screenshot()
-        inside = image.getpixel((origin[0] + axes[0] * 6, origin[1] + axes[1] * 6))
-        checks.expect(inside[3] == 255, f"{name}: no see-through wedge six pixels inside the corner ({inside})")
+        checks.expect(pixels[f"{name} cut"][3] == 0,
+                      f"{what}: {name} is see-through {CUT} px in from the corner, outside the {RADIUS} px shape ({pixels[f'{name} cut']})")
+        checks.expect(pixels[f"{name} outside"][3] == 0,
+                      f"{what}: no shadow or outline sticks out {-OUTSIDE} px past the {name} corner ({pixels[f'{name} outside']})")
+        checks.expect(pixels[f"{name} inside"][3] == 255,
+                      f"{what}: {name} stays opaque {INSIDE} px in, inside the {RADIUS} px shape ({pixels[f'{name} inside']})")
 
 
-def ring_follows_the_decoration(checks):
-    ring = 'width 8\n        active-color "#ff00ff"\n        inactive-color "#ff00ff"'
-    own = settled_patches(0, False, ring)
-    clipped = settled_patches(RADIUS, True, ring)
+def decorated_window_is_cut(checks):
+    uncut = settled(False, shot="clip-off")
+    for name in ("top-left", "top-right"):
+        checks.expect(uncut[f"{name} cut"][3] == 255,
+                      f"without clip-to-geometry the title bar fills the {name} corner {CUT} px in ({uncut[f'{name} cut']})")
+    expect_cut(checks, settled(True, shot="clip-on"), f"radius {RADIUS} with clip-to-geometry")
+
+
+def undecorated_window_is_cut(checks):
+    expect_cut(checks, settled(True, shot="clip-on"), f"radius {RADIUS} with clip-to-geometry")
+
+
+def ring_follows_the_cut(checks):
+    ring = f'width {RING}\n        active-color "#ff00ff"\n        inactive-color "#ff00ff"'
+    pixels = settled(True, ring, shot="ring")
     for name in CORNERS:
-        worst = difference(own[name], clipped[name])
-        checks.expect(worst <= 4, f"{name}: the focus ring keeps hugging the decoration's corner when the radius is {RADIUS} (largest channel difference {worst})")
+        middle = pixels[f"{name} ring"]
+        checks.expect(close(middle, MAGENTA, TOLERANCE),
+                      f"{name}: the focus ring follows the {RADIUS} px shape, {RING_MIDDLE} px in from the frame corner ({middle})")
+        corner = pixels[f"{name} outside"]
+        checks.expect(not close(corner, MAGENTA, TOLERANCE) or corner[3] == 0,
+                      f"{name}: the focus ring has no square corner {-OUTSIDE} px past the frame corner ({corner})")
 
 
 if __name__ == "__main__":
-    Checks().run(decoration_keeps_its_corners, ring_follows_the_decoration)
+    if MODE == "decorated":
+        Checks().run(decorated_window_is_cut, ring_follows_the_cut)
+    elif MODE == "undecorated":
+        Checks().run(undecorated_window_is_cut, ring_follows_the_cut)
+    else:
+        raise SystemExit(f"unknown mode {MODE!r}: expected decorated or undecorated")

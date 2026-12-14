@@ -12,7 +12,7 @@ namespace Konveyor
 void KonveyorEffect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
 {
     CpuSpan cpu(*d->overview);
-    if (spillHome(w->window()) || isDragged(w->window())) {
+    if (spillHome(w->window()) || isDragged(w->window()) || d->cornerCut.contains(w)) {
         data.setTranslucent();
     }
     d->overview->prePaintWindow(view, w, data);

@@ -51,7 +51,7 @@ window-rule {
 }
 ```
 
-Windows with a KWin title bar (a server-side decoration) always keep the corners of their decoration: KWin draws the title bar, outline and shadow itself, and the radius cannot differ from theirs without leaving a see-through wedge at the corners. The focus ring and border follow that shape. To change those corners, set the corner radius in the decoration's own settings (Darkly and Klassy have one, Breeze does not). The rule applies to windows without a KWin title bar, including apps that draw their own.
+With `clip-to-geometry true`, windows with a KWin title bar (a server-side decoration) are cut to the shape as a whole: the title bar, its outline and the app content. The decoration's shadow is left out while the cut is on, so nothing square sticks out past the corners. The focus ring and border follow the same shape. Without `clip-to-geometry`, those windows keep the corners their decoration draws.
 
 ## Animated borders
 
