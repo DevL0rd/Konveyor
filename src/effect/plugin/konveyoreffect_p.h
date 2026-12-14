@@ -141,6 +141,7 @@ struct KonveyorEffect::Private
     WindowApplier applier;
     DecorationLayer decorations;
     CornerCut cornerCut;
+    bool cornerCutBlocked = false;
     FullscreenShade fullscreenShade;
     DesktopSync desktops;
     ShortcutManager shortcuts;

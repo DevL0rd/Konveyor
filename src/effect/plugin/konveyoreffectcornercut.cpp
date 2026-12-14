@@ -30,8 +30,12 @@ void KonveyorEffect::updateCornerCuts(const QList<Layout::WindowState> &states)
             cuts.insert(window->effectWindow(), *cut);
         }
     }
-    if (!cuts.isEmpty() && !KWin::effects->isOpenGLCompositing()) {
+    const bool blocked = !cuts.isEmpty() && !KWin::effects->isOpenGLCompositing();
+    if (blocked && !d->cornerCutBlocked) {
         qCWarning(lcKonveyor) << "clip-to-geometry cannot cut decorated windows without OpenGL compositing";
+    }
+    d->cornerCutBlocked = blocked;
+    if (blocked) {
         cuts.clear();
     }
     const CornerCut::Retarget retarget = d->cornerCut.retarget(cuts);
