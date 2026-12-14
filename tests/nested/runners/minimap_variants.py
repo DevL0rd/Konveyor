@@ -15,7 +15,7 @@ import overview_scene as scene
 from checks import Checks, default_config, load_config
 from fakepointer import Held, keys
 from keycodes import KEY_CODES
-from kwinsession import activate, run_script, wait_for
+from kwinsession import activate, frame, konveyor_action, run_script, wait_for
 from minimap_hold import peek_config
 from minimap_window_click import miniature_centre
 
@@ -93,6 +93,34 @@ def outline_click_opens_the_overview(checks):
     checks.expect(opened, "clicking an outline expands the minimap into the overview")
     close_overview(checks, "Escape closes the overview opened from an outline")
     kit.reset_to_workspace()
+
+
+def expansion_cancelled_midway(checks):
+    placed = frame("A")
+    rect = support.minimap_rect(support.held_snapshot("minimap-for-cancel"))
+    if not checks.expect(
+        rect is not None, "the minimap is found before the expansion is cancelled"
+    ):
+        return
+    target = (round(rect[0] + rect[2] * 0.9), round(rect[1] + rect[3] * 0.8))
+    with Held() as pointer:
+        pointer.send((support.KEY_META, 1))
+        time.sleep(support.AFTER_DELAY)
+        pointer.send(f"move:{target[0]}:{target[1]}")
+        time.sleep(0.2)
+        pointer.send(f"button:{LEFT_BUTTON}:1", f"button:{LEFT_BUTTON}:0")
+        konveyor_action("close-overview")
+        pointer.send((support.KEY_META, 0))
+    checks.expect(
+        wait_for(lambda: not kit.overview_open(), 30),
+        "the overview is closed after the expansion was cancelled",
+    )
+    kit.quiet()
+    checks.equal(frame("A"), placed, "cancelling the expansion did not move a window")
+    checks.expect(
+        support.hold_meta(support.AFTER_DELAY),
+        "the minimap shows again after the cancelled expansion",
+    )
 
 
 def other_buttons_do_not_expand(checks):
@@ -347,6 +375,7 @@ if __name__ == "__main__":
         base.setup,
         outlines_replace_the_live_windows,
         outline_click_opens_the_overview,
+        expansion_cancelled_midway,
         other_buttons_do_not_expand,
         outlines_follow_every_workspace,
         backdrop_card_during_expansion,
