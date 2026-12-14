@@ -20,28 +20,26 @@ private Q_SLOTS:
         VERIFY_INVARIANTS(fixture);
     }
 
-    void removingAWindowWhileItIsLiftedEndsTheDrag()
+    void removingAWindowMidDragEndsTheDrag_data()
     {
-        Fixture fixture;
-        const Layout::WindowId a = fixture.add(QStringLiteral("a"));
-        fixture.add(QStringLiteral("b"));
-        QVERIFY(fixture.engine().beginWindowDrag(a, fixture.frame(a).center(), Layout::WindowDragOptions {}));
-        fixture.engine().updateWindowDrag(fixture.frame(a).center() + QPointF(600, 0), Primary);
-        QCOMPARE(fixture.engine().movingWindow(), std::optional(a));
-        fixture.remove(a);
-        fixture.engine().updateWindowDrag(QPointF(900, 500), Primary);
-        QVERIFY(!fixture.engine().movingWindow().has_value());
-        VERIFY_INVARIANTS(fixture);
+        QTest::addColumn<bool>("lifted");
+        QTest::newRow("after it is lifted") << true;
+        QTest::newRow("before it detaches") << false;
     }
 
-    void removingAWindowBeforeItDetachesEndsTheDrag()
+    void removingAWindowMidDragEndsTheDrag()
     {
+        QFETCH(bool, lifted);
         Fixture fixture;
         const Layout::WindowId a = fixture.add(QStringLiteral("a"));
-        fixture.add(QStringLiteral("b"));
+        const Layout::WindowId b = fixture.add(QStringLiteral("b"));
         QVERIFY(fixture.engine().beginWindowDrag(a, fixture.frame(a).center(), Layout::WindowDragOptions {}));
+        if (lifted) {
+            fixture.engine().updateWindowDrag(fixture.frame(a).center() + QPointF(600, 0), Primary);
+            QCOMPARE(fixture.engine().movingWindow(), std::optional(a));
+        }
         fixture.remove(a);
-        fixture.engine().updateWindowDrag(fixture.engine().windowStates().constFirst().targetFrame.center() + QPointF(900, 0), Primary);
+        fixture.engine().updateWindowDrag(fixture.frame(b).center() + QPointF(900, 0), Primary);
         fixture.endDragAndSettle();
         QVERIFY(!fixture.engine().movingWindow().has_value());
         VERIFY_INVARIANTS(fixture);
