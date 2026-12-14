@@ -33,23 +33,22 @@ class TestFinishUpdate(UpdateTest):
     def finish(self):
         return self.assertSucceeded(self.harness.install("--finish-update", env={"KONVEYOR_SOURCE_DIR": str(self.harness.source)}))
 
-    def test_finishing_without_widgets_enables_the_new_plugin(self):
-        self.options("false")
+    def test_finishing_without_widgets_enables_the_new_plugin_and_keeps_the_kontrol_panel(self):
+        self.options("false", "true")
         self.finish()
         self.assertEqual(self.harness.config("kwinrc")[("Plugins",)]["konveyor_effect_1Enabled"], "true")
         self.assertNotIn("process_monitor_telemetry_1Enabled", self.harness.config("kwinrc")[("Plugins",)])
         self.assertFalse((self.state / "update-pending").exists())
-        self.assertFalse((self.harness.home / ".config" / "systemd" / "user" / "konveyor-kontrol-panel.service").exists())
-        self.assertFalse((self.harness.home / ".local" / "share" / "konveyor" / "widgets").exists())
+        self.assertTrue((self.harness.home / ".config" / "systemd" / "user" / "konveyor-kontrol-panel.service").exists())
         self.assertFalse((self.harness.home / ".local" / "bin" / "sysmon-collect").exists())
-        self.assertFalse((self.harness.home / ".local" / "share" / "plasma" / "plasmoids").exists())
+        self.assertEqual(sorted(path.name for path in (self.harness.home / ".local" / "share" / "plasma" / "plasmoids").iterdir()), ["org.devl0rd.portal.launcher"])
         self.assertEqual(self.notifications(self.harness.calls()), ["Konveyor updated"])
 
     def kontrol_panel_installed(self):
         return (self.harness.home / ".config" / "systemd" / "user" / "konveyor-kontrol-panel.service").exists()
 
     def test_an_update_keeps_both_install_choices(self):
-        for widgets, kontrol_panel in (("true", "true"), ("true", "false"), ("false", "false")):
+        for widgets, kontrol_panel in (("true", "true"), ("true", "false"), ("false", "true"), ("false", "false")):
             with self.subTest(widgets=widgets, kontrol_panel=kontrol_panel):
                 self.options(widgets, kontrol_panel)
                 before = (self.state / "install-options").read_text()
@@ -60,32 +59,30 @@ class TestFinishUpdate(UpdateTest):
                 launcher = self.harness.shortcut("plasmashell", "activate application launcher")
                 self.assertEqual(launcher, [] if kontrol_panel == "true" else ["Meta", "Alt+F1"])
 
-    def test_an_update_removes_a_kontrol_panel_an_earlier_version_installed_without_widgets(self):
-        self.options("false")
+    def test_an_update_keeps_a_kontrol_panel_installed_without_widgets(self):
+        self.options("false", "true")
         self.assertSucceeded(self.harness.run(str(self.harness.source / "widgets" / "install.sh"), "--kontrol-panel-only"))
         self.assertTrue(self.kontrol_panel_installed())
         self.harness.calls()
         self.finish()
-        self.assertFalse(self.kontrol_panel_installed())
-        self.assertFalse((self.harness.home / ".local" / "share" / "konveyor" / "widgets").exists())
-        self.assertEqual(self.harness.shortcut("plasmashell", "activate application launcher"), ["Meta", "Alt+F1"])
+        self.assertTrue(self.kontrol_panel_installed())
+        self.assertEqual(self.harness.shortcut("konveyor-kontrol-panel", "toggle"), ["Meta", "Alt+F1"])
         self.assertNotIn(["systemctl", "--user", "stop", "plasma-plasmashell.service"], self.harness.calls("systemctl"))
 
-    def test_options_recorded_before_the_kontrol_panel_choice_are_migrated_once(self):
+    def test_options_recorded_before_the_kontrol_panel_choice_are_migrated_once_to_a_kontrol_panel(self):
         for widgets in ("true", "false"):
             with self.subTest(widgets=widgets):
                 self.harness.write(self.state / "install-options", f"widgets={widgets}\nprefix={self.harness.prefix}\n")
                 result = self.finish()
-                self.assertIn(f"Recorded kontrol-panel={widgets}", result.stdout)
+                self.assertIn("Recorded kontrol-panel=true", result.stdout)
                 self.assertEqual((self.state / "install-options").read_text(),
-                                 f"widgets={widgets}\nprefix={self.harness.prefix}\nkontrol-panel={widgets}\n")
-                self.assertEqual(self.kontrol_panel_installed(), widgets == "true")
+                                 f"widgets={widgets}\nprefix={self.harness.prefix}\nkontrol-panel=true\n")
+                self.assertTrue(self.kontrol_panel_installed())
 
     def test_an_update_fails_loudly_without_readable_install_options(self):
         cases = (("missing", None, "is missing or unreadable"),
                  ("no widgets line", "kontrol-panel=false\n", "does not say whether the widgets are installed"),
-                 ("invalid value", "widgets=maybe\n", "has an invalid widgets option: maybe"),
-                 ("contradiction", "widgets=false\nkontrol-panel=true\n", "asks for the Kontrol Panel without the widgets"))
+                 ("invalid value", "widgets=maybe\n", "has an invalid widgets option: maybe"))
         for name, text, message in cases:
             with self.subTest(name):
                 options = self.state / "install-options"
@@ -134,12 +131,12 @@ class TestSystemUpdate(UpdateTest):
         self.assertEqual(self.harness.calls("cmake"), [])
 
     def test_it_rebuilds_and_finishes_in_the_running_session(self):
-        self.options("true", "false")
+        self.options("false", "true")
         self.record_widget_installer()
         self.harness.start_session()
         result = self.system_update(KONVEYOR_OWNER="tester")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.widget_installs(), ["--no-restart --no-kontrol-panel"])
+        self.assertEqual(self.widget_installs(), ["--kontrol-panel-only"])
         calls = self.harness.calls()
         builds = [call for call in calls if call[0] == "runuser" and "cmake" in call]
         self.assertEqual([call[call.index("cmake") + 1] for call in builds], ["-S", "--build"])

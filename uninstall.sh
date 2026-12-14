@@ -16,7 +16,8 @@ Usage: ./uninstall.sh [--purge] [--keep-widgets]
 Disables Konveyor in KWin, removes every installed file and uninstalls the Konveyor widgets.
 
   --purge         Also delete your config at ~/.config/konveyor
-  --keep-widgets  Leave the Konveyor widgets, the Kontrol Panel and their collector service installed
+  --keep-widgets  Leave the Konveyor widgets and their collector service installed; without the
+                  widgets the Kontrol Panel is removed with Konveyor
 EOF
 }
 

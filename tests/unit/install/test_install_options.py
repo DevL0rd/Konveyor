@@ -23,7 +23,7 @@ class TestInstallOptions(HarnessTest):
         self.assertEqual(self.harness.calls("sudo"), first)
 
     def test_install_enables_the_effect_and_the_telemetry(self):
-        result = self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
+        result = self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets", "--no-kontrol-panel"))
         self.assertEqual(self.plugins(), {"blurEnabled": "true", "konveyor_effectEnabled": "false",
                                           "konveyor_effect_1700000000Enabled": "true"})
         self.assertEqual(self.harness.stub_state("kwin")["loaded"], ["konveyor_effect_1700000000"])
@@ -45,8 +45,8 @@ class TestInstallOptions(HarnessTest):
         self.assertIn(self.harness.shortcut("konveyor-kontrol-panel", "toggle"), (None, []))
         self.assertEqual(self.harness.shortcut("org.devl0rd.portal.launcher.games.desktop", "_launch"), None)
 
-    def test_no_widgets_installs_only_the_window_manager(self):
-        self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
+    def test_no_widgets_with_no_kontrol_panel_installs_only_the_window_manager(self):
+        self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets", "--no-kontrol-panel"))
         home = self.harness.home
         self.assertNoKontrolPanel()
         self.assertFalse((home / ".local" / "share" / "konveyor" / "widgets").exists())
@@ -56,6 +56,30 @@ class TestInstallOptions(HarnessTest):
                         "routermon-collect", "logmon-collect", "monitor-overlay"):
             self.assertFalse((home / ".local" / "bin" / command).exists(), command)
         self.assertFalse((home / ".local" / "share" / "plasma" / "plasmoids").exists())
+        self.assertNotIn(["systemctl", "--user", "stop", "plasma-plasmashell.service"], self.harness.calls("systemctl"))
+
+    def test_no_widgets_installs_the_kontrol_panel_and_none_of_the_other_widgets(self):
+        self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
+        home = self.harness.home
+        units = home / ".config" / "systemd" / "user"
+        self.assertTrue((units / "konveyor-kontrol-panel.service").exists())
+        self.assertIn(f"{home}/.local/share/konveyor/widgets/portals/kontrol-panel", (units / "konveyor-kontrol-panel.service").read_text())
+        self.assertTrue((home / ".local" / "share" / "dbus-1" / "services" / "org.devl0rd.KontrolPanel.service").exists())
+        self.assertTrue((home / ".local" / "share" / "applications" / "org.devl0rd.KontrolPanel.desktop").exists())
+        self.assertTrue((home / ".local" / "share" / "konveyor" / "widgets" / "portals" / "kontrol-panel" / "Main.qml").exists())
+        self.assertTrue((home / ".local" / "share" / "konveyor" / "widgets" / "portals" / "kontrol-panel" / "lib" / "FileWatcher.qml").exists())
+        self.assertIn("portals", (units / "konveyor-widgets.service").read_text().split("ExecStart=")[1].splitlines()[0].split())
+        self.assertEqual(self.harness.stub_state("systemd")["enabled"],
+                         ["konveyor-kontrol-panel.service", "konveyor-update.service", "konveyor-widgets.service"])
+        for command in ("portal-launcher", "portal-games", "portal-packages", "portal-friends"):
+            self.assertTrue((home / ".local" / "bin" / command).is_symlink(), command)
+        for other in ("sysmon-collect", "procmon-collect", "routermon-collect", "logmon-collect", "monitor-overlay"):
+            self.assertFalse((home / ".local" / "bin" / other).exists(), other)
+        self.assertEqual(sorted(path.name for path in (home / ".local" / "share" / "plasma" / "plasmoids").iterdir()), ["org.devl0rd.portal.launcher"])
+        self.assertFalse((home / ".local" / "share" / "applications" / "org.devl0rd.portal.launcher.games.desktop").exists())
+        self.assertEqual(self.harness.shortcut("konveyor-kontrol-panel", "toggle"), ["Meta", "Alt+F1"])
+        self.assertEqual(self.harness.shortcut("plasmashell", "activate application launcher"), [])
+        self.assertEqual((home / STATE / "install-options").read_text(), f"widgets=false\nkontrol-panel=true\nprefix={self.harness.prefix}\n")
         self.assertNotIn(["systemctl", "--user", "stop", "plasma-plasmashell.service"], self.harness.calls("systemctl"))
 
     def test_no_kontrol_panel_installs_the_widgets_and_leaves_meta_on_the_application_launcher(self):
@@ -90,13 +114,12 @@ class TestInstallOptions(HarnessTest):
         self.assertEqual(self.harness.shortcut("konveyor-kontrol-panel", "toggle"), ["Meta", "Alt+F1"])
         self.assertIn("plugin=org.devl0rd.portal.launcher", applets.read_text())
 
-    def test_switching_an_install_with_only_the_kontrol_panel_to_no_widgets_removes_it_without_restarting_plasma(self):
+    def test_switching_an_install_with_only_the_kontrol_panel_to_no_kontrol_panel_removes_it_without_restarting_plasma(self):
         self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
-        self.assertSucceeded(self.harness.run(str(self.harness.source / "widgets" / "install.sh"), "--kontrol-panel-only"))
         self.assertEqual(self.harness.shortcut("konveyor-kontrol-panel", "toggle"), ["Meta", "Alt+F1"])
         self.harness.calls()
-        result = self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
-        self.assertIn("Removing the Kontrol Panel because of --no-widgets", result.stdout)
+        result = self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets", "--no-kontrol-panel"))
+        self.assertIn("Removing the Kontrol Panel because of --no-kontrol-panel", result.stdout)
         self.assertNoKontrolPanel()
         self.assertFalse((self.harness.home / ".local" / "share" / "konveyor" / "widgets").exists())
         self.assertFalse((self.harness.home / ".local" / "bin" / "portal-launcher").exists())
@@ -105,21 +128,34 @@ class TestInstallOptions(HarnessTest):
     def test_switching_to_no_widgets_removes_the_widgets_and_turns_the_telemetry_off(self):
         self.assertSucceeded(self.harness.install("--skip-deps"))
         self.assertEqual(self.plugins()["process_monitor_telemetry_1700000000Enabled"], "true")
-        self.assertEqual((self.harness.home / STATE / "install-options").read_text(),
-                         f"widgets=true\nkontrol-panel=true\nprefix={self.harness.prefix}\n")
+        self.assertEqual((self.harness.home / STATE / "install-options").read_text(), f"widgets=true\nkontrol-panel=true\nprefix={self.harness.prefix}\n")
         result = self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
         self.assertNotIn("process_monitor_telemetry_1700000000Enabled", self.plugins())
         self.assertEqual(self.harness.stub_state("kwin")["loaded"], ["konveyor_effect_1700000000"])
-        self.assertIn("Removing the Konveyor widgets and the Kontrol Panel because of --no-widgets", result.stdout)
+        self.assertIn("Removing the Konveyor widgets because of --no-widgets", result.stdout)
         home = self.harness.home
-        self.assertFalse((home / ".local" / "share" / "plasma" / "plasmoids").exists())
-        for command in ("sysmon-collect", "procmon-collect", "routermon-collect", "logmon-collect", "monitor-overlay", "linux-plasma-screen-rotate",
-                        "portal-launcher"):
+        self.assertEqual(sorted(path.name for path in (home / ".local" / "share" / "plasma" / "plasmoids").iterdir()), ["org.devl0rd.portal.launcher"])
+        for command in ("sysmon-collect", "procmon-collect", "routermon-collect", "logmon-collect", "monitor-overlay", "linux-plasma-screen-rotate"):
             self.assertFalse((home / ".local" / "bin" / command).exists(), command)
-        self.assertFalse((home / ".local" / "share" / "konveyor" / "widgets").exists())
-        self.assertNoKontrolPanel()
+        self.assertTrue((home / ".local" / "bin" / "portal-launcher").is_symlink())
+        self.assertTrue((home / ".config" / "systemd" / "user" / "konveyor-kontrol-panel.service").exists())
+        self.assertTrue((home / ".local" / "share" / "konveyor" / "widgets" / "portals" / "kontrol-panel" / "Main.qml").exists())
+        self.assertIn("portals", (home / ".config" / "systemd" / "user" / "konveyor-widgets.service").read_text().split("ExecStart=")[1].splitlines()[0].split())
+        self.assertEqual(self.harness.shortcut("konveyor-kontrol-panel", "toggle"), ["Meta", "Alt+F1"])
+        self.assertEqual(self.harness.shortcut("org.devl0rd.portal.launcher.games.desktop", "_launch"), None)
         result = self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets"))
         self.assertNotIn("Removing the Konveyor widgets", result.stdout)
+
+    def test_switching_to_no_widgets_and_no_kontrol_panel_removes_the_widgets_and_the_kontrol_panel(self):
+        self.assertSucceeded(self.harness.install("--skip-deps"))
+        result = self.assertSucceeded(self.harness.install("--skip-deps", "--no-widgets", "--no-kontrol-panel"))
+        self.assertIn("Removing the Konveyor widgets and the Kontrol Panel because of --no-widgets and --no-kontrol-panel", result.stdout)
+        home = self.harness.home
+        self.assertFalse((home / ".local" / "share" / "plasma" / "plasmoids").exists())
+        self.assertFalse((home / ".local" / "share" / "konveyor" / "widgets").exists())
+        self.assertFalse((home / ".local" / "bin" / "portal-launcher").exists())
+        self.assertNoKontrolPanel()
+        self.assertEqual((home / STATE / "install-options").read_text(), f"widgets=false\nkontrol-panel=false\nprefix={self.harness.prefix}\n")
 
     def test_no_widgets_gives_the_task_manager_back(self):
         applets = self.harness.home / ".config" / "plasma-org.kde.plasma.desktop-appletsrc"

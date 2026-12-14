@@ -72,11 +72,11 @@ That's it. The installer grabs what it needs, builds Konveyor for your exact KWi
   </tr>
   <tr>
     <td>🧩 <b>Just the tiling</b></td>
-    <td>Run <code>./install.sh --no-widgets</code> to install only the window manager: no widgets and no Kontrol Panel. On an earlier install it removes them and gives <kbd>Meta</kbd> back to Plasma's Application Launcher. Run <code>./uninstall.sh --keep-widgets</code> to remove only the window manager.</td>
+    <td>Run <code>./install.sh --no-widgets --no-kontrol-panel</code> to install only the window manager. On an earlier install it removes the widgets and the Kontrol Panel and gives <kbd>Meta</kbd> back to Plasma's Application Launcher. <code>./install.sh --no-widgets</code> alone skips the other widgets but keeps the Kontrol Panel. Run <code>./uninstall.sh --keep-widgets</code> to remove only the window manager and, without widgets, the Kontrol Panel with it.</td>
   </tr>
   <tr>
     <td>🚀 <b>No Kontrol Panel</b></td>
-    <td>Run <code>./install.sh --no-kontrol-panel</code> to keep the widgets but skip the Kontrol Panel. <kbd>Meta</kbd> and <kbd>Alt</kbd> + <kbd>F1</kbd> stay on Plasma's Application Launcher. On an earlier install it removes the Kontrol Panel, puts your old launcher back in the panel and gives it those keys again. Updates keep whichever options you installed with; run <code>./install.sh</code> without the option to get the Kontrol Panel back.</td>
+    <td>Run <code>./install.sh --no-kontrol-panel</code> to skip the Kontrol Panel, with or without <code>--no-widgets</code>. <kbd>Meta</kbd> and <kbd>Alt</kbd> + <kbd>F1</kbd> stay on Plasma's Application Launcher. On an earlier install it removes the Kontrol Panel, puts your old launcher back in the panel and gives it those keys again. Updates keep whichever options you installed with; run <code>./install.sh</code> without the option to get the Kontrol Panel back.</td>
   </tr>
   <tr>
     <td>📁 <b>Another location</b></td>
@@ -486,7 +486,7 @@ No. A single background service collects everything they show, and the dashboard
 <details>
 <summary><b>Can I keep my old application launcher?</b></summary>
 <br>
-Yes. Run <code>./install.sh --no-kontrol-panel</code> to keep the widgets without the Kontrol Panel, or <code>./install.sh --no-widgets</code> for just the window manager. Either one removes the Kontrol Panel, puts your launcher back in the panel and gives <kbd>Meta</kbd> and <kbd>Alt</kbd> + <kbd>F1</kbd> back to <b>Activate Application Launcher</b>, and later updates keep it that way. Uninstalling the widgets does the same.
+Yes. Run <code>./install.sh --no-kontrol-panel</code> (add <code>--no-widgets</code> for just the window manager). It removes the Kontrol Panel, puts your launcher back in the panel and gives <kbd>Meta</kbd> and <kbd>Alt</kbd> + <kbd>F1</kbd> back to <b>Activate Application Launcher</b>, and later updates keep it that way. Uninstalling the widgets does the same.
 </details>
 
 <details>
