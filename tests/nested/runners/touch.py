@@ -98,6 +98,10 @@ def check_workspace_swipe(problems):
     settle()
 
 
+def kde_active_effects():
+    return qdbus("org.kde.KWin", "/Effects", "org.freedesktop.DBus.Properties.Get", "org.kde.kwin.Effects", "activeEffects").split()
+
+
 def check_pinch(problems):
     report = Path(os.environ["KONVEYOR_REPORT"])
     before = capture_workspace(str(report.with_suffix(".before-pinch.png")))
