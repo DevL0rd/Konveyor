@@ -23,13 +23,6 @@ int activeRowOf(const WorkspaceStack &stack)
     return std::max(0, stack.activeIndex - 1);
 }
 
-void requireSpread(double spread)
-{
-    if (std::isnan(spread) || spread < 0.0 || spread >= 1.0) {
-        throw std::invalid_argument("the cascade spread must be at least 0 and below 1");
-    }
-}
-
 }
 
 LookRamps lookRamps(double t, double u, const ZoomLimits &limits)
@@ -88,24 +81,6 @@ QMarginsF overflow(const WorkspaceStack &stack, const CanvasView &view)
     const QRectF area = stack.workArea;
     return QMarginsF(std::max(0.0, area.left() - content.left()), std::max(0.0, area.top() - content.top()),
         std::max(0.0, content.right() - area.right()), std::max(0.0, content.bottom() - area.bottom()));
-}
-
-double cascadeDelay(QPointF centre, QPointF origin, double furthest, double spread)
-{
-    requireSpread(spread);
-    if (!(furthest > 0.0)) {
-        return 0.0;
-    }
-    const QPointF d = centre - origin;
-    return spread * std::clamp(std::hypot(d.x(), d.y()) / furthest, 0.0, 1.0);
-}
-
-double cascadeOffsetWeight(double s, double delay, double spread)
-{
-    requireSpread(spread);
-    const double clamped = std::clamp(s, 0.0, 1.0);
-    const double local = std::clamp((clamped - delay) / (1.0 - spread), 0.0, 1.0);
-    return local * local * (3.0 - 2.0 * local) - clamped;
 }
 
 }

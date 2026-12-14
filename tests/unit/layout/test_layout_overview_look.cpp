@@ -229,47 +229,6 @@ private Q_SLOTS:
         const QMarginsF margins = overflow(stack, view);
         QVERIFY(margins.left() < 1e-6 && margins.right() < 1e-6 && margins.top() < 1e-6 && margins.bottom() < 1e-6);
     }
-
-    void theNearestWindowStartsFirst()
-    {
-        QCOMPARE(cascadeDelay(QPointF(10, 10), QPointF(10, 10), 500, 0.25), 0.0);
-        QVERIFY(near(cascadeDelay(QPointF(500, 0), QPointF(0, 0), 500, 0.25), 0.25));
-        QVERIFY(near(cascadeDelay(QPointF(250, 0), QPointF(0, 0), 500, 0.4), 0.2));
-    }
-
-    void theCascadeDelayNeverExceedsTheSpread()
-    {
-        QVERIFY(near(cascadeDelay(QPointF(5000, 0), QPointF(0, 0), 500, 0.3), 0.3));
-        QCOMPARE(cascadeDelay(QPointF(5, 5), QPointF(0, 0), 0.0, 0.3), 0.0);
-    }
-
-    void aSpreadOfOneOrMoreFailsLoudly()
-    {
-        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, cascadeDelay(QPointF(), QPointF(), 1, 1.0));
-        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, cascadeOffsetWeight(0.5, 0.0, -0.1));
-    }
-
-    void theCascadeWeightIsZeroAtBothEnds()
-    {
-        for (double delay : {0.0, 0.1, 0.25}) {
-            QCOMPARE(cascadeOffsetWeight(0.0, delay, 0.25), 0.0);
-            QVERIFY(near(cascadeOffsetWeight(1.0, delay, 0.25), 0.0));
-        }
-    }
-
-    void aLaterWindowTrailsTheUniformMotion()
-    {
-        QVERIFY(cascadeOffsetWeight(0.4, 0.25, 0.25) < cascadeOffsetWeight(0.4, 0.0, 0.25));
-        QVERIFY(cascadeOffsetWeight(0.4, 0.25, 0.25) < 0.0);
-    }
-
-    void aLeadingWindowRunsAheadOfTheUniformMotion() { QVERIFY(cascadeOffsetWeight(0.3, 0.0, 0.25) > 0.0); }
-
-    void zeroSpreadMovesEveryWindowUniformlyOnlyThroughTheEase()
-    {
-        const double weight = cascadeOffsetWeight(0.5, 0.0, 0.0);
-        QVERIFY(near(weight, 0.0));
-    }
 };
 
 QTEST_APPLESS_MAIN(TestLayoutOverviewLook)

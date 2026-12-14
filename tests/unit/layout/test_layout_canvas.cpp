@@ -108,16 +108,12 @@ private Q_SLOTS:
         QVERIFY(!frame.offscreen.contains(EdgeSide::Left));
     }
 
-    void floatingWindowsComeLastAndWinTheHitTest()
+    void floatingWindowsComeLast()
     {
         const WorkspaceStack stack = makeStack();
         const CanvasFrame frame = placeCanvas(stack, canvasView(stack, alignedCamera(stack, 1), 1.0), 0, 1);
         const CanvasWindow &floating = frame.windows.last();
         QVERIFY(floating.screen.height() == 400);
-        QCOMPARE(windowAt(frame, floating.screen.center()), std::optional<WindowId>(floating.id));
-        QCOMPARE(windowAt(frame, QPointF(20, 30)), std::optional<WindowId>(201));
-        QCOMPARE(windowAt(frame, QPointF(1900, 30)), std::optional<WindowId>(202));
-        QVERIFY(!windowAt(frame, QPointF(-50, -50)).has_value());
     }
 
     void stickyWindowsPaintInTheStickyRowOnce()

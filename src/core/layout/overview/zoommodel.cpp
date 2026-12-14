@@ -65,14 +65,6 @@ std::optional<ZoomLimits> ZoomModel::limits() const
     return m_limits;
 }
 
-std::optional<SettleSpan> ZoomModel::settleSpan() const
-{
-    if (m_phase != ZoomPhase::Settling || !m_spring) {
-        return std::nullopt;
-    }
-    return SettleSpan {m_settleFrom, m_settleTo, m_settleKeyed};
-}
-
 bool ZoomModel::isActive() const
 {
     return m_phase != ZoomPhase::Rest || m_u < -ZoomEpsilon || std::abs(m_carry) > ZoomEpsilon || m_pendingLanding || animating();

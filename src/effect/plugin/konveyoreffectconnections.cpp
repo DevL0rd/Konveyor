@@ -115,6 +115,7 @@ void KonveyorEffect::connectRegistries()
     connectWindowState();
     connectOutputs();
     connectDragAndDrop();
+    connectCornerCuts();
 }
 
 void KonveyorEffect::connectWindowLifecycle()

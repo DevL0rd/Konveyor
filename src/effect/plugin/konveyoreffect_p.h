@@ -4,6 +4,7 @@
 
 #include "dbus/dbusservice.h"
 #include "decorations/accentcolor.h"
+#include "decorations/cornercut.h"
 #include "decorations/decorationlayer.h"
 #include "decorations/fullscreenshade.h"
 #include "input/gesturefilter.h"
@@ -139,6 +140,7 @@ struct KonveyorEffect::Private
     Layout::GestureRouter gestures;
     WindowApplier applier;
     DecorationLayer decorations;
+    CornerCut cornerCut;
     FullscreenShade fullscreenShade;
     DesktopSync desktops;
     ShortcutManager shortcuts;

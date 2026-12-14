@@ -15,13 +15,6 @@
 namespace Konveyor::Layout
 {
 
-struct SettleSpan
-{
-    double from = 0;
-    double to = 0;
-    bool keyed = false;
-};
-
 struct ZoomState
 {
     double u = 0;
@@ -64,7 +57,6 @@ public:
     ZoomState state() const;
     std::optional<ZoomFrame> frame(const QString &output) const;
     std::optional<ZoomLimits> limits() const;
-    std::optional<SettleSpan> settleSpan() const;
     std::vector<double> takeMagnifierTargets();
     std::optional<ReturnWorkspace> takeLanding();
     bool isActive() const;

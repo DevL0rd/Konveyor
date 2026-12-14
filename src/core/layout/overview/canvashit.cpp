@@ -78,16 +78,6 @@ std::optional<WindowId> vertical(const CanvasFrame &frame, const CanvasWindow &f
 
 }
 
-std::optional<WindowId> windowAt(const CanvasFrame &frame, QPointF global)
-{
-    for (const CanvasWindow &window : std::views::reverse(frame.windows)) {
-        if (window.visible && window.screen.contains(global)) {
-            return window.id;
-        }
-    }
-    return std::nullopt;
-}
-
 int rowAt(const WorkspaceStack &stack, const CanvasView &view, QPointF global)
 {
     const double y = toCanvas(stack, view, global).y() - stack.tileArea.top();

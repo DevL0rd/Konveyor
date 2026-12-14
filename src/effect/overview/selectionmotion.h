@@ -43,7 +43,6 @@ public:
     std::optional<double> glide() const;
     const std::optional<ShownRing> &glideFrom() const { return m_from; }
     void ringShown(const std::optional<ShownRing> &ring) { m_shown = ring; }
-    bool moving() const;
 
 private:
     struct Spring

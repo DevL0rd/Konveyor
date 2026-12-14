@@ -6,7 +6,7 @@
 #include "layout/common/metahold.h"
 #include "layout/engine/engine.h"
 
-#include <effect/effect.h>
+#include <effect/offscreeneffect.h>
 
 #include <QJsonDocument>
 
@@ -38,7 +38,7 @@ using PaintWindowResult = decltype(std::declval<KWin::Effect &>().paintWindow(st
     std::declval<const KWin::RenderViewport &>(), std::declval<KWin::EffectWindow *>(), 0, std::declval<const KWin::Region &>(),
     std::declval<KWin::WindowPaintData &>()));
 
-class KonveyorEffect : public KWin::Effect
+class KonveyorEffect : public KWin::OffscreenEffect
 {
     Q_OBJECT
 
@@ -55,6 +55,8 @@ public:
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data) override;
     PaintWindowResult paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w,
         int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
+    bool drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask,
+        const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
     bool blocksDirectScanout() const override;
 
 private:
@@ -161,6 +163,8 @@ private:
     const Layout::Engine &readEngine() const;
     void acknowledgeSettledModeChanges(const QList<Layout::WindowState> &states);
     void updateDecorations(const QList<Layout::WindowState> &states);
+    void connectCornerCuts();
+    void updateCornerCuts(const QList<Layout::WindowState> &states);
     void updateDropHint(const QList<Layout::WindowState> &states);
     void updateDraggedOpacity(const QList<Layout::WindowState> &states);
     bool isDragged(KWin::Window *window) const;

@@ -126,9 +126,4 @@ std::optional<double> SelectionMotion::glide() const
     return m_glide->value();
 }
 
-bool SelectionMotion::moving() const
-{
-    return (m_glide && m_glide->running()) || std::ranges::any_of(m_lifts, [](const Spring &spring) { return spring.running(); });
-}
-
 }

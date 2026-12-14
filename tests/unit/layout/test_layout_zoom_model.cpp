@@ -324,58 +324,6 @@ private Q_SLOTS:
         rig.evaluate(10000ms);
         QCOMPARE(rig.model.frame(Output)->camera, alignedCamera(rig.stacks.first(), 1));
     }
-
-    void aKeyedSettleReportsItsSpan()
-    {
-        ZoomSettings settings;
-        settings.animate = true;
-        Rig rig(settings);
-        QVERIFY(!rig.model.settleSpan().has_value());
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        const std::optional<SettleSpan> span = rig.model.settleSpan();
-        QVERIFY(span.has_value());
-        QVERIFY(span->keyed);
-        QCOMPARE(span->from, 0.0);
-        QVERIFY(near(span->to, rig.overviewLog()));
-        rig.evaluate(5000ms);
-        QVERIFY(!rig.model.settleSpan().has_value());
-    }
-
-    void closingBackReportsAKeyedSpanDownToTheDesktop()
-    {
-        ZoomSettings settings;
-        settings.animate = true;
-        Rig rig(settings);
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        rig.evaluate(5000ms);
-        rig.model.zoomTo(ZoomTarget::Workspace, rig.at(5000ms));
-        const std::optional<SettleSpan> span = rig.model.settleSpan();
-        QVERIFY(span.has_value());
-        QVERIFY(span->keyed);
-        QVERIFY(near(span->from, rig.overviewLog()));
-        QCOMPARE(span->to, 0.0);
-    }
-
-    void aSettleAfterAGestureIsNotKeyed()
-    {
-        ZoomSettings settings;
-        settings.animate = true;
-        Rig rig(settings);
-        rig.model.beginDirect(ZoomDevice::TouchpadPinch, rig.focus, kdeState(), rig.at(0ms));
-        rig.model.pinchTo(0.8, rig.focus, rig.at(10ms));
-        rig.evaluate(16ms);
-        rig.model.endDirect(rig.at(20ms));
-        const std::optional<SettleSpan> span = rig.model.settleSpan();
-        QVERIFY(span.has_value());
-        QVERIFY(!span->keyed);
-    }
-
-    void aSettleWithoutAnimationHasNoSpan()
-    {
-        Rig rig;
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        QVERIFY(!rig.model.settleSpan().has_value());
-    }
 };
 
 QTEST_APPLESS_MAIN(TestLayoutZoomModel)

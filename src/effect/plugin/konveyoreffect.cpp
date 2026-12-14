@@ -119,7 +119,8 @@ bool KonveyorEffect::placedBefore(KWin::Window *first, KWin::Window *second) con
 
 bool KonveyorEffect::isActive() const
 {
-    return d->animating || d->draggedOpacity || d->decorations.paintsBorders() || hasSpill() || d->overview->isActive();
+    return d->animating || d->draggedOpacity || d->decorations.paintsBorders() || !d->cornerCut.isEmpty() || hasSpill()
+        || d->overview->isActive();
 }
 
 bool KonveyorEffect::blocksDirectScanout() const
@@ -206,6 +207,7 @@ void KonveyorEffect::flush()
     d->applier.apply(states);
     acknowledgeSettledModeChanges(states);
     updateDecorations(states);
+    updateCornerCuts(states);
     updateDropHint(states);
     updateDraggedOpacity(states);
     d->fullscreenShade.update(states);

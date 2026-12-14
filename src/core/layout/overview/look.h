@@ -32,7 +32,5 @@ QPointF wallpaperPan(const WorkspaceStack &stack, const CanvasView &view);
 WallpaperShift parallaxShift(QPointF pan, QSizeF output, double amount, double ramp);
 QRectF liftedRect(const QRectF &screen, double lift);
 QMarginsF overflow(const WorkspaceStack &stack, const CanvasView &view);
-double cascadeDelay(QPointF centre, QPointF origin, double furthest, double spread);
-double cascadeOffsetWeight(double s, double delay, double spread);
 
 }

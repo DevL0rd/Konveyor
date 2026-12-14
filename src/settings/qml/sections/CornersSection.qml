@@ -29,7 +29,7 @@ ColumnLayout {
         SettingRow {
             wideControl: true
             label: "Corner roundness for every window"
-            description: "Rounds window corners, including apps that draw square corners themselves. Fullscreen windows always stay square. Windows with a KWin title bar keep the corners of their decoration; change those in the decoration's own settings."
+            description: "Rounds window corners, including apps that draw square corners themselves. Fullscreen windows always stay square."
             iconName: "draw-rectangle"
 
             CornerRadiusEditor {
@@ -40,7 +40,7 @@ ColumnLayout {
 
         SettingRow {
             label: "Cut app content to the rounded shape"
-            description: "Clips what the app draws so its corners follow the roundness above. Does not apply to windows with a KWin title bar."
+            description: "Clips what the app draws so its corners follow the roundness above."
             iconName: "transform-crop"
 
             ScopedSwitch {

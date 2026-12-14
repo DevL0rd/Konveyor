@@ -162,7 +162,7 @@ void DecorationLayer::remove(Layout::WindowId id)
 
 Config::CornerRadius DecorationLayer::radiusFor(KWin::Window *window, const std::optional<Config::CornerRadius> &fromRules)
 {
-    if (fromRules && !window->isDecorated()) {
+    if (fromRules) {
         return *fromRules;
     }
     const KWin::BorderRadius radius = window->borderRadius();

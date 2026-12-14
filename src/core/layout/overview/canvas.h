@@ -80,7 +80,6 @@ QPointF boundCamera(const WorkspaceStack &stack, const CanvasView &view, double 
 QPointF boundCameraFrom(const WorkspaceStack &stack, const CanvasView &view, double rubber, QPointF from);
 QPointF containCamera(const WorkspaceStack &stack, const CanvasView &view);
 CanvasFrame placeCanvas(const WorkspaceStack &stack, const CanvasView &view, double t, int stickyRow);
-std::optional<WindowId> windowAt(const CanvasFrame &frame, QPointF global);
 int rowAt(const WorkspaceStack &stack, const CanvasView &view, QPointF global);
 double separatorY(const WorkspaceStack &stack, int row);
 int gapAt(const WorkspaceStack &stack, const CanvasView &view, QPointF global);
