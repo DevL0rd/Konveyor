@@ -1,6 +1,7 @@
 #include "overview/overlaypainter.h"
 
 #include "config/log.h"
+#include "kwin/paintresult.h"
 
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
@@ -74,8 +75,10 @@ bool OverlayPainter::capture(const OverlayTarget &target, KWin::EffectWindow *de
     glClearColor(0, 0, 0, 0);
     glClear(GL_COLOR_BUFFER_BIT);
     KWin::WindowPaintData data;
-    const bool drawn
-        = KWin::effects->drawWindow(capture, viewport, desktop, KWin::Effect::PAINT_WINDOW_TRANSFORMED, KWin::Region::infinite(), data);
+    const bool drawn = KWinPaint::completed([&] {
+        return KWin::effects->drawWindow(
+            capture, viewport, desktop, KWin::Effect::PAINT_WINDOW_TRANSFORMED, KWin::Region::infinite(), data);
+    });
     KWin::GLFramebuffer::popFramebuffer();
     if (!drawn) {
         qCWarning(lcKonveyor) << "overview overlay could not draw the wallpaper of" << desktop->caption();

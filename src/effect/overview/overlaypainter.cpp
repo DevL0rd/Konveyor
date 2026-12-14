@@ -4,6 +4,7 @@
 #include "config/log.h"
 #include "decorations/accentcolor.h"
 #include "decorations/styledborders.h"
+#include "kwin/paintresult.h"
 
 #include <core/colorspace.h>
 #include <core/rendertarget.h>
@@ -256,7 +257,9 @@ void OverlayPainter::window(const OverlayTarget &target, KWin::EffectWindow *win
     data.setXTranslation(anchor.x() + (xScale - 1.0) * position.x());
     data.setYTranslation(anchor.y() + (yScale - 1.0) * position.y());
     data.setOpacity(window->opacity() * opacity);
-    if (!KWin::effects->drawWindow(target.renderTarget, target.viewport, window, windowMask(data.opacity()), region, data)) {
+    if (!KWinPaint::completed([&] {
+            return KWin::effects->drawWindow(target.renderTarget, target.viewport, window, windowMask(data.opacity()), region, data);
+        })) {
         qCWarning(lcKonveyor) << "overview overlay could not draw a window copy of" << window->caption();
     }
 }

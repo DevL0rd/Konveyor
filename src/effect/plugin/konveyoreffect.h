@@ -2,6 +2,7 @@
 
 #include "config/types.h"
 #include "document/apprules.h"
+#include "kwin/paintresult.h"
 #include "layout/common/desktoppeek.h"
 #include "layout/common/metahold.h"
 #include "layout/engine/engine.h"
@@ -49,14 +50,14 @@ public:
     bool isActive() const override;
     bool borderActivated(KWin::ElectricBorder border) override;
     void prePaintScreen(KWin::ScreenPrePaintData &data) override;
-    bool paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask,
+    KWinPaint::ScreenResult paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask,
         const KWin::Region &deviceRegion, KWin::LogicalOutput *screen) override;
     void postPaintScreen() override;
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data) override;
     PaintWindowResult paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w,
         int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
-    bool drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask,
-        const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
+    KWinPaint::WindowResult drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w,
+        int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
     bool blocksDirectScanout() const override;
 
 private:

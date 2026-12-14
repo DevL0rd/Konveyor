@@ -47,12 +47,13 @@ void KonveyorEffect::updateCornerCuts(const QList<Layout::WindowState> &states)
     }
 }
 
-bool KonveyorEffect::drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w,
-    int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data)
+KWinPaint::WindowResult KonveyorEffect::drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+    KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data)
 {
     d->cornerCut.hold(w);
-    return KWin::Effect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data)
-        && d->cornerCut.drawDecoration(w, {renderTarget, viewport, deviceRegion, data});
+    return KWinPaint::WindowResult(KWinPaint::completed([&] {
+        return KWin::Effect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    }) && d->cornerCut.drawDecoration(w, {renderTarget, viewport, deviceRegion, data}));
 }
 
 }

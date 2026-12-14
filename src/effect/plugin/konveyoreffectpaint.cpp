@@ -54,16 +54,16 @@ void KonveyorEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
     KWin::Effect::prePaintScreen(data);
 }
 
-bool KonveyorEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask,
+KWinPaint::ScreenResult KonveyorEffect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask,
     const KWin::Region &deviceRegion, KWin::LogicalOutput *screen)
 {
     d->overview->beginScreen(deviceRegion);
-    if (!KWin::Effect::paintScreen(renderTarget, viewport, mask, deviceRegion, screen)) {
-        return false;
+    if (!KWinPaint::completed([&] { return KWin::Effect::paintScreen(renderTarget, viewport, mask, deviceRegion, screen); })) {
+        return KWinPaint::ScreenResult(false);
     }
     CpuSpan cpu(*d->overview);
     d->overview->endScreen(renderTarget, viewport);
-    return true;
+    return KWinPaint::ScreenResult(true);
 }
 
 void KonveyorEffect::postPaintScreen()
