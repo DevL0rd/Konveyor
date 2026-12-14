@@ -2,8 +2,8 @@
 
 #include "layout/overview/zoommodel.h"
 #include "overview/overviewhit.h"
-#include "overview/overviewpointerfilter.h"
 #include "overview/overviewpart.h"
+#include "overview/overviewpointerfilter.h"
 
 #include <effect/effectwindow.h>
 

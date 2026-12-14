@@ -1,7 +1,5 @@
 #include "overview/zoomtrace.h"
 
-#include "config/log.h"
-
 #include <QJsonObject>
 
 #include <ctime>
@@ -37,9 +35,7 @@ QLatin1StringView phaseName(Layout::ZoomPhase phase)
 std::chrono::nanoseconds threadCpuTime()
 {
     timespec now {};
-    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) != 0) {
-        qCCritical(lcKonveyor) << "konveyor: the thread cpu clock is not readable, so the zoom trace's cpu_us is wrong";
-    }
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
     return std::chrono::seconds(now.tv_sec) + std::chrono::nanoseconds(now.tv_nsec);
 }
 
@@ -60,9 +56,6 @@ void ZoomTrace::setRecording(bool on)
 
 void ZoomTrace::beginFrame(const QString &view, Anim::Duration time, const Layout::ZoomState &state, bool kdeZoomActive, bool claimed)
 {
-    if (!m_recording) {
-        return;
-    }
     const std::chrono::nanoseconds start = threadCpuTime();
     closeFrame();
     m_frame = QJsonObject {
@@ -82,7 +75,7 @@ void ZoomTrace::beginFrame(const QString &view, Anim::Duration time, const Layou
 
 void ZoomTrace::paint(const TracedPaint &paint)
 {
-    if (!m_recording || !m_open) {
+    if (!m_open) {
         return;
     }
     const std::chrono::nanoseconds start = threadCpuTime();
@@ -104,7 +97,7 @@ void ZoomTrace::paint(const TracedPaint &paint)
 
 void ZoomTrace::addCpu(std::chrono::nanoseconds cpu)
 {
-    if (m_recording && m_open) {
+    if (m_open) {
         m_cpu += cpu;
     }
 }

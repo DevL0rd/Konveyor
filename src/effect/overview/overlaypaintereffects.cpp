@@ -142,7 +142,7 @@ void OverlayPainter::vignette(const OverlayTarget &target, const OverlayVignette
 void OverlayPainter::ambient(const OverlayTarget &target, const OverlayAmbient &ambient)
 {
     const double alpha = ambient.color.alphaF() * ambient.opacity;
-    if (alpha <= 0.0 || ambient.density <= 0.0 || ambient.size <= 0.0 || ambient.output.isEmpty()) {
+    if (alpha <= 0.0 || ambient.density <= 0.0 || ambient.output.isEmpty()) {
         return;
     }
     const KWin::Region scissor = Overlay::scissorFor(target, ambient.output);
