@@ -28,6 +28,7 @@ The widget lists windows with Plasma's task manager model and asks Konveyor over
 - `ModifiersHeld` and `ModifiersHeldChanged` tell it when <kbd>Meta</kbd>, and <kbd>Meta</kbd>+<kbd>Alt</kbd>, are held.
 - `Action` with a window id runs the menu's layout actions and `move-column-to-index` for dragging, without taking focus.
 - `AppRules` and `SetAppRule` read and write the app's remembered window rules.
+- `SetConfig` applies a batch of declarative settings edits to `config.kdl` and `taskbarrc`, the way `konveyor config set` does.
 
 Without Konveyor the widget behaves like a plain icon task manager for the current desktop and screen.
 

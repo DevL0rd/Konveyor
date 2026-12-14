@@ -46,6 +46,7 @@ DBusHandlers handlers()
     result.gestures = [] { return marker(QStringLiteral("gestures")); };
     result.appRules = [](const QString &json) { return marker(QStringLiteral("rules:") + json); };
     result.setAppRule = [](const QString &json) { return QStringLiteral("set:") + json; };
+    result.setConfig = [](const QString &json) { return QStringLiteral("config:") + json; };
     result.signalFrames = [] { return marker(QStringLiteral("frames")); };
     return result;
 }
@@ -119,6 +120,7 @@ private Q_SLOTS:
         QCOMPARE(text(QStringLiteral("Gestures")), QStringLiteral("{\"name\":\"gestures\"}"));
         QCOMPARE(text(QStringLiteral("AppRules"), {QStringLiteral("q")}), QStringLiteral("{\"name\":\"rules:q\"}"));
         QCOMPARE(text(QStringLiteral("SetAppRule"), {QStringLiteral("r")}), QStringLiteral("set:r"));
+        QCOMPARE(text(QStringLiteral("SetConfig"), {QStringLiteral("c")}), QStringLiteral("config:c"));
     }
 
     void reportsMultiTouchAndModifiersAndEmitsOnlyOnChange()

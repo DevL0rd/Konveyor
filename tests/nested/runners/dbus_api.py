@@ -257,6 +257,23 @@ def app_rules(checks):
     checks.expect(konveyor("AppRules", json.dumps({"id": 99999})) == "null", "AppRules of a window that does not exist")
 
 
+def set_config(checks):
+    before = config_path().read_text()
+    ok = {"config": [{"op": "setValue", "path": "layout/gaps", "args": [11]}]}
+    checks.equal(konveyor("SetConfig", json.dumps(ok)), "", "SetConfig applies a valid batch")
+    checks.expect("gaps 11" in config_path().read_text(), "SetConfig writes the value to config.kdl")
+    bad = {"config": [{"op": "setValue", "path": "layout/gaps", "args": [12]}, {"op": "explode"}]}
+    checks.expect(konveyor("SetConfig", json.dumps(bad)) != "", "SetConfig refuses an unknown operation")
+    checks.expect("gaps 12" not in config_path().read_text(), "a refused batch leaves config.kdl untouched")
+    mixed = {"config": [{"op": "setValue", "path": "layout/gaps", "args": [13]}], "taskbar": {"noSuchKey": 1}}
+    checks.expect(konveyor("SetConfig", json.dumps(mixed)) != "", "SetConfig refuses an unknown taskbar key")
+    checks.expect("gaps 13" not in config_path().read_text(), "a bad taskbar key leaves config.kdl untouched")
+    checks.equal(konveyor("SetConfig", json.dumps({"taskbar": {"showApps": True}})), "", "SetConfig takes a taskbar-only batch")
+    restore = {"config": [{"op": "setValue", "path": "layout/gaps", "args": [8]}]}
+    konveyor("SetConfig", json.dumps(restore))
+    checks.expect(before.rstrip() != "", "config.kdl exists")
+
+
 def answers():
     return subprocess.run(["qdbus6", "org.kde.Konveyor", "/Konveyor", "org.kde.Konveyor.Version"], capture_output=True).returncode == 0
 
@@ -273,7 +290,7 @@ def versioned_reinstall(checks):
 
 def main():
     Checks().run(version, queries, overview_queries, focused_window, actions, layout_changes, load_config_file, reload_invalid, multitouch, modifiers_held,
-                 taskbar_item_requests, app_rules, versioned_reinstall)
+                 taskbar_item_requests, app_rules, set_config, versioned_reinstall)
 
 
 if __name__ == "__main__":

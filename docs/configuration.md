@@ -415,3 +415,5 @@ If a config file has a mistake, Konveyor keeps running with the last good one an
 konveyor msg windows
 konveyor msg action set-column-width +10%
 ```
+
+`konveyor config set --operations <json|-> [--file <path>] [--no-dbus]` applies a batch of declarative edits to `config.kdl` and `taskbarrc` from a script, the way the Nix modules do. With Konveyor running the batch goes through it, so the settings window and the effect see the same file; `--no-dbus` writes the files directly, and `--file` selects the config to edit and needs `--no-dbus` while Konveyor runs. The JSON has a `config` array of operations (`setValue`, `setFlag`, `setToggle`, `setNode`, `setCollection`, `remove`) and a `taskbar` object of taskbar settings. A batch that fails validation leaves both files untouched. When there is no config yet, it starts from the shipped default and says so.
