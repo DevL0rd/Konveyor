@@ -1,25 +1,26 @@
 #pragma once
 
-#include "overview/overviewsystem.h"
+#include "overview/overviewpart.h"
 
 #include <QSet>
 
 namespace Konveyor
 {
 
+class CanvasRenderer;
 class VisibilityHolds;
 
-class WorkspaceTransitions final : public Transitions
+class WorkspaceTransitions final : public OverviewPart
 {
 public:
-    WorkspaceTransitions(OverviewHost &host, Renderer &renderer);
-    ~WorkspaceTransitions() override;
+    WorkspaceTransitions(OverviewHost &host, CanvasRenderer &renderer);
+    ~WorkspaceTransitions();
 
-    bool isActive() const override { return host().claim.held(ClaimOwner::Transition) || m_holding; }
-    void flushed() override;
-    void teardown(bool compositorQuitting) override;
+    bool isActive() const { return host().claim.held(ClaimOwner::Transition) || m_holding; }
+    void flushed();
+    void teardown(bool compositorQuitting);
 
-    void desktopSwitching() override;
+    void desktopSwitching();
 
 private:
     QSet<KWin::EffectWindow *> windowsToHold() const;
@@ -28,7 +29,7 @@ private:
     void claim();
     void releaseClaim();
 
-    Renderer &m_renderer;
+    CanvasRenderer &m_renderer;
     bool m_holding = false;
     bool m_reportedMissingHolds = false;
 };

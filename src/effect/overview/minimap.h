@@ -8,7 +8,7 @@
 #include "overview/minimappointerfilter.h"
 #include "overview/overlayart.h"
 #include "overview/overlaypainter.h"
-#include "overview/overviewsystem.h"
+#include "overview/overviewpart.h"
 #include "overview/textpill.h"
 #include "overview/visibilityholds.h"
 
@@ -26,24 +26,24 @@ namespace Konveyor
 
 class ZoomController;
 
-class StackMinimap final : public Minimap
+class StackMinimap final : public OverviewPart
 {
 public:
     StackMinimap(OverviewHost &host, ZoomController &zoom);
-    ~StackMinimap() override;
+    ~StackMinimap();
 
-    bool isActive() const override;
-    void configChanged(const Config::Config &config) override;
-    void outputRemoved(const QString &name) override;
-    void screenLocked(bool locked) override;
-    void teardown(bool compositorQuitting) override;
+    bool isActive() const;
+    void configChanged(const Config::Config &config);
+    void outputRemoved(const QString &name);
+    void screenLocked(bool locked);
+    void teardown(bool compositorQuitting);
 
-    void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime) override;
-    void paintOverlay(const OverlayTarget &target) override;
-    void postPaintScreen() override;
-    void setHeld(bool held) override;
-    bool canShow() const override;
-    bool holdsForCopies(KWin::EffectWindow *window) const override { return m_holds.isHeld(window); }
+    void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime);
+    void paintOverlay(const OverlayTarget &target);
+    void postPaintScreen();
+    void setHeld(bool held);
+    bool canShow() const;
+    bool holdsForCopies(KWin::EffectWindow *window) const { return m_holds.isHeld(window); }
 
 private:
     struct Copy

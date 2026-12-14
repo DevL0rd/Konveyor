@@ -58,7 +58,7 @@ bool paintsNow(KWin::EffectWindow *window)
 }
 
 StackMinimap::StackMinimap(OverviewHost &host, ZoomController &zoom)
-    : Minimap(host)
+    : OverviewPart(host)
     , m_zoom(zoom)
     , m_filter([this](const QPointF &position) { return covers(position); }, [this](const QPointF &position) { clicked(position); })
 {

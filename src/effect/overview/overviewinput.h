@@ -3,7 +3,7 @@
 #include "layout/overview/zoommodel.h"
 #include "overview/overviewhit.h"
 #include "overview/overviewpointerfilter.h"
-#include "overview/overviewsystem.h"
+#include "overview/overviewpart.h"
 
 #include <effect/effectwindow.h>
 
@@ -29,31 +29,31 @@ struct OverviewControls
     std::function<void(int, const Layout::ZoomFocus &)> zoomStep;
 };
 
-class OverviewInteraction final : public OverviewInput, private OverviewPointerSink
+class OverviewInteraction final : public OverviewPart, private OverviewPointerSink
 {
 public:
     OverviewInteraction(OverviewHost &host, const Layout::ZoomModel &zoom, OverviewControls controls);
-    ~OverviewInteraction() override;
+    ~OverviewInteraction();
 
-    void configChanged(const Config::Config &config) override;
-    void flushed() override;
-    void windowRemoved(Layout::WindowId id) override;
-    void outputRemoved(const QString &name) override;
-    void screenLocked(bool locked) override;
-    void teardown(bool compositorQuitting) override;
+    void configChanged(const Config::Config &config);
+    void flushed();
+    void windowRemoved(Layout::WindowId id);
+    void outputRemoved(const QString &name);
+    void screenLocked(bool locked);
+    void teardown(bool compositorQuitting);
 
-    void prePaintScreen() override;
-    void select(Layout::WindowId id) override;
-    std::optional<Layout::WindowId> selection() const override { return m_selected; }
-    std::optional<RowReorder> reorder() const override { return m_reorder; }
-    std::optional<OverviewHints> hints() const override { return m_hints; }
+    void prePaintScreen();
+    void select(Layout::WindowId id);
+    std::optional<Layout::WindowId> selection() const { return m_selected; }
+    std::optional<RowReorder> reorder() const { return m_reorder; }
+    std::optional<OverviewHints> hints() const { return m_hints; }
 
-    bool key(KWin::KeyboardKeyEvent *event) override;
-    bool axis(const KWin::PointerAxisEvent &event) override;
-    bool touchDown(qint32 id, const QPointF &position, qint64 timestampMs) override;
-    bool touchMotion(qint32 id, const QPointF &position, qint64 timestampMs) override;
-    bool touchUp(qint32 id, qint64 timestampMs) override;
-    void touchCancel() override;
+    bool key(KWin::KeyboardKeyEvent *event);
+    bool axis(const KWin::PointerAxisEvent &event);
+    bool touchDown(qint32 id, const QPointF &position, qint64 timestampMs);
+    bool touchMotion(qint32 id, const QPointF &position, qint64 timestampMs);
+    bool touchUp(qint32 id, qint64 timestampMs);
+    void touchCancel();
 
 private:
     enum class Mode

@@ -42,7 +42,7 @@ int activeRow(const Layout::WorkspaceStack &stack)
 }
 
 CanvasRenderer::CanvasRenderer(OverviewHost &host, const Layout::ZoomModel &zoom)
-    : Renderer(host)
+    : OverviewPart(host)
     , m_zoom(zoom)
 {
     configChanged(host.config());

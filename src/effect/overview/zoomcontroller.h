@@ -6,7 +6,7 @@
 #include "layout/overview/zoommodel.h"
 #include "overview/kdeoverviewredirect.h"
 #include "overview/magnifierbridge.h"
-#include "overview/overviewsystem.h"
+#include "overview/overviewpart.h"
 
 #include <deque>
 #include <functional>
@@ -16,27 +16,27 @@
 namespace Konveyor
 {
 
-class ZoomController final : public Magnifier, private Layout::ZoomSink
+class ZoomController final : public OverviewPart, private Layout::ZoomSink
 {
 public:
     explicit ZoomController(OverviewHost &host);
-    ~ZoomController() override;
+    ~ZoomController();
 
-    bool isActive() const override;
-    void configChanged(const Config::Config &config) override;
-    void flushed() override;
-    void outputRemoved(const QString &name) override;
-    void screenLocked(bool locked) override;
-    void teardown(bool compositorQuitting) override;
+    bool isActive() const;
+    void configChanged(const Config::Config &config);
+    void flushed();
+    void outputRemoved(const QString &name);
+    void screenLocked(bool locked);
+    void teardown(bool compositorQuitting);
 
-    void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime) override;
-    void postPaintScreen() override;
-    void requestOverview(Layout::OverviewRequest request) override;
-    bool swipeBegin(int fingers) override;
-    bool swipeUpdate(const QPointF &delta, qint64 timestampMs) override;
-    bool swipeEnd() override;
-    bool axis(const KWin::PointerAxisEvent *event) override;
-    QString setPaused(bool paused) override;
+    void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime);
+    void postPaintScreen();
+    void requestOverview(Layout::OverviewRequest request);
+    bool swipeBegin(int fingers);
+    bool swipeUpdate(const QPointF &delta, qint64 timestampMs);
+    bool swipeEnd();
+    bool axis(const KWin::PointerAxisEvent *event);
+    QString setPaused(bool paused);
 
     bool borderActivated(KWin::ElectricBorder border);
     void openOverviewOn(const Layout::ReturnWorkspace &target, std::optional<Layout::WindowId> window);

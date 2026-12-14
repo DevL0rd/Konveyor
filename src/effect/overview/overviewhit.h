@@ -3,7 +3,7 @@
 #include "layout/engine/engine.h"
 #include "layout/overview/canvas.h"
 #include "layout/overview/zoommodel.h"
-#include "overview/overviewsystem.h"
+#include "overview/overviewpart.h"
 
 #include <QHash>
 #include <QPointF>

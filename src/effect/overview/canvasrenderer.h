@@ -8,7 +8,7 @@
 #include "overview/overlayart.h"
 #include "overview/overlaypainter.h"
 #include "overview/overviewhit.h"
-#include "overview/overviewsystem.h"
+#include "overview/overviewpart.h"
 #include "overview/selectionmotion.h"
 #include "overview/visibilityholds.h"
 #include "overview/zoomtrace.h"
@@ -28,32 +28,32 @@
 namespace Konveyor
 {
 
-class CanvasRenderer final : public Renderer
+class CanvasRenderer final : public OverviewPart
 {
 public:
     CanvasRenderer(OverviewHost &host, const Layout::ZoomModel &zoom);
-    ~CanvasRenderer() override;
+    ~CanvasRenderer();
 
-    bool isActive() const override { return m_engaged; }
-    void configChanged(const Config::Config &config) override;
-    void screenLocked(bool locked) override;
-    void teardown(bool compositorQuitting) override;
-    void holdStill(bool still) override;
+    bool isActive() const { return m_engaged; }
+    void configChanged(const Config::Config &config);
+    void screenLocked(bool locked);
+    void teardown(bool compositorQuitting);
+    void holdStill(bool still);
 
-    void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime) override;
-    void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *window, KWin::WindowPrePaintData &data) override;
-    bool placeWindow(WindowPaint &paint) override;
-    void windowPainted(KWin::EffectWindow *window, const OverlayTarget &target) override;
-    void paintOverlay(const OverlayTarget &target) override;
-    void postPaintScreen() override;
-    void setSelection(std::optional<Layout::WindowId> window) override { m_selection = window; }
-    void setReorder(const std::optional<RowReorder> &reorder) override { m_reorder = reorder; }
-    void setHints(const std::optional<OverviewHints> &hints) override;
-    VisibilityHolds *holds() override { return &m_holds; }
-    QString setTrace(bool on) override;
-    QJsonDocument trace() const override;
-    bool tracing() const override { return m_trace.isRecording(); }
-    void addFrameCpu(std::chrono::nanoseconds cpu) override { m_trace.addCpu(cpu); }
+    void prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime);
+    void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *window, KWin::WindowPrePaintData &data);
+    bool placeWindow(WindowPaint &paint);
+    void windowPainted(KWin::EffectWindow *window, const OverlayTarget &target);
+    void paintOverlay(const OverlayTarget &target);
+    void postPaintScreen();
+    void setSelection(std::optional<Layout::WindowId> window) { m_selection = window; }
+    void setReorder(const std::optional<RowReorder> &reorder) { m_reorder = reorder; }
+    void setHints(const std::optional<OverviewHints> &hints);
+    VisibilityHolds *holds() { return &m_holds; }
+    QString setTrace(bool on);
+    QJsonDocument trace() const;
+    bool tracing() const { return m_trace.isRecording(); }
+    void addFrameCpu(std::chrono::nanoseconds cpu) { m_trace.addCpu(cpu); }
 
 private:
     struct Placement

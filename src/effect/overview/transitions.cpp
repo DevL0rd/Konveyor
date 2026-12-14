@@ -2,6 +2,7 @@
 
 #include "config/log.h"
 #include "kwin/windowregistry.h"
+#include "overview/canvasrenderer.h"
 #include "overview/visibilityholds.h"
 
 #include <effect/effecthandler.h>
@@ -14,8 +15,8 @@
 namespace Konveyor
 {
 
-WorkspaceTransitions::WorkspaceTransitions(OverviewHost &host, Renderer &renderer)
-    : Transitions(host)
+WorkspaceTransitions::WorkspaceTransitions(OverviewHost &host, CanvasRenderer &renderer)
+    : OverviewPart(host)
     , m_renderer(renderer)
 { }
 

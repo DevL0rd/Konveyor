@@ -18,7 +18,7 @@ constexpr double RingMarginFactor = 3;
 }
 
 OverviewInteraction::OverviewInteraction(OverviewHost &host, const Layout::ZoomModel &zoom, OverviewControls controls)
-    : OverviewInput(host)
+    : OverviewPart(host)
     , m_zoom(zoom)
     , m_controls(std::move(controls))
     , m_hits(host, zoom)

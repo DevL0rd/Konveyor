@@ -69,20 +69,9 @@ OverviewSystem::OverviewSystem(OverviewHost host)
 
 OverviewSystem::~OverviewSystem() = default;
 
-template<typename Visitor> void OverviewSystem::forEachPart(Visitor &&visit) const
-{
-    visit(*m_renderer);
-    visit(*m_input);
-    visit(*m_minimap);
-    visit(*m_transitions);
-    visit(*m_magnifier);
-}
-
 bool OverviewSystem::isActive() const
 {
-    bool active = false;
-    forEachPart([&active](const OverviewPart &part) { active = active || part.isActive(); });
-    return active;
+    return m_renderer->isActive() || m_minimap->isActive() || m_transitions->isActive() || m_magnifier->isActive();
 }
 
 bool OverviewSystem::isShown() const
@@ -98,7 +87,6 @@ void OverviewSystem::prePaintScreen(KWin::ScreenPrePaintData &data)
     m_renderer->setSelection(m_input->selection());
     m_renderer->setReorder(m_input->reorder());
     m_renderer->setHints(m_input->hints());
-    m_transitions->prePaintScreen(data, m_zoomTime);
     m_renderer->prePaintScreen(data, m_zoomTime);
     m_minimap->prePaintScreen(data, m_zoomTime);
     m_lastWindow = nullptr;
@@ -160,12 +148,17 @@ void OverviewSystem::paintOverlay(const KWin::RenderTarget &renderTarget, const 
 
 void OverviewSystem::flushed()
 {
-    forEachPart([](OverviewPart &part) { part.flushed(); });
+    m_input->flushed();
+    m_transitions->flushed();
+    m_magnifier->flushed();
 }
 
 void OverviewSystem::configChanged(const Config::Config &config)
 {
-    forEachPart([&config](OverviewPart &part) { part.configChanged(config); });
+    m_renderer->configChanged(config);
+    m_input->configChanged(config);
+    m_minimap->configChanged(config);
+    m_magnifier->configChanged(config);
     m_reduceMotion = config.animations.reduceMotion || !config.animations.enabled;
     applyHoldStill();
 }
@@ -182,27 +175,36 @@ void OverviewSystem::applyHoldStill()
     if (still == std::exchange(m_still, still)) {
         return;
     }
-    forEachPart([still](OverviewPart &part) { part.holdStill(still); });
+    m_renderer->holdStill(still);
 }
 
 void OverviewSystem::windowRemoved(Layout::WindowId id)
 {
-    forEachPart([id](OverviewPart &part) { part.windowRemoved(id); });
+    m_input->windowRemoved(id);
 }
 
 void OverviewSystem::outputRemoved(const QString &name)
 {
-    forEachPart([&name](OverviewPart &part) { part.outputRemoved(name); });
+    m_input->outputRemoved(name);
+    m_minimap->outputRemoved(name);
+    m_magnifier->outputRemoved(name);
 }
 
 void OverviewSystem::screenLocked(bool locked)
 {
-    forEachPart([locked](OverviewPart &part) { part.screenLocked(locked); });
+    m_renderer->screenLocked(locked);
+    m_input->screenLocked(locked);
+    m_minimap->screenLocked(locked);
+    m_magnifier->screenLocked(locked);
 }
 
 void OverviewSystem::teardown(bool compositorQuitting)
 {
-    forEachPart([compositorQuitting](OverviewPart &part) { part.teardown(compositorQuitting); });
+    m_renderer->teardown(compositorQuitting);
+    m_input->teardown(compositorQuitting);
+    m_minimap->teardown(compositorQuitting);
+    m_transitions->teardown(compositorQuitting);
+    m_magnifier->teardown(compositorQuitting);
 }
 
 void OverviewSystem::requestOverview(Layout::OverviewRequest request)
@@ -223,17 +225,19 @@ bool OverviewSystem::key(KWin::KeyboardKeyEvent *event)
 
 bool OverviewSystem::pinchBegin(int fingers)
 {
-    return m_magnifier->pinchBegin(fingers);
+    Q_UNUSED(fingers)
+    return false;
 }
 
 bool OverviewSystem::pinchUpdate(double scale)
 {
-    return m_magnifier->pinchUpdate(scale);
+    Q_UNUSED(scale)
+    return false;
 }
 
 bool OverviewSystem::pinchEnd()
 {
-    return m_magnifier->pinchEnd();
+    return false;
 }
 
 bool OverviewSystem::swipeBegin(int fingers)

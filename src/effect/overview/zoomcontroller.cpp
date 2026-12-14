@@ -14,7 +14,7 @@ namespace Konveyor
 {
 
 ZoomController::ZoomController(OverviewHost &host)
-    : Magnifier(host)
+    : OverviewPart(host)
     , m_clock([this] { return m_raw; })
     , m_model(m_clock, Layout::ZoomSettings {})
     , m_redirect(std::make_unique<KdeOverviewRedirect>(host.effect,
