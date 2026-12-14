@@ -10,10 +10,7 @@ class TestSettingsKeyNames : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void anEmptySequenceHasNoName()
-    {
-        QCOMPARE(bindKeyName(QKeySequence(), QStringLiteral("Super")), QString());
-    }
+    void anEmptySequenceHasNoName() { QCOMPARE(bindKeyName(QKeySequence(), QStringLiteral("Super")), QString()); }
 
     void plainKeysUseTheirXkbName()
     {

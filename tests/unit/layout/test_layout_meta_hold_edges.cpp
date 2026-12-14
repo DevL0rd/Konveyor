@@ -1,4 +1,4 @@
-#include "layout/common/metahold.h"
+#include "metaholdhelpers.h"
 
 #include <QTest>
 
@@ -6,18 +6,7 @@ using namespace std::chrono_literals;
 using Konveyor::Anim::Duration;
 using Konveyor::Layout::MetaHold;
 using Konveyor::Layout::MetaHoldStep;
-
-namespace
-{
-
-MetaHold hold(std::optional<Duration> minimap, std::optional<Duration> peek)
-{
-    MetaHold result;
-    result.setOptions({minimap, peek});
-    return result;
-}
-
-}
+using MetaHoldTest::hold;
 
 class TestLayoutMetaHoldEdges : public QObject
 {

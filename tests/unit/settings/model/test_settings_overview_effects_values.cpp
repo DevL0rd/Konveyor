@@ -132,8 +132,9 @@ void TestSettingsOverviewEffectsValues::hoverSpring()
 
 void TestSettingsOverviewEffectsValues::cascadeOriginFollowsTheSelection()
 {
-    const QVariantMap look
-        = loaded(QStringLiteral("overview-effects {\n    cascade { origin \"selection\"; }\n}\n")).value(QStringLiteral("overview-effects")).toMap();
+    const QVariantMap look = loaded(QStringLiteral("overview-effects {\n    cascade { origin \"selection\"; }\n}\n"))
+                                 .value(QStringLiteral("overview-effects"))
+                                 .toMap();
     QCOMPARE(block(look, QStringLiteral("cascade")).value(QStringLiteral("origin")).toString(), QStringLiteral("selection"));
 }
 

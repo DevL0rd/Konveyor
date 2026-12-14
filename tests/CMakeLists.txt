@@ -231,7 +231,7 @@ target_compile_options(test_shortcut_conflicts PRIVATE -Wall -Wextra)
 add_test(NAME test_shortcut_conflicts COMMAND test_shortcut_conflicts)
 set_tests_properties(test_shortcut_conflicts PROPERTIES LABELS "unit;shortcuts" ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/konveyor-test-bus")
 
-foreach(name test_cli_msg test_cli_commands)
+foreach(name test_cli_msg test_cli_commands test_cli_restore_shortcuts test_cli_running_konveyor)
     add_executable(${name} unit/cli/${name}.cpp)
     target_link_libraries(${name} PRIVATE konveyor_shortcuts Qt6::Test)
     target_compile_options(${name} PRIVATE -Wall -Wextra)

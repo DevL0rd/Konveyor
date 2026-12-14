@@ -1,4 +1,4 @@
-#include "helpers.h"
+#include "columnhelpers.h"
 
 using namespace LayoutTest;
 
@@ -15,12 +15,9 @@ Config::Config wrappedColumns(bool wrap)
     return config;
 }
 
-QList<Layout::WindowId> addColumns(Fixture &fixture, int count)
+QList<Layout::WindowId> addSettledColumns(Fixture &fixture, int count)
 {
-    QList<Layout::WindowId> ids;
-    for (int i = 0; i < count; ++i) {
-        ids.append(fixture.add(QStringLiteral("column")));
-    }
+    const QList<Layout::WindowId> ids = addColumns(fixture, count);
     fixture.advanceInSteps(1000);
     return ids;
 }
@@ -44,7 +41,7 @@ private Q_SLOTS:
     void aFileDraggedAtTheEdgeOfAWrappingRowKeepsScrollingPastTheLastColumn()
     {
         Fixture fixture(wrappedColumns(true));
-        const QList<Layout::WindowId> ids = addColumns(fixture, 4);
+        const QList<Layout::WindowId> ids = addSettledColumns(fixture, 4);
         fixture.engine().beginDataDrag();
         holdAtLeftEdge(fixture, 15);
         const QRectF early = fixture.frame(ids.first());
@@ -58,7 +55,7 @@ private Q_SLOTS:
     void aFileDraggedAtTheEdgeOfARowThatDoesNotWrapStopsAtTheFirstColumn()
     {
         Fixture fixture(wrappedColumns(false));
-        const QList<Layout::WindowId> ids = addColumns(fixture, 4);
+        const QList<Layout::WindowId> ids = addSettledColumns(fixture, 4);
         fixture.engine().beginDataDrag();
         holdAtLeftEdge(fixture, 60);
         const QRectF stopped = fixture.frame(ids.first());

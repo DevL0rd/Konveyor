@@ -1,4 +1,4 @@
-#include "helpers.h"
+#include "columnhelpers.h"
 
 using namespace LayoutTest;
 
@@ -11,15 +11,6 @@ Config::Config centeringConfig(Config::CenterFocusedColumn mode, double width)
     config.layout.centerFocusedColumn = mode;
     config.layout.defaultColumnWidth = Config::Fixed {width};
     return config;
-}
-
-QList<Layout::WindowId> addColumns(Fixture &fixture, int count)
-{
-    QList<Layout::WindowId> ids;
-    for (int i = 0; i < count; ++i) {
-        ids.append(fixture.add(QStringLiteral("column")));
-    }
-    return ids;
 }
 
 }

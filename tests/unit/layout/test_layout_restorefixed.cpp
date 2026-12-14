@@ -31,8 +31,8 @@ private Q_SLOTS:
         const std::size_t before = fixture.engine().workspaceStates().size();
         QCOMPARE(before, std::size_t(3));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("could not bring back workspace 424242")));
-        fixture.engine().addWindow(
-            500, makeWindow(QStringLiteral("app"), QStringLiteral("app")), QString(), Layout::ActivationPolicy::Focus, vanishedWorkspace(Primary));
+        fixture.engine().addWindow(500, makeWindow(QStringLiteral("app"), QStringLiteral("app")), QString(),
+            Layout::ActivationPolicy::Focus, vanishedWorkspace(Primary));
         fixture.settle();
         QVERIFY(fixture.engine().hasWindow(500));
         QCOMPARE(fixture.engine().workspaceStates().size(), std::size_t(3));

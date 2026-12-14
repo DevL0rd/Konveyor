@@ -1,4 +1,3 @@
-#include "../dbus/fakekglobalaccel.h"
 #include "fakekonveyor.h"
 
 #include <KConfig>
@@ -11,8 +10,6 @@
 
 #include <memory>
 
-using Konveyor::Test::FakeKGlobalAccel;
-using Konveyor::Test::FakeKonveyor;
 using Konveyor::Test::PrivateSession;
 using Konveyor::Test::ProgramResult;
 using Konveyor::Test::writeFile;
@@ -200,7 +197,8 @@ private Q_SLOTS:
 
     void configWithoutSetIsAnUnknownCommand()
     {
-        for (const QStringList &arguments : {QStringList {QStringLiteral("config")}, QStringList {QStringLiteral("config"), QStringLiteral("get")}}) {
+        for (const QStringList &arguments :
+            {QStringList {QStringLiteral("config")}, QStringList {QStringLiteral("config"), QStringLiteral("get")}}) {
             const ProgramResult result = konveyor(arguments);
             QCOMPARE(result.exitCode, 1);
             QCOMPARE(result.err, QStringLiteral("Error: unknown command: config\n"));
@@ -223,8 +221,8 @@ private Q_SLOTS:
         const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/not-json.json");
         for (const QByteArray &contents : {QByteArray("{broken"), QByteArray("[1, 2]"), QByteArray()}) {
             QVERIFY(writeFile(operations, contents));
-            const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
-                QStringLiteral("--operations"), operations});
+            const ProgramResult result = konveyor(
+                {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"), QStringLiteral("--operations"), operations});
             QCOMPARE(result.exitCode, 1);
             QVERIFY2(result.err.startsWith(QStringLiteral("Error: invalid operations JSON")), qPrintable(result.err));
         }
@@ -238,8 +236,8 @@ private Q_SLOTS:
         process.setProcessEnvironment(m_session->environment());
         process.setWorkingDirectory(m_session->dir(QStringLiteral("home")));
         process.start(QStringLiteral(KONVEYOR_CLI),
-            {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"), QStringLiteral("--operations"), QStringLiteral("-"),
-                QStringLiteral("--file"), config});
+            {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"), QStringLiteral("--operations"),
+                QStringLiteral("-"), QStringLiteral("--file"), config});
         QVERIFY(process.waitForStarted());
         process.write(R"({"config":[{"op":"setValue","path":"layout/gaps","args":[3]}]})");
         process.closeWriteChannel();
@@ -306,8 +304,8 @@ private Q_SLOTS:
         QVERIFY(writeFile(operations, R"({"config":[{"op":"setValue","path":"layout/gaps","args":[5]}]})"));
         QProcessEnvironment environment = m_session->environment();
         environment.insert(QStringLiteral("XDG_DATA_DIRS"), m_session->dir(QStringLiteral("cache")));
-        const QStringList arguments {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"), QStringLiteral("--operations"),
-            operations, QStringLiteral("--file"), config};
+        const QStringList arguments {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
+            QStringLiteral("--operations"), operations, QStringLiteral("--file"), config};
         const ProgramResult missing = m_session->run(QStringLiteral(KONVEYOR_CLI), arguments, environment);
         QCOMPARE(missing.exitCode, 1);
         QVERIFY2(missing.err.contains(QStringLiteral("no config at %1 and the shipped default config is not installed").arg(config)),
@@ -320,7 +318,8 @@ private Q_SLOTS:
         const ProgramResult unreadable = m_session->run(QStringLiteral(KONVEYOR_CLI), arguments, environment);
         QVERIFY(QFile::setPermissions(shipped, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
         QCOMPARE(unreadable.exitCode, 1);
-        QVERIFY2(unreadable.err.contains(QStringLiteral("cannot read the shipped default config %1").arg(shipped)), qPrintable(unreadable.err));
+        QVERIFY2(
+            unreadable.err.contains(QStringLiteral("cannot read the shipped default config %1").arg(shipped)), qPrintable(unreadable.err));
         QVERIFY(!QFile::exists(config));
     }
 
@@ -353,134 +352,8 @@ private Q_SLOTS:
         QVERIFY2(result.err.contains(QStringLiteral("the config was written but the taskbar settings were not")), qPrintable(result.err));
     }
 
-    void configSetGoesThroughARunningKonveyor()
-    {
-        FakeKonveyor running;
-        running.reply(QStringLiteral("SetConfig"), QString());
-        QVERIFY(running.start(m_session->address()));
-        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/live.json");
-        QVERIFY(writeFile(operations, R"({"config":[{"op":"setValue","path":"layout/gaps","args":[7]}]})"));
-        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--operations"), operations});
-        QCOMPARE(result.err, QString());
-        QCOMPARE(result.exitCode, 0);
-        const QList<QDBusMessage> calls = running.calls(QStringLiteral("SetConfig"));
-        QCOMPARE(calls.size(), 1);
-        QCOMPARE(calls.constFirst().arguments().constFirst().toString(), QStringLiteral(R"({"config":[{"args":[7],"op":"setValue","path":"layout/gaps"}]})"));
-    }
-
-    void configSetShowsWhatARunningKonveyorRefused()
-    {
-        FakeKonveyor running;
-        running.reply(QStringLiteral("SetConfig"), QStringLiteral("layout/gaps is out of range"));
-        QVERIFY(running.start(m_session->address()));
-        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/refused.json");
-        QVERIFY(writeFile(operations, R"({"config":[{"op":"setValue","path":"layout/gaps","args":[7]}]})"));
-        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--operations"), operations});
-        QCOMPARE(result.exitCode, 1);
-        QCOMPARE(result.err, QStringLiteral("Error: layout/gaps is out of range\n"));
-    }
-
-    void configSetReportsARunningKonveyorThatCannotBeCalled()
-    {
-        FakeKonveyor running;
-        QVERIFY(running.start(m_session->address()));
-        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/nocall.json");
-        QVERIFY(writeFile(operations, R"({"config":[{"op":"setValue","path":"layout/gaps","args":[7]}]})"));
-        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--operations"), operations});
-        QCOMPARE(result.exitCode, 1);
-        QVERIFY2(result.err.startsWith(QStringLiteral("Error: Konveyor could not apply the settings: ")), qPrintable(result.err));
-    }
-
-    void configSetRefusesAFileWhileKonveyorRuns()
-    {
-        FakeKonveyor running;
-        running.reply(QStringLiteral("SetConfig"), QString());
-        QVERIFY(running.start(m_session->address()));
-        const QString config = m_session->dir(QStringLiteral("home")) + QStringLiteral("/running.kdl");
-        QVERIFY(writeFile(config, "layout {\n    gaps 16\n}\n"));
-        const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/running.json");
-        QVERIFY(writeFile(operations, R"({"config":[{"op":"setValue","path":"layout/gaps","args":[7]}]})"));
-        const ProgramResult result = konveyor(
-            {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--operations"), operations, QStringLiteral("--file"), config});
-        QCOMPARE(result.exitCode, 1);
-        QVERIFY(result.err.contains(QStringLiteral("--file cannot be used while Konveyor is running")));
-        QVERIFY(running.calls(QStringLiteral("SetConfig")).isEmpty());
-    }
-
-    void restoreShortcutsGivesTheKeysBackAndForgetsThem()
-    {
-        FakeKGlobalAccel kglobalaccel;
-        QVERIFY(kglobalaccel.start(m_session->address()));
-        seedReleased();
-        const ProgramResult result = konveyor({QStringLiteral("restore-shortcuts")});
-        QCOMPARE(result.err, QString());
-        QCOMPARE(result.exitCode, 0);
-        QCOMPARE(result.out, QStringLiteral("Restored 1 KDE shortcuts\n"));
-        QCOMPARE(kglobalaccel.keys(QStringLiteral("kwin"), QStringLiteral("Overview")),
-            QList<QKeySequence> {QKeySequence(QStringLiteral("Meta+W"))});
-        QVERIFY(releasedGroups().isEmpty());
-    }
-
-    void restoreShortcutsWithNothingSavedDoesNothing()
-    {
-        const ProgramResult result = konveyor({QStringLiteral("restore-shortcuts")});
-        QCOMPARE(result.exitCode, 0);
-        QCOMPARE(result.out, QStringLiteral("Restored 0 KDE shortcuts\n"));
-    }
-
-    void restoreShortcutsRefusesWhileKonveyorRuns()
-    {
-        FakeKonveyor running;
-        QVERIFY(running.start(m_session->address()));
-        seedReleased();
-        const ProgramResult result = konveyor({QStringLiteral("restore-shortcuts")});
-        QCOMPARE(result.exitCode, 1);
-        QVERIFY(result.err.contains(QStringLiteral("Konveyor is still running")));
-        QVERIFY(result.out.isEmpty());
-        QCOMPARE(releasedGroups(), QStringList {QStringLiteral("kwin/Overview")});
-    }
-
-    void restoreShortcutsWithoutASessionBusHasNothingToProtect()
-    {
-        QProcessEnvironment environment = m_session->environment();
-        environment.insert(QStringLiteral("DBUS_SESSION_BUS_ADDRESS"), QStringLiteral("unix:path=/nonexistent/konveyor-test-bus"));
-        const ProgramResult result = m_session->run(QStringLiteral(KONVEYOR_CLI), {QStringLiteral("restore-shortcuts")}, environment);
-        QCOMPARE(result.exitCode, 0);
-        QCOMPARE(result.out, QStringLiteral("Restored 0 KDE shortcuts\n"));
-    }
-
-    void restoreShortcutsKeepsWhatKGlobalAccelRefused()
-    {
-        seedReleased();
-        const ProgramResult result = konveyor({QStringLiteral("restore-shortcuts")});
-        QCOMPARE(result.exitCode, 1);
-        QCOMPARE(result.out, QStringLiteral("Restored 0 KDE shortcuts\n"));
-        QVERIFY(result.err.contains(QStringLiteral("Error: could not restore 1 KDE shortcuts")));
-        QCOMPARE(releasedGroups(), QStringList {QStringLiteral("kwin/Overview")});
-    }
-
 private:
     ProgramResult konveyor(const QStringList &arguments) const { return m_session->run(QStringLiteral(KONVEYOR_CLI), arguments); }
-
-    QString stateFile() const { return m_session->dir(QStringLiteral("state")) + QStringLiteral("/konveyorstaterc"); }
-
-    void seedReleased() const
-    {
-        KConfig config(stateFile(), KConfig::SimpleConfig);
-        KConfigGroup entry = config.group(QStringLiteral("ReleasedShortcuts")).group(QStringLiteral("kwin/Overview"));
-        entry.writeEntry("Component", QStringLiteral("kwin"));
-        entry.writeEntry("Action", QStringLiteral("Overview"));
-        entry.writeEntry("ComponentFriendlyName", QStringLiteral("KWin"));
-        entry.writeEntry("ActionFriendlyName", QStringLiteral("Toggle Overview"));
-        entry.writeEntry("Keys", QStringList {QStringLiteral("Meta+W")});
-        config.syncNow();
-    }
-
-    QStringList releasedGroups() const
-    {
-        const KConfig config(stateFile(), KConfig::SimpleConfig);
-        return config.group(QStringLiteral("ReleasedShortcuts")).groupList();
-    }
 
     std::unique_ptr<PrivateSession> m_session;
 };

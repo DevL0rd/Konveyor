@@ -22,6 +22,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <ranges>
 
 namespace Konveyor::Settings
 {
@@ -194,8 +195,8 @@ QString collectionTarget(const QVariantList &existing, const QSet<QString> &kept
 
 Applied removeUnkept(ConfigDocument &document, const QVariantList &existing, const QSet<QString> &kept)
 {
-    for (auto entry = existing.crbegin(); entry != existing.crend(); ++entry) {
-        const QString path = entry->toMap().value(QStringLiteral("path")).toString();
+    for (const QVariant &entry : std::views::reverse(existing)) {
+        const QString path = entry.toMap().value(QStringLiteral("path")).toString();
         if (kept.contains(path)) {
             continue;
         }

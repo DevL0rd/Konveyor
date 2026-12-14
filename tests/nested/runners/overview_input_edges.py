@@ -7,7 +7,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import overview_kit as kit
-import seams
 from checks import Checks
 from fakepointer import Held, click, keys
 from keycodes import KEY_CODES

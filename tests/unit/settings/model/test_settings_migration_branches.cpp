@@ -63,8 +63,8 @@ private Q_SLOTS:
     void overviewCanvasKeepsADimTheUserChanged()
     {
         const QString shipped = QStringLiteral("overview {\n    backdrop-dim 0.6\n}\n");
-        for (const QString &dim : {QStringLiteral("backdrop-dim 0.3"), QStringLiteral("backdrop-dim 0.4 0.5"), QStringLiteral("backdrop-dim \"dark\""),
-                 QStringLiteral("backdrop-dim")}) {
+        for (const QString &dim : {QStringLiteral("backdrop-dim 0.3"), QStringLiteral("backdrop-dim 0.4 0.5"),
+                 QStringLiteral("backdrop-dim \"dark\""), QStringLiteral("backdrop-dim")}) {
             const QString text = QStringLiteral("overview {\n    %1\n}\n").arg(dim);
             QCOMPARE(run(QStringLiteral("overview-canvas"), text, shipped), text);
         }
@@ -89,7 +89,8 @@ private Q_SLOTS:
             QCOMPARE(*result, text);
         }
         const QString current = QStringLiteral("binds {\n    Super+Alt+1 { focus-column 1; }\n}\n");
-        for (const QString &defaults : {QString(), QStringLiteral("binds {\n    Super+Alt+1 { focus-taskbar-item 1; focus-taskbar-item 2; }\n}\n")}) {
+        for (const QString &defaults :
+            {QString(), QStringLiteral("binds {\n    Super+Alt+1 { focus-taskbar-item 1; focus-taskbar-item 2; }\n}\n")}) {
             const auto result = replaceBindAction(current, fileName, defaults, keys, action);
             QVERIFY(result);
             QCOMPARE(*result, current);
@@ -101,7 +102,8 @@ private Q_SLOTS:
 
     void replacingABindActionRefusesAConfigThatDoesNotLoad()
     {
-        const auto result = replaceBindAction(QStringLiteral("layout {\n    gaps \"wide\"\n}\n"), fileName, QString(), {}, QStringLiteral("x"));
+        const auto result
+            = replaceBindAction(QStringLiteral("layout {\n    gaps \"wide\"\n}\n"), fileName, QString(), {}, QStringLiteral("x"));
         QVERIFY(!result);
         QVERIFY(!result.error().isEmpty());
     }

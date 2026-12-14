@@ -64,9 +64,11 @@ animations { overview-zoom { spring damping-ratio=0.9 stiffness=600 epsilon=0.00
 void TestSettingsOverviewValues::minimapWorkspaceChoices()
 {
     for (const QString &choice : {QStringLiteral("current"), QStringLiteral("adjacent"), QStringLiteral("all")}) {
-        const auto loaded = Config::loadString(QStringLiteral("minimap { workspaces \"%1\"; }\n").arg(choice), QStringLiteral("config.kdl"));
+        const auto loaded
+            = Config::loadString(QStringLiteral("minimap { workspaces \"%1\"; }\n").arg(choice), QStringLiteral("config.kdl"));
         QVERIFY2(loaded, loaded ? "" : qPrintable(loaded.error().toString()));
-        QCOMPARE(globalValues(loaded->config).value(QStringLiteral("minimap")).toMap().value(QStringLiteral("workspaces")).toString(), choice);
+        QCOMPARE(
+            globalValues(loaded->config).value(QStringLiteral("minimap")).toMap().value(QStringLiteral("workspaces")).toString(), choice);
     }
 }
 

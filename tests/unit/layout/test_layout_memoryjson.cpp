@@ -64,7 +64,8 @@ private Q_SLOTS:
         QCOMPARE(parsed(R"({"native-size": [100000, 100000]})").nativeSize, std::optional<QSize>(QSize(100000, 100000)));
         QCOMPARE(parsed(R"({"column-width": {"proportion": true, "value": 10000}})").columnWidth,
             std::optional<ColumnWidth>(ColumnWidth::proportion(10000)));
-        QCOMPARE(parsed(R"({"column-width": {"proportion": false, "value": 1}})").columnWidth, std::optional<ColumnWidth>(ColumnWidth::fixed(1)));
+        QCOMPARE(parsed(R"({"column-width": {"proportion": false, "value": 1}})").columnWidth,
+            std::optional<ColumnWidth>(ColumnWidth::fixed(1)));
     }
 };
 
