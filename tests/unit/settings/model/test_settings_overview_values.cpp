@@ -14,6 +14,7 @@ private Q_SLOTS:
     void defaults();
     void customized();
     void pinchZoom();
+    void minimapWorkspaceChoices();
 };
 
 void TestSettingsOverviewValues::defaults()
@@ -58,6 +59,15 @@ animations { overview-zoom { spring damping-ratio=0.9 stiffness=600 epsilon=0.00
     QCOMPARE(zoom.value(QStringLiteral("kind")).toString(), QStringLiteral("spring"));
     QCOMPARE(zoom.value(QStringLiteral("damping-ratio")).toDouble(), 0.9);
     QCOMPARE(zoom.value(QStringLiteral("stiffness")).toDouble(), 600.0);
+}
+
+void TestSettingsOverviewValues::minimapWorkspaceChoices()
+{
+    for (const QString &choice : {QStringLiteral("current"), QStringLiteral("adjacent"), QStringLiteral("all")}) {
+        const auto loaded = Config::loadString(QStringLiteral("minimap { workspaces \"%1\"; }\n").arg(choice), QStringLiteral("config.kdl"));
+        QVERIFY2(loaded, loaded ? "" : qPrintable(loaded.error().toString()));
+        QCOMPARE(globalValues(loaded->config).value(QStringLiteral("minimap")).toMap().value(QStringLiteral("workspaces")).toString(), choice);
+    }
 }
 
 void TestSettingsOverviewValues::pinchZoom()
