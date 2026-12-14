@@ -66,6 +66,8 @@ public:
     std::size_t activeWorkspaceIndex() const { return m_activeWorkspaceIndex; }
     Workspace &activeWorkspace() { return m_workspaces[m_activeWorkspaceIndex]; }
     const Workspace &activeWorkspace() const { return m_workspaces[m_activeWorkspaceIndex]; }
+    std::size_t workspaceAbove() const;
+    std::size_t workspaceBelow() const;
     std::optional<std::size_t> indexOfWorkspace(WorkspaceId id) const;
     std::optional<std::size_t> workspaceNamed(const QString &name) const;
     std::optional<std::size_t> workspaceOfWindow(WindowId id) const;
@@ -145,8 +147,6 @@ private:
     void shiftForInsertion(std::size_t idx);
     void ownWorkspace(std::size_t idx);
     void addEmptyWorkspacesAround(std::size_t &workspaceIndex);
-    std::size_t workspaceAbove() const;
-    std::size_t workspaceBelow() const;
     bool wrapsWorkspaces() const;
     std::size_t resolveAddWorkspace(const MonitorAddTarget &target, AddTarget &workspaceTarget) const;
     double swipeDistance(const WorkspaceSwipe &gesture) const;

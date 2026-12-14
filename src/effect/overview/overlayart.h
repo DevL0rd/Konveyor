@@ -24,6 +24,7 @@ struct LabelLook
     QString shortcut;
     QColor ink;
     double k = 1;
+    bool operator==(const LabelLook &) const = default;
 };
 
 struct BadgeLook

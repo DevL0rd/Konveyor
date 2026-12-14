@@ -324,6 +324,32 @@ QList<WorkspaceState> Engine::workspaceStates() const
     return states;
 }
 
+std::optional<FocusReach> Engine::focusReach(const QString &output) const
+{
+    const auto monitor = std::ranges::find_if(d->monitors, [&output](const Monitor &each) { return each.outputName() == output; });
+    if (monitor == d->monitors.cend()) {
+        return std::nullopt;
+    }
+    const Workspace &workspace = monitor->activeWorkspace();
+    const ColumnStrip &strip = workspace.scrolling();
+    FocusReach reach;
+    reach.focused = workspace.activeWindow();
+    for (const Column &column : strip.columns()) {
+        QList<WindowId> &ids = reach.columns.emplaceBack();
+        std::ranges::transform(column.tiles, std::back_inserter(ids), &Tile::id);
+        reach.activeTiles.append(static_cast<qsizetype>(column.activeTileIndex));
+    }
+    reach.activeColumn = static_cast<qsizetype>(strip.activeColumnIndex());
+    reach.wrapsColumns = strip.wrapPeriod() > 0.0;
+    const std::size_t active = monitor->activeWorkspaceIndex();
+    const auto activeOf = [&monitor, active](std::size_t index) {
+        return index == active ? std::optional<WindowId>() : monitor->workspaces()[index].activeWindow();
+    };
+    reach.above = activeOf(monitor->workspaceAbove());
+    reach.below = activeOf(monitor->workspaceBelow());
+    return reach;
+}
+
 QList<OutputState> Engine::outputStates() const
 {
     QList<OutputState> states;

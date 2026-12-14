@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+#include "layout/overview/hints.h"
+
 using namespace LayoutTest;
 
 namespace
@@ -45,6 +47,24 @@ const Layout::StackWindow &windowOf(const Layout::WorkspaceStack &stack, Layout:
         }
     }
     Q_UNREACHABLE();
+}
+
+const QStringList ReachedActions {QStringLiteral("focus-column-left"), QStringLiteral("focus-column-right"),
+    QStringLiteral("focus-column-first"), QStringLiteral("focus-column-last"), QStringLiteral("focus-window-up"),
+    QStringLiteral("focus-window-down"), QStringLiteral("focus-window-or-workspace-up"), QStringLiteral("focus-window-or-workspace-down")};
+
+void verifyReachMatchesTheAction(Fixture &fixture, const QString &name)
+{
+    const std::optional<Layout::FocusReach> reach = fixture.engine().focusReach(Primary);
+    QVERIFY(reach.has_value());
+    const std::optional<Layout::WindowId> before = fixture.focused();
+    const std::optional<Layout::WindowId> predicted = Layout::reachedBy(name, *reach);
+    fixture.perform(name);
+    if (predicted) {
+        QCOMPARE(fixture.focused(), predicted);
+        return;
+    }
+    QVERIFY(fixture.focused() == before || !fixture.focused().has_value());
 }
 
 }
@@ -314,6 +334,50 @@ private Q_SLOTS:
         rig.fixture.engine().endWindowDrag();
         QVERIFY(!rig.stack().dragged.has_value());
         QCOMPARE(rig.fixture.state(rig.first).workspace, rows.at(target).id);
+    }
+
+    void theFocusReachPredictsWhereEachFocusActionLands_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<int>("lefts");
+        for (const QString &name : ReachedActions) {
+            for (int lefts = 0; lefts < 4; ++lefts) {
+                QTest::addRow("%s after %d left", qPrintable(name), lefts) << name << lefts;
+            }
+        }
+    }
+
+    void theFocusReachPredictsWhereEachFocusActionLands()
+    {
+        QFETCH(QString, name);
+        QFETCH(int, lefts);
+        Fixture fixture;
+        fixture.add(QStringLiteral("a"));
+        fixture.perform(QStringLiteral("move-column-to-workspace-up"));
+        fixture.add(QStringLiteral("b"));
+        addStackedPair(fixture);
+        fixture.perform(QStringLiteral("focus-window-up"));
+        fixture.add(QStringLiteral("c"));
+        for (int step = 0; step < lefts; ++step) {
+            fixture.perform(QStringLiteral("focus-column-left"));
+        }
+        verifyReachMatchesTheAction(fixture, name);
+    }
+
+    void theFocusReachCrossesToTheWorkspaceAboveFromTheTopOfAColumn()
+    {
+        Fixture fixture;
+        const Layout::WindowId above = fixture.add(QStringLiteral("a"));
+        fixture.perform(QStringLiteral("focus-workspace-down"));
+        const Layout::WindowId below = fixture.add(QStringLiteral("b"));
+        fixture.perform(QStringLiteral("focus-workspace-up"));
+        QCOMPARE(fixture.focused(), std::optional<Layout::WindowId>(above));
+        const std::optional<Layout::FocusReach> reach = fixture.engine().focusReach(Primary);
+        QVERIFY(reach.has_value());
+        QCOMPARE(reach->below, std::optional<Layout::WindowId>(below));
+        verifyReachMatchesTheAction(fixture, QStringLiteral("focus-window-or-workspace-down"));
+        QCOMPARE(fixture.focused(), std::optional<Layout::WindowId>(below));
+        QCOMPARE(fixture.engine().focusReach(QStringLiteral("nowhere")), std::nullopt);
     }
 };
 

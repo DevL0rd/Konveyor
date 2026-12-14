@@ -193,7 +193,8 @@ void StackMinimap::drawRowKeys(const OverlayTarget &target, const Map &map)
     if (opacity <= 0.0) {
         return;
     }
-    for (const RowKey &key : map.keys) {
+    const QList<RowKey> labels = map.keys + map.reach;
+    for (const RowKey &key : labels) {
         if (KWin::GLTexture *texture = m_art.label(key.look, target.viewport.scale())) {
             m_painter.texture(target, *texture, {key.rect, QRectF(0, 0, 1, 1), {}, 1, opacity});
         }

@@ -11,6 +11,7 @@
 #include <window.h>
 
 #include <algorithm>
+#include <cmath>
 #include <ranges>
 #include <utility>
 
@@ -23,6 +24,8 @@ namespace
 constexpr double kHintGap = 8;
 constexpr double kRowKeyGap = 6;
 constexpr double kRowKeyScale = 0.85;
+constexpr double kReachScale = 1.0;
+constexpr double kReachInset = 6;
 
 QRectF screensOf(const QList<Layout::WorkspaceStack> &stacks)
 {
@@ -97,8 +100,12 @@ StackMinimap::Map StackMinimap::mapOf(
         map.radius = radiusOf(*focus);
     }
     map.keys = rowKeysOf(layout);
+    map.reach = reachKeysOf(layout, home.geometry);
     map.bounds = layout.rect.united(hintRect(layout.rect));
     for (const RowKey &key : std::as_const(map.keys)) {
+        map.bounds = map.bounds.united(key.rect);
+    }
+    for (const RowKey &key : std::as_const(map.reach)) {
         map.bounds = map.bounds.united(key.rect);
     }
     return map;
@@ -107,6 +114,9 @@ StackMinimap::Map StackMinimap::mapOf(
 QList<StackMinimap::RowKey> StackMinimap::rowKeysOf(const Layout::MinimapLayout &layout) const
 {
     QList<RowKey> keys;
+    if (layout.rows.size() < 2) {
+        return keys;
+    }
     for (const Layout::MinimapRow &row : layout.rows) {
         const std::optional<QString> shortcut = Layout::workspaceShortcut(host().config().binds, row.row, row.name);
         if (!shortcut) {
@@ -116,6 +126,33 @@ QList<StackMinimap::RowKey> StackMinimap::rowKeysOf(const Layout::MinimapLayout 
         const QSizeF size = OverlayArt::labelSize(look);
         const QPointF at(layout.rect.left() - kRowKeyGap - size.width(), row.mini.center().y() - size.height() / 2);
         keys.append(RowKey {QRectF(at, size), look});
+    }
+    return keys;
+}
+
+QList<StackMinimap::RowKey> StackMinimap::reachKeysOf(const Layout::MinimapLayout &layout, const QRectF &screen) const
+{
+    QList<RowKey> keys;
+    const std::optional<Layout::FocusReach> reach = host().readEngine().focusReach(layout.output);
+    if (!reach) {
+        return keys;
+    }
+    const QHash<Layout::WindowId, QString> hints = Layout::reachHints(host().config().binds, *reach);
+    for (const Layout::MinimapWindow &window : layout.windows) {
+        const auto hint = hints.constFind(window.id);
+        if (hint == hints.constEnd() || window.output != layout.output || !window.mini.intersects(layout.rect)) {
+            continue;
+        }
+        const LabelLook look {{}, *hint, QColor(255, 255, 255, 240), kReachScale};
+        const QSizeF size = OverlayArt::labelSize(look);
+        const QRectF inside = window.mini.intersected(layout.rect).adjusted(kReachInset, kReachInset, -kReachInset, -kReachInset);
+        const bool fits = inside.width() >= size.width() && inside.height() >= size.height();
+        const QPointF centre = fits ? inside.center() : QPointF(inside.center().x(), window.mini.intersected(layout.rect).bottom());
+        QRectF rect(centre - QPointF(size.width() / 2, size.height() / 2), size);
+        rect.moveLeft(std::clamp(rect.left(), screen.left(), screen.right() - size.width()));
+        rect.moveTop(std::clamp(rect.top(), screen.top(), screen.bottom() - size.height()));
+        rect.moveTopLeft(QPointF(std::round(rect.left()), std::round(rect.top())));
+        keys.append(RowKey {rect, look});
     }
     return keys;
 }

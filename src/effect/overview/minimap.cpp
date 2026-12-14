@@ -229,7 +229,8 @@ void StackMinimap::rebuild()
 
 void StackMinimap::replace(std::optional<Map> map)
 {
-    const bool same = m_map && map && m_map->layout.rect == map->layout.rect && m_map->copies == map->copies && m_map->t == map->t;
+    const bool same = m_map && map && m_map->layout.rect == map->layout.rect && m_map->copies == map->copies && m_map->t == map->t
+        && m_map->focus == map->focus && m_map->keys == map->keys && m_map->reach == map->reach;
     if (!same) {
         QRectF dirty;
         if (m_map) {

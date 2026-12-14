@@ -267,6 +267,18 @@ struct WorkspaceStack
     bool operator==(const WorkspaceStack &) const = default;
 };
 
+struct FocusReach
+{
+    std::optional<WindowId> focused;
+    QList<QList<WindowId>> columns;
+    QList<qsizetype> activeTiles;
+    qsizetype activeColumn = 0;
+    bool wrapsColumns = false;
+    std::optional<WindowId> above;
+    std::optional<WindowId> below;
+    bool operator==(const FocusReach &) const = default;
+};
+
 struct WindowDragOptions
 {
     bool canvas = false;
@@ -353,6 +365,7 @@ public:
     QList<WorkspaceState> workspaceStates() const;
     QList<OutputViewState> outputViewStates() const;
     QList<WorkspaceStack> workspaceStacks() const;
+    std::optional<FocusReach> focusReach(const QString &output) const;
     QList<OutputState> outputStates() const;
     std::optional<WindowId> focusedWindow() const;
     std::optional<WindowId> movingWindow() const;

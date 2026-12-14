@@ -27,5 +27,8 @@ QStringList hintCodes(qsizetype count, const QString &alphabet);
 QHash<WindowId, QString> windowHints(QList<HintTarget> targets, const QString &alphabet);
 std::optional<QString> workspaceShortcut(const QList<Config::Bind> &binds, int row, const QString &name);
 bool focusesWorkspace(const Config::Action &action, int row, const QString &name);
+QString hintKeyLabel(const Config::Bind &bind);
+std::optional<WindowId> reachedBy(const QString &action, const FocusReach &reach);
+QHash<WindowId, QString> reachHints(const QList<Config::Bind> &binds, const FocusReach &reach);
 
 }

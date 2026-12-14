@@ -15,6 +15,91 @@ namespace
 
 const QString HintOrder = QStringLiteral("asdfghjklqwertyuiopzxcvbnm");
 
+const QStringList ReachActions {QStringLiteral("focus-column-left"), QStringLiteral("focus-column-right"),
+    QStringLiteral("focus-window-or-workspace-up"), QStringLiteral("focus-window-or-workspace-down"), QStringLiteral("focus-window-up"),
+    QStringLiteral("focus-window-down"), QStringLiteral("focus-column-first"), QStringLiteral("focus-column-last")};
+
+std::optional<WindowId> tileOf(const FocusReach &reach, qsizetype column, qsizetype tile)
+{
+    if (column < 0 || column >= reach.columns.size()) {
+        return std::nullopt;
+    }
+    const QList<WindowId> &tiles = reach.columns.at(column);
+    if (tile < 0 || tile >= tiles.size()) {
+        return std::nullopt;
+    }
+    return tiles.at(tile);
+}
+
+std::optional<WindowId> columnOf(const FocusReach &reach, qsizetype column)
+{
+    if (column < 0 || column >= reach.activeTiles.size()) {
+        return std::nullopt;
+    }
+    return tileOf(reach, column, reach.activeTiles.at(column));
+}
+
+std::optional<WindowId> sideOf(const FocusReach &reach, bool forward)
+{
+    const qsizetype count = reach.columns.size();
+    const qsizetype next = reach.activeColumn + (forward ? 1 : -1);
+    if (next >= 0 && next < count) {
+        return columnOf(reach, next);
+    }
+    if (!reach.wrapsColumns) {
+        return std::nullopt;
+    }
+    return columnOf(reach, forward ? 0 : count - 1);
+}
+
+std::optional<WindowId> stepOf(const FocusReach &reach, bool down)
+{
+    if (reach.activeColumn < 0 || reach.activeColumn >= reach.activeTiles.size()) {
+        return std::nullopt;
+    }
+    return tileOf(reach, reach.activeColumn, reach.activeTiles.at(reach.activeColumn) + (down ? 1 : -1));
+}
+
+std::optional<WindowId> targetOf(const QString &action, const FocusReach &reach)
+{
+    if (action == QLatin1String("focus-column-left")) {
+        return sideOf(reach, false);
+    }
+    if (action == QLatin1String("focus-column-right")) {
+        return sideOf(reach, true);
+    }
+    if (action == QLatin1String("focus-column-first")) {
+        return columnOf(reach, 0);
+    }
+    if (action == QLatin1String("focus-column-last")) {
+        return columnOf(reach, reach.columns.size() - 1);
+    }
+    if (action == QLatin1String("focus-window-up")) {
+        return stepOf(reach, false);
+    }
+    if (action == QLatin1String("focus-window-down")) {
+        return stepOf(reach, true);
+    }
+    if (action == QLatin1String("focus-window-or-workspace-up")) {
+        const std::optional<WindowId> step = stepOf(reach, false);
+        return step ? step : reach.above;
+    }
+    if (action == QLatin1String("focus-window-or-workspace-down")) {
+        const std::optional<WindowId> step = stepOf(reach, true);
+        return step ? step : reach.below;
+    }
+    throw std::invalid_argument("reachedBy got an action that has no reach: " + action.toStdString());
+}
+
+QString arrowOf(const QString &key)
+{
+    static const QHash<QString, QString> arrows {{QStringLiteral("Left"), QStringLiteral("\u2190")},
+        {QStringLiteral("Up"), QStringLiteral("\u2191")}, {QStringLiteral("Right"), QStringLiteral("\u2192")},
+        {QStringLiteral("Down"), QStringLiteral("\u2193")}};
+    const auto arrow = arrows.constFind(key);
+    return arrow == arrows.constEnd() ? key : *arrow;
+}
+
 }
 
 QString hintAlphabet(const std::function<bool(QChar)> &taken)
@@ -92,7 +177,46 @@ std::optional<QString> workspaceShortcut(const QList<Config::Bind> &binds, int r
     if (found == binds.cend()) {
         return std::nullopt;
     }
-    return Config::bindKeyLabel(*found);
+    return hintKeyLabel(*found);
+}
+
+QString hintKeyLabel(const Config::Bind &bind)
+{
+    Config::Bind shown = bind;
+    shown.keyText = arrowOf(bind.keyText);
+    return Config::bindKeyLabel(shown);
+}
+
+std::optional<WindowId> reachedBy(const QString &action, const FocusReach &reach)
+{
+    const std::optional<WindowId> target = targetOf(action, reach);
+    if (target == reach.focused) {
+        return std::nullopt;
+    }
+    return target;
+}
+
+QHash<WindowId, QString> reachHints(const QList<Config::Bind> &binds, const FocusReach &reach)
+{
+    QHash<WindowId, QString> hints;
+    for (const QString &action : ReachActions) {
+        const auto bind = std::ranges::find_if(binds, [&action](const Config::Bind &each) {
+            return each.trigger == Config::BindTrigger::Key && each.action.name == action && each.action.arguments.isEmpty();
+        });
+        if (bind == binds.cend()) {
+            continue;
+        }
+        const std::optional<WindowId> target = reachedBy(action, reach);
+        if (!target) {
+            continue;
+        }
+        const QString label = hintKeyLabel(*bind);
+        const auto held = hints.constFind(*target);
+        if (held == hints.constEnd() || label.size() < held->size()) {
+            hints.insert(*target, label);
+        }
+    }
+    return hints;
 }
 
 }

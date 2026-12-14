@@ -60,6 +60,7 @@ private:
     {
         QRectF rect;
         LabelLook look;
+        bool operator==(const RowKey &) const = default;
     };
 
     struct CardLook
@@ -79,6 +80,7 @@ private:
         QHash<QString, int> activeRows;
         QList<Copy> copies;
         QList<RowKey> keys;
+        QList<RowKey> reach;
         double t = 0;
         bool expanding = false;
         CardLook look;
@@ -130,6 +132,7 @@ private:
     void drawHint(const OverlayTarget &target, const Map &map);
     void drawRowKeys(const OverlayTarget &target, const Map &map);
     QList<RowKey> rowKeysOf(const Layout::MinimapLayout &layout) const;
+    QList<RowKey> reachKeysOf(const Layout::MinimapLayout &layout, const QRectF &screen) const;
     KWin::EffectWindow *desktopOf(const QString &output);
     QColor colorOf(const Config::Paint &paint) const;
 
