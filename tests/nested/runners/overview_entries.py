@@ -11,7 +11,7 @@ import seams
 import virtualtouchpad as touchpad
 from checks import Checks, default_config, load_config
 from fakepointer import move, touch
-from kwinsession import qdbus, wait_for
+from kwinsession import konveyor_action, qdbus, wait_for
 
 TOP_LEFT = (0, 0)
 TOP_RIGHT = (1919, 0)
@@ -108,8 +108,25 @@ def handed_back_when_off(checks):
     time.sleep(STILL)
     trace = kit.finish_recording()
     checks.expect(bool(trace) and not kit.entered(trace), f"Konveyor's overview stays closed ({len(kit.entered(trace))} of {len(trace)} frames zoomed out)")
-    kit.key_tap("Escape")
-    wait_for(lambda: "overview" not in kit.kde_effects(), 20)
+    konveyor_action("open-overview")
+    time.sleep(STILL)
+    checks.expect("overview" in kit.kde_effects(), "open-overview leaves KDE's open Overview open")
+    konveyor_action("close-overview")
+    checks.expect(wait_for(lambda: "overview" not in kit.kde_effects(), 20), "close-overview closes KDE's Overview")
+    konveyor_action("close-overview")
+    time.sleep(STILL)
+    checks.expect("overview" not in kit.kde_effects(), "close-overview leaves KDE's closed Overview closed")
+    konveyor_action("open-overview")
+    checks.expect(wait_for(lambda: "overview" in kit.kde_effects(), 20), "open-overview opens KDE's Overview")
+    kit.key_tap("Super", "W")
+    checks.expect(wait_for(lambda: "overview" not in kit.kde_effects(), 20), "Meta+W closes KDE's Overview again")
+    qdbus("org.kde.KWin", "/Effects", "org.kde.kwin.Effects.unloadEffect", "overview")
+    checks.expect(wait_for(lambda: "overview" not in loaded_effects(), 10), "KDE's Overview effect unloads")
+    kit.key_tap("Super", "W")
+    time.sleep(STILL)
+    checks.expect("overview" not in kit.kde_effects() and not kit.overview_open(), "with no Overview effect loaded and Konveyor's off Meta+W opens nothing")
+    checks.expect(qdbus("org.kde.KWin", "/Effects", "org.kde.kwin.Effects.loadEffect", "overview") == "true", "KDE's Overview effect loads again")
+    time.sleep(STILL)
     subprocess.run(["kwriteconfig6", "--file", "kwinrc", "--group", "Effect-overview", "--key", "BorderActivate", "7"], check=True)
     qdbus("org.kde.KWin", "/Effects", "org.kde.kwin.Effects.reconfigureEffect", "overview")
     time.sleep(STILL)
@@ -118,6 +135,10 @@ def handed_back_when_off(checks):
     kit.key_tap("Escape")
     wait_for(lambda: "overview" not in kit.kde_effects(), 20)
     load_config(default_config())
+
+
+def loaded_effects():
+    return qdbus("org.kde.KWin", "/Effects", "org.freedesktop.DBus.Properties.Get", "org.kde.kwin.Effects", "loadedEffects").split()
 
 
 def setup(checks):

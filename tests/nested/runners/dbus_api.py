@@ -273,6 +273,15 @@ def set_config(checks):
     checks.expect(konveyor("SetConfig", json.dumps(mixed)) != "", "SetConfig refuses an unknown taskbar key")
     checks.expect("gaps 13" not in config_path().read_text(), "a bad taskbar key leaves config.kdl untouched")
     checks.equal(konveyor("SetConfig", json.dumps({"taskbar": {"showApps": True}})), "", "SetConfig takes a taskbar-only batch")
+    for text in ("not json", "[1, 2]"):
+        checks.expect(konveyor("SetConfig", text).startswith("Invalid settings JSON"), f"SetConfig refuses {text!r} as settings JSON")
+    folder = config_path().parent
+    folder.chmod(0o555)
+    try:
+        refused = konveyor("SetConfig", json.dumps({"taskbar": {"showApps": False}}))
+    finally:
+        folder.chmod(0o755)
+    checks.expect(refused.startswith("The config was written but the taskbar settings were not"), f"SetConfig reports a taskbar settings file it cannot write ({refused!r})")
     restore = {"config": [{"op": "setValue", "path": "layout/gaps", "args": [8]}]}
     konveyor("SetConfig", json.dumps(restore))
     checks.expect(before.rstrip() != "", "config.kdl exists")
