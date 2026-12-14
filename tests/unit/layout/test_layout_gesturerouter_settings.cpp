@@ -10,6 +10,15 @@ Config::Config touchpadConfig(const std::function<void(Config::MultiTouch &)> &e
     return config;
 }
 
+void switchEverySwipeAndPinchOff(Config::MultiTouch &touch)
+{
+    touch.horizontalSwipe = Config::HorizontalSwipe::Off;
+    touch.verticalSwipe = Config::VerticalSwipe::Off;
+    touch.pinch = Config::PinchAction::Off;
+    touch.windowHorizontalSwipe = Config::WindowHorizontalSwipe::Off;
+    touch.windowVerticalSwipe = Config::WindowVerticalSwipe::Off;
+}
+
 Config::Config touchscreenConfig(const std::function<void(Config::MultiTouch &)> &edit)
 {
     Config::Config config = wideColumns();
@@ -176,13 +185,7 @@ private Q_SLOTS:
 
     void aTouchscreenTapWorksWithEverySwipeAndPinchOff()
     {
-        Rig rig(touchscreenConfig([](Config::MultiTouch &touch) {
-            touch.horizontalSwipe = Config::HorizontalSwipe::Off;
-            touch.verticalSwipe = Config::VerticalSwipe::Off;
-            touch.pinch = Config::PinchAction::Off;
-            touch.windowHorizontalSwipe = Config::WindowHorizontalSwipe::Off;
-            touch.windowVerticalSwipe = Config::WindowVerticalSwipe::Off;
-        }));
+        Rig rig(touchscreenConfig([](Config::MultiTouch &touch) { switchEverySwipeAndPinchOff(touch); }));
         for (qint32 id = 0; id < 2; ++id) {
             rig.router.touchDown(id, QPointF(100.0 + id * 40.0, 500.0), 0, Output, Layout::TouchScope::All);
         }
@@ -209,11 +212,7 @@ private Q_SLOTS:
     void aTouchscreenWithEverySwipeOffAndNoTapIgnoresTheFingers()
     {
         Rig rig(touchscreenConfig([](Config::MultiTouch &touch) {
-            touch.horizontalSwipe = Config::HorizontalSwipe::Off;
-            touch.verticalSwipe = Config::VerticalSwipe::Off;
-            touch.pinch = Config::PinchAction::Off;
-            touch.windowHorizontalSwipe = Config::WindowHorizontalSwipe::Off;
-            touch.windowVerticalSwipe = Config::WindowVerticalSwipe::Off;
+            switchEverySwipeAndPinchOff(touch);
             touch.threeFingerTap = Config::TapAction::Off;
             touch.fourFingerTap = Config::TapAction::Off;
         }));

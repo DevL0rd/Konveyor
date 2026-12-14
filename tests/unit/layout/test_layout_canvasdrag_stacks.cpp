@@ -1,18 +1,9 @@
-#include "helpers.h"
+#include "dragrow.h"
 
 using namespace LayoutTest;
 
 namespace
 {
-
-const QString Primary = QStringLiteral("DP-1");
-
-Config::Config narrowColumns()
-{
-    Config::Config config = instantConfig();
-    config.layout.defaultColumnWidth = Config::PresetSize(Config::Fixed {400});
-    return config;
-}
 
 struct Stack
 {
@@ -28,24 +19,13 @@ struct Stack
         fixture.settle();
     }
 
-    void hold(Layout::WindowId id, QPointF to)
-    {
-        QVERIFY(fixture.engine().beginWindowDrag(id, fixture.frame(id).center(), Layout::WindowDragOptions {true}));
-        fixture.engine().updateWindowDrag(to, Primary);
-        fixture.engine().setWindowDragWorkspace(fixture.state(id).workspace);
-        fixture.settle();
-    }
+    void hold(Layout::WindowId id, QPointF to) { holdWindowDrag(fixture, id, to); }
 
-    void drop(Layout::WindowId id, QPointF to)
-    {
-        hold(id, to);
-        fixture.engine().endWindowDrag();
-        fixture.settle();
-    }
+    void drop(Layout::WindowId id, QPointF to) { dropWindowDrag(fixture, id, to); }
 
-    bool sharesColumn(Layout::WindowId a, Layout::WindowId b) { return qFuzzyCompare(fixture.frame(a).left(), fixture.frame(b).left()); }
+    bool sharesColumn(Layout::WindowId a, Layout::WindowId b) { return LayoutTest::sharesColumn(fixture, a, b); }
 
-    std::optional<QRectF> dropHint() { return fixture.engine().outputStates().constFirst().dropHint; }
+    std::optional<QRectF> dropHint() { return LayoutTest::dropHint(fixture); }
 };
 
 }
