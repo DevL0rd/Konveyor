@@ -194,8 +194,8 @@ QString collectionTarget(const QVariantList &existing, const QSet<QString> &kept
 
 Applied removeUnkept(ConfigDocument &document, const QVariantList &existing, const QSet<QString> &kept)
 {
-    for (const QVariant &entry : existing) {
-        const QString path = entry.toMap().value(QStringLiteral("path")).toString();
+    for (auto entry = existing.crbegin(); entry != existing.crend(); ++entry) {
+        const QString path = entry->toMap().value(QStringLiteral("path")).toString();
         if (kept.contains(path)) {
             continue;
         }
