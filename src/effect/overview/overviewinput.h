@@ -33,7 +33,7 @@ class OverviewInteraction final : public OverviewPart, private OverviewPointerSi
 {
 public:
     OverviewInteraction(OverviewHost &host, const Layout::ZoomModel &zoom, OverviewControls controls);
-    ~OverviewInteraction();
+    ~OverviewInteraction() override;
 
     void configChanged(const Config::Config &config);
     void flushed();

@@ -20,7 +20,7 @@ class ZoomController final : public OverviewPart, private Layout::ZoomSink
 {
 public:
     explicit ZoomController(OverviewHost &host);
-    ~ZoomController();
+    ~ZoomController() override;
 
     bool isActive() const;
     void configChanged(const Config::Config &config);
