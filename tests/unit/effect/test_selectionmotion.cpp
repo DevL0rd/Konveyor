@@ -4,9 +4,9 @@
 #include <QTest>
 
 using namespace std::chrono_literals;
-using Konveyor::Anim::Duration;
 using Konveyor::SelectionMotion;
 using Konveyor::ShownRing;
+using Konveyor::Anim::Duration;
 
 namespace
 {
