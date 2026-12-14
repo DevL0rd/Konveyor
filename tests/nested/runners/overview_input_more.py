@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import overview_kit as kit
 from checks import Checks, default_config, load_config
-from fakepointer import Held, chord, click, wheel
+from fakepointer import Held, chord, click, move, wheel
 from integrity_explicit import separator_label_point
 from keycodes import KEY_CODES, MODIFIER_CODES
-from kwinsession import active_title, column_titles, konveyor_action, wait_for
+from kwinsession import CLIENTS, active_title, column_titles, konveyor_action, wait_for
 from overview_input_edges import after, at, hold_key, setup, tap_key
 
 LEFT_BUTTON = 0x110
@@ -128,6 +130,42 @@ def leave_with(checks, label, press_at, glide_to):
     home()
 
 
+def hint_letter_matching_nothing(checks):
+    kit.open_overview()
+    with Held() as pointer:
+        pointer.send((MODIFIER_CODES["Super"], 1))
+        checks.expect(wait_for(lambda: kit.status()["hints_shown"], 5), "holding Meta shows the key hints")
+        used = {code.lower() for code in kit.status()["hints"].values()}
+        letter = next(name for name in "QWERTYUIOPASDFGHJKLZXCVBNM" if name.lower() not in used)
+        pointer.send((KEY_CODES[letter], 1), (KEY_CODES[letter], 0))
+        kit.quiet()
+        checks.expect(kit.overview_open() and kit.status()["hints_shown"], f"a letter that is no hint ({letter}) leaves the hints and the overview as they were")
+        pointer.send((MODIFIER_CODES["Super"], 0))
+    checks.expect(wait_for(lambda: not kit.status()["hints_shown"], 5), "releasing Meta hides the hints")
+    kit.reset_to_workspace()
+
+
+def pointer_and_touch_over_a_panel(checks):
+    panel = subprocess.Popen(["qml6", str(CLIENTS / "top-panel.qml")], stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    try:
+        time.sleep(3)
+        kit.open_overview()
+        still = kit.snapshot("before-panel-input")
+        move(960, 20)
+        wheel(0, 15)
+        click(960, 20)
+        with Held() as pointer:
+            pointer.send("touchdown:0:960:20", "touchup:0")
+        kit.quiet()
+        checks.expect(kit.overview_open(), "hovering, scrolling, clicking and touching a panel leave the overview open")
+        checks.expect(kit.changed_fraction(still, kit.snapshot("after-panel-input"), (0, 80, 1920, 1080)) < 0.01, "and the canvas under it does not move")
+        kit.reset_to_workspace()
+    finally:
+        panel.terminate()
+        panel.wait(timeout=30)
+        kit.quiet()
+
+
 def config_off_mid_gesture(checks):
     leave_with(checks, "a window drag", lambda shown: at(kit.center(shown["A"])), lambda where: (where[0] + 90, where[1] + 50))
     leave_with(checks, "a canvas pan", lambda shown: kit.empty_point(shown), lambda where: (where[0] + 60, where[1] + 40))
@@ -143,5 +181,7 @@ if __name__ == "__main__":
         shift_plus_zooms_in,
         label_click_and_wheel_during_a_press,
         second_finger_ends_the_touch_pan,
+        hint_letter_matching_nothing,
+        pointer_and_touch_over_a_panel,
         config_off_mid_gesture,
     )
