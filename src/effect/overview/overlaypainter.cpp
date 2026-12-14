@@ -8,10 +8,8 @@
 
 #include <core/colorspace.h>
 #include <core/rendertarget.h>
-#include <core/renderviewport.h>
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
-#include <opengl/glframebuffer.h>
 #include <opengl/glshader.h>
 #include <opengl/glshadermanager.h>
 #include <opengl/gltexture.h>

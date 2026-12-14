@@ -4,7 +4,6 @@
 #include "kwin/paintresult.h"
 
 #include <compositor.h>
-#include <core/colorspace.h>
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
 #include <effect/effecthandler.h>
