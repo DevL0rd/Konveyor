@@ -2,6 +2,7 @@
 
 #include "config/log.h"
 #include "overview/canvasrenderer.h"
+#include "overview/magnifierbridge.h"
 #include "overview/minimap.h"
 #include "overview/overviewinput.h"
 #include "overview/transitions.h"
@@ -32,16 +33,6 @@ QLatin1StringView requestName(Layout::OverviewRequest request)
         return QLatin1StringView("toggle");
     }
     Q_UNREACHABLE();
-}
-
-bool hasMethodNamed(const QMetaObject *meta, const QByteArray &name)
-{
-    for (int index = 0; index < meta->methodCount(); ++index) {
-        if (meta->method(index).name() == name) {
-            return true;
-        }
-    }
-    return false;
 }
 
 bool kdeZoomUsable()

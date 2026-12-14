@@ -57,6 +57,20 @@ def for_window(title, statement):
     return f'for (const w of workspace.windowList()) {{ if (!w.deleted && w.caption == "{title}") {{ {statement} }} }}'
 
 
+def screen_spans():
+    printed = run_script('for (const o of workspace.screens) { const g = o.geometry; print("MARK|" + o.name + "|" + g.x + "|" + g.width); }')
+    result = {}
+    for line in printed:
+        name, x, width = line.split("|")
+        result[name] = (float(x), float(width))
+    return result
+
+
+def kwin_output(title):
+    printed = run_script(for_window(title, 'print("MARK|" + (w.output ? w.output.name : "none"));'))
+    return printed[0] if printed else None
+
+
 def activate(title):
     run_script(for_window(title, "workspace.activeWindow = w;"))
     return wait_for(lambda: active_title() == title)

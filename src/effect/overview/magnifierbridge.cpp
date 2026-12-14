@@ -20,7 +20,9 @@ namespace
 constexpr double StepMillisecondsPerFactor = 150.0;
 constexpr double MaximumMagnification = 100.0;
 
-bool hasSlot(const QMetaObject *meta, const QByteArray &name)
+}
+
+bool hasMethodNamed(const QMetaObject *meta, const QByteArray &name)
 {
     for (int index = 0; index < meta->methodCount(); ++index) {
         if (meta->method(index).name() == name) {
@@ -28,8 +30,6 @@ bool hasSlot(const QMetaObject *meta, const QByteArray &name)
         }
     }
     return false;
-}
-
 }
 
 bool MagnifierBridge::refresh()
@@ -40,7 +40,7 @@ bool MagnifierBridge::refresh()
         return false;
     }
     const QMetaObject *meta = m_zoom->metaObject();
-    m_usable = hasSlot(meta, "zoomTo") && meta->indexOfProperty("targetZoom") >= 0 && meta->indexOfProperty("zoomFactor") >= 0;
+    m_usable = hasMethodNamed(meta, "zoomTo") && meta->indexOfProperty("targetZoom") >= 0 && meta->indexOfProperty("zoomFactor") >= 0;
     return m_usable;
 }
 

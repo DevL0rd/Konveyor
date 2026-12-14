@@ -86,7 +86,7 @@ check_commands() {
         die "missing commands for the widgets: ${missing[*]} (run ./install.sh without --skip-deps, or install them)"
     fi
     python3 -c "import pynvml" >/dev/null 2>&1 || say "Note: install python-nvidia-ml-py for NVIDIA GPU stats in System and Process Monitor"
-    id -nG | grep -qwE 'systemd-journal|wheel|adm' \
+    grep -qwE 'systemd-journal|wheel|adm' <<<"$(id -nG)" \
         || say "Note: add yourself to systemd-journal to see every log in System Log: sudo usermod -aG systemd-journal $USER"
 }
 

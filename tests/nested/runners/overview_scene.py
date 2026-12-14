@@ -51,14 +51,14 @@ def desktop_outputs():
     return run_script('for (const w of workspace.stackingOrder) { if (w.desktopWindow) { print("MARK|" + w.output.name); } }')
 
 
-def start_wallpapers(checks):
+def start_wallpapers(checks, client="wallpaper-client.qml", label="wallpaper"):
     screens = kit.outputs()
     log = open(os.environ["KONVEYOR_KWIN_LOG"], "a")
     processes = []
     for name, (x, y, width, height) in screens.items():
         move(x + width / 2, y + height / 2)
-        processes.append(popen(["qml6", str(CLIENTS / "wallpaper-client.qml")], stdout=log, stderr=subprocess.STDOUT))
-        checks.expect(wait_for(lambda: name in desktop_outputs(), 60), f"the wallpaper of {name} opens on {name}")
+        processes.append(popen(["qml6", str(CLIENTS / client)], stdout=log, stderr=subprocess.STDOUT))
+        checks.expect(wait_for(lambda: name in desktop_outputs(), 60), f"the {label} of {name} opens on {name}")
     move(*kit.CENTER)
     checks.expect(wait_for(lambda: wallpaper_visible(screens), 60), "a wallpaper is drawn on every output")
     return processes

@@ -73,15 +73,12 @@ private Q_SLOTS:
                         {QStringLiteral("enabled"), false},
                     },
                     QJsonObject {{QStringLiteral("op"), QStringLiteral("setNode")},
-                        {QStringLiteral("path"), QStringLiteral("border-style \"Nix-Style\"#0")},
-                        {QStringLiteral("node"), style}},
-                    QJsonObject {{QStringLiteral("op"), QStringLiteral("setCollection")},
-                        {QStringLiteral("parent"), QStringLiteral("")},
-                        {QStringLiteral("name"), QStringLiteral("window-rule")},
-                        {QStringLiteral("key"), QStringLiteral("index")},
+                        {QStringLiteral("path"), QStringLiteral("border-style \"Nix-Style\"#0")}, {QStringLiteral("node"), style}},
+                    QJsonObject {{QStringLiteral("op"), QStringLiteral("setCollection")}, {QStringLiteral("parent"), QStringLiteral("")},
+                        {QStringLiteral("name"), QStringLiteral("window-rule")}, {QStringLiteral("key"), QStringLiteral("index")},
                         {QStringLiteral("nodes"), QJsonArray {rule}}},
-                    QJsonObject {{QStringLiteral("op"), QStringLiteral("remove")},
-                        {QStringLiteral("path"), QStringLiteral("hide-desktop-widgets")}},
+                    QJsonObject {
+                        {QStringLiteral("op"), QStringLiteral("remove")}, {QStringLiteral("path"), QStringLiteral("hide-desktop-widgets")}},
                 }},
         };
 
@@ -100,8 +97,7 @@ private Q_SLOTS:
 
     void rejectsUnknownOperations()
     {
-        const QJsonObject batch {{QStringLiteral("config"),
-            QJsonArray {QJsonObject {{QStringLiteral("op"), QStringLiteral("explode")}}}}};
+        const QJsonObject batch {{QStringLiteral("config"), QJsonArray {QJsonObject {{QStringLiteral("op"), QStringLiteral("explode")}}}}};
         const auto edited = Konveyor::Settings::applyConfigOperations(QStringLiteral("layout {\n}\n"), batch);
         QVERIFY(!edited);
         QVERIFY(edited.error().contains(QStringLiteral("unknown config operation")));
@@ -125,7 +121,8 @@ private Q_SLOTS:
     void setFlagNeedsAnExplicitEnabled()
     {
         const QJsonObject batch {{QStringLiteral("config"),
-            QJsonArray {QJsonObject {{QStringLiteral("op"), QStringLiteral("setFlag")}, {QStringLiteral("path"), QStringLiteral("disable-minimize")}}}}};
+            QJsonArray {QJsonObject {
+                {QStringLiteral("op"), QStringLiteral("setFlag")}, {QStringLiteral("path"), QStringLiteral("disable-minimize")}}}}};
         const auto edited = Konveyor::Settings::applyConfigOperations(QStringLiteral("disable-minimize\n"), batch);
         QVERIFY(!edited);
         QVERIFY(edited.error().contains(QStringLiteral("enabled")));
@@ -134,8 +131,8 @@ private Q_SLOTS:
     void anIntegralValueOnAFloatLeafStillLoads()
     {
         const QJsonObject batch {{QStringLiteral("config"),
-            QJsonArray {QJsonObject {{QStringLiteral("op"), QStringLiteral("setValue")}, {QStringLiteral("path"), QStringLiteral("zoom/touchpad-speed")},
-                {QStringLiteral("args"), QJsonArray {1}}}}}};
+            QJsonArray {QJsonObject {{QStringLiteral("op"), QStringLiteral("setValue")},
+                {QStringLiteral("path"), QStringLiteral("zoom/touchpad-speed")}, {QStringLiteral("args"), QJsonArray {1}}}}}};
         const auto edited = Konveyor::Settings::applyConfigOperations(QStringLiteral("zoom {\n    magnifier true\n}\n"), batch);
         QVERIFY2(edited, qPrintable(edited ? QString() : edited.error()));
         QVERIFY(edited->contains(QStringLiteral("touchpad-speed 1")));
@@ -146,7 +143,8 @@ private Q_SLOTS:
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
-        const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/konveyor/taskbarrc");
+        const QString path
+            = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/konveyor/taskbarrc");
 
         auto config = KSharedConfig::openConfig(path, KConfig::SimpleConfig);
         KConfigGroup(config, QStringLiteral("General")).writeEntry(QStringLiteral("showTooltips"), false);

@@ -254,11 +254,8 @@ void TestConfigOverview::focusRingTransition()
 
 void TestConfigOverview::shippedConfigCarriesTheOverviewKeys()
 {
-    QFile file(QStringLiteral(KONVEYOR_SOURCE_DIR "/data/default-config.kdl"));
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    const auto loaded = loadString(QString::fromUtf8(file.readAll()), QStringLiteral("default-config.kdl"));
-    QVERIFY2(loaded.has_value(), qPrintable(loaded ? QString() : loaded.error().toString()));
-    const Config &config = loaded->config;
+    const auto loaded = mustLoadShippedDefault();
+    const Config &config = loaded.config;
     QCOMPARE(config.overview, Overview {});
     QCOMPARE(config.minimap, Minimap {});
     QCOMPARE(config.zoom, Zoom {});

@@ -64,6 +64,82 @@ std::expected<QString, QString> readConfigToEdit(const QString &path, QTextStrea
     return *text;
 }
 
+std::expected<QJsonObject, QString> readBatch(const QString &source)
+{
+    const auto raw = readOperations(source);
+    if (!raw) {
+        return std::unexpected(raw.error());
+    }
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(raw->toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        return std::unexpected(QStringLiteral("invalid operations JSON: %1").arg(parseError.errorString()));
+    }
+    QJsonObject batch = document.object();
+    if (const auto valid = Settings::validateTaskbarOperations(batch); !valid) {
+        return std::unexpected(valid.error());
+    }
+    return batch;
+}
+
+std::expected<void, QString> applyThroughKonveyor(const QJsonObject &batch)
+{
+    QDBusInterface interface(Ipc::dbusService, Ipc::dbusPath, Ipc::dbusInterface, QDBusConnection::sessionBus());
+    const QDBusReply<QString> reply
+        = interface.call(QStringLiteral("SetConfig"), QString::fromUtf8(QJsonDocument(batch).toJson(QJsonDocument::Compact)));
+    if (!reply.isValid()) {
+        return std::unexpected(QStringLiteral("Konveyor could not apply the settings: %1").arg(reply.error().message()));
+    }
+    if (!reply.value().isEmpty()) {
+        return std::unexpected(reply.value());
+    }
+    return {};
+}
+
+std::expected<void, QString> editConfigFile(const QString &path, const QJsonObject &batch, QTextStream &err)
+{
+    const auto text = readConfigToEdit(path, err);
+    if (!text) {
+        return std::unexpected(text.error());
+    }
+    const auto edited = Settings::applyConfigOperations(*text, batch);
+    if (!edited) {
+        return std::unexpected(edited.error());
+    }
+    if (const auto loaded = Config::loadString(*edited, path); !loaded) {
+        return std::unexpected(QStringLiteral("the edited config is invalid: %1").arg(loaded.error().toString()));
+    }
+    return Settings::writeConfigText(path, *edited);
+}
+
+std::expected<void, QString> applyToFiles(const QString &path, const QJsonObject &batch, QTextStream &err)
+{
+    if (!batch.value(QStringLiteral("config")).toArray().isEmpty()) {
+        if (const auto edited = editConfigFile(path, batch, err); !edited) {
+            return edited;
+        }
+    }
+    if (const auto written = Settings::applyTaskbarOperations(batch); !written) {
+        return std::unexpected(QStringLiteral("the config was written but the taskbar settings were not: %1").arg(written.error()));
+    }
+    return {};
+}
+
+bool konveyorIsRunning()
+{
+    const QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
+    return bus && bus->isServiceRegistered(Ipc::dbusService);
+}
+
+int report(const std::expected<void, QString> &result, QTextStream &err)
+{
+    if (result) {
+        return 0;
+    }
+    err << QStringLiteral("Error: %1\n").arg(result.error());
+    return 1;
+}
+
 }
 
 int runConfigSet(const QStringList &arguments, QTextStream &out, QTextStream &err)
@@ -86,71 +162,19 @@ int runConfigSet(const QStringList &arguments, QTextStream &out, QTextStream &er
         err << QStringLiteral("Error: --operations is required\n");
         return 1;
     }
-
-    const auto raw = readOperations(parser.value(operationsOption));
-    if (!raw) {
-        err << QStringLiteral("Error: %1\n").arg(raw.error());
-        return 1;
+    const auto batch = readBatch(parser.value(operationsOption));
+    if (!batch) {
+        return report(std::unexpected(batch.error()), err);
     }
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(raw->toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        err << QStringLiteral("Error: invalid operations JSON: %1\n").arg(parseError.errorString());
-        return 1;
-    }
-    const QJsonObject batch = document.object();
-
-    if (const auto valid = Settings::validateTaskbarOperations(batch); !valid) {
-        err << QStringLiteral("Error: %1\n").arg(valid.error());
-        return 1;
-    }
-
-    const QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
-    if (!parser.isSet(noDbusOption) && bus && bus->isServiceRegistered(Ipc::dbusService)) {
+    if (!parser.isSet(noDbusOption) && konveyorIsRunning()) {
         if (parser.isSet(fileOption)) {
             err << QStringLiteral("Error: --file cannot be used while Konveyor is running; add --no-dbus to write the file directly\n");
             return 1;
         }
-        QDBusInterface interface(Ipc::dbusService, Ipc::dbusPath, Ipc::dbusInterface, QDBusConnection::sessionBus());
-        const QDBusReply<QString> reply = interface.call(QStringLiteral("SetConfig"), QString::fromUtf8(QJsonDocument(batch).toJson(QJsonDocument::Compact)));
-        if (!reply.isValid()) {
-            err << QStringLiteral("Error: Konveyor could not apply the settings: %1\n").arg(reply.error().message());
-            return 1;
-        }
-        if (!reply.value().isEmpty()) {
-            err << QStringLiteral("Error: %1\n").arg(reply.value());
-            return 1;
-        }
-        return 0;
+        return report(applyThroughKonveyor(*batch), err);
     }
-
     const QString path = parser.isSet(fileOption) ? parser.value(fileOption) : Config::configPath();
-    if (!batch.value(QStringLiteral("config")).toArray().isEmpty()) {
-        const auto text = readConfigToEdit(path, err);
-        if (!text) {
-            err << QStringLiteral("Error: %1\n").arg(text.error());
-            return 1;
-        }
-        auto edited = Settings::applyConfigOperations(*text, batch);
-        if (!edited) {
-            err << QStringLiteral("Error: %1\n").arg(edited.error());
-            return 1;
-        }
-        if (const auto loaded = Config::loadString(*edited, path); !loaded) {
-            err << QStringLiteral("Error: the edited config is invalid: %1\n").arg(loaded.error().toString());
-            return 1;
-        }
-        if (const auto written = Settings::writeConfigText(path, *edited); !written) {
-            err << QStringLiteral("Error: %1\n").arg(written.error());
-            return 1;
-        }
-    }
-
-    if (const auto written = Settings::applyTaskbarOperations(batch); !written) {
-        err << QStringLiteral("Error: the config was written but the taskbar settings were not: %1\n").arg(written.error());
-        return 1;
-    }
-    return 0;
+    return report(applyToFiles(path, *batch, err), err);
 }
 
 }

@@ -10,15 +10,6 @@ namespace Konveyor::Config
 namespace
 {
 
-double ranged(const Kdl::Node &node, double min, double max)
-{
-    const double value = numberArgument(node, AnyNumber);
-    if (value < min || value > max) {
-        fail(node, QStringLiteral("%1 must be between %2 and %3").arg(node.name).arg(min).arg(max));
-    }
-    return value;
-}
-
 template<typename Look, typename Fill> void decodeToggledBlock(const Kdl::Node &node, Look &look, Fill fill)
 {
     expectOnlyChildren(node);
@@ -34,20 +25,25 @@ template<typename Look, typename Fill> void decodeToggledBlock(const Kdl::Node &
 void decodeBackdrop(const Kdl::Node &node, OverviewBackdropLook &look)
 {
     decodeToggledBlock(node, look, [](NodeTable &table, OverviewBackdropLook &target) {
-        table.insert(QStringLiteral("blur"), [&target](const Kdl::Node &child) { target.blur = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("desaturate"), [&target](const Kdl::Node &child) { target.desaturate = ranged(child, 0, 1); });
+        table.insert(QStringLiteral("blur"), [&target](const Kdl::Node &child) { target.blur = boundedNumberArgument(child, 0, 1); });
+        table.insert(
+            QStringLiteral("desaturate"), [&target](const Kdl::Node &child) { target.desaturate = boundedNumberArgument(child, 0, 1); });
         table.insert(QStringLiteral("tint"), [&target](const Kdl::Node &child) { target.tint = decodePaintNode(child); });
-        table.insert(QStringLiteral("tint-strength"), [&target](const Kdl::Node &child) { target.tintStrength = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("parallax"), [&target](const Kdl::Node &child) { target.parallax = ranged(child, 0, 0.1); });
+        table.insert(QStringLiteral("tint-strength"),
+            [&target](const Kdl::Node &child) { target.tintStrength = boundedNumberArgument(child, 0, 1); });
+        table.insert(
+            QStringLiteral("parallax"), [&target](const Kdl::Node &child) { target.parallax = boundedNumberArgument(child, 0, 0.1); });
     });
 }
 
 void decodeVignette(const Kdl::Node &node, OverviewVignette &look)
 {
     decodeToggledBlock(node, look, [](NodeTable &table, OverviewVignette &target) {
-        table.insert(QStringLiteral("strength"), [&target](const Kdl::Node &child) { target.strength = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("radius"), [&target](const Kdl::Node &child) { target.radius = ranged(child, 0, 1.5); });
-        table.insert(QStringLiteral("softness"), [&target](const Kdl::Node &child) { target.softness = ranged(child, 0.05, 1.5); });
+        table.insert(
+            QStringLiteral("strength"), [&target](const Kdl::Node &child) { target.strength = boundedNumberArgument(child, 0, 1); });
+        table.insert(QStringLiteral("radius"), [&target](const Kdl::Node &child) { target.radius = boundedNumberArgument(child, 0, 1.5); });
+        table.insert(
+            QStringLiteral("softness"), [&target](const Kdl::Node &child) { target.softness = boundedNumberArgument(child, 0.05, 1.5); });
         table.insert(QStringLiteral("shape"), [&target](const Kdl::Node &child) {
             static const VignetteShape shapes[] = {VignetteShape::Ellipse, VignetteShape::Edges};
             target.shape = shapes[keywordArgument(child, {QStringLiteral("ellipse"), QStringLiteral("edges")})];
@@ -60,27 +56,31 @@ void decodeVignette(const Kdl::Node &node, OverviewVignette &look)
 void decodeShadows(const Kdl::Node &node, OverviewShadows &look)
 {
     decodeToggledBlock(node, look, [](NodeTable &table, OverviewShadows &target) {
-        table.insert(QStringLiteral("strength"), [&target](const Kdl::Node &child) { target.strength = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("radius"), [&target](const Kdl::Node &child) { target.radius = ranged(child, 0, 128); });
-        table.insert(QStringLiteral("offset"), [&target](const Kdl::Node &child) { target.offset = ranged(child, -64, 64); });
+        table.insert(
+            QStringLiteral("strength"), [&target](const Kdl::Node &child) { target.strength = boundedNumberArgument(child, 0, 1); });
+        table.insert(QStringLiteral("radius"), [&target](const Kdl::Node &child) { target.radius = boundedNumberArgument(child, 0, 128); });
+        table.insert(
+            QStringLiteral("offset"), [&target](const Kdl::Node &child) { target.offset = boundedNumberArgument(child, -64, 64); });
     });
 }
 
 void decodeDepth(const Kdl::Node &node, OverviewDepth &look)
 {
     decodeToggledBlock(node, look, [](NodeTable &table, OverviewDepth &target) {
-        table.insert(QStringLiteral("fade"), [&target](const Kdl::Node &child) { target.fade = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("desaturate"), [&target](const Kdl::Node &child) { target.desaturate = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("reach"), [&target](const Kdl::Node &child) { target.reach = ranged(child, 0, 4); });
+        table.insert(QStringLiteral("fade"), [&target](const Kdl::Node &child) { target.fade = boundedNumberArgument(child, 0, 1); });
+        table.insert(
+            QStringLiteral("desaturate"), [&target](const Kdl::Node &child) { target.desaturate = boundedNumberArgument(child, 0, 1); });
+        table.insert(QStringLiteral("reach"), [&target](const Kdl::Node &child) { target.reach = boundedNumberArgument(child, 0, 4); });
     });
 }
 
 void decodeHover(const Kdl::Node &node, OverviewHover &look)
 {
     decodeToggledBlock(node, look, [](NodeTable &table, OverviewHover &target) {
-        table.insert(QStringLiteral("lift"), [&target](const Kdl::Node &child) { target.lift = ranged(child, 0, 0.1); });
-        table.insert(QStringLiteral("glow"), [&target](const Kdl::Node &child) { target.glow = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("glow-radius"), [&target](const Kdl::Node &child) { target.glowRadius = ranged(child, 0, 96); });
+        table.insert(QStringLiteral("lift"), [&target](const Kdl::Node &child) { target.lift = boundedNumberArgument(child, 0, 0.1); });
+        table.insert(QStringLiteral("glow"), [&target](const Kdl::Node &child) { target.glow = boundedNumberArgument(child, 0, 1); });
+        table.insert(
+            QStringLiteral("glow-radius"), [&target](const Kdl::Node &child) { target.glowRadius = boundedNumberArgument(child, 0, 96); });
         table.insert(QStringLiteral("glow-color"), [&target](const Kdl::Node &child) { target.glowColor = decodePaintNode(child); });
         table.insert(QStringLiteral("pulse"), [&target](const Kdl::Node &child) { target.pulse = flagArgument(child); });
     });
@@ -89,8 +89,9 @@ void decodeHover(const Kdl::Node &node, OverviewHover &look)
 void decodeEdgeGlow(const Kdl::Node &node, OverviewEdgeGlow &look)
 {
     decodeToggledBlock(node, look, [](NodeTable &table, OverviewEdgeGlow &target) {
-        table.insert(QStringLiteral("strength"), [&target](const Kdl::Node &child) { target.strength = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("size"), [&target](const Kdl::Node &child) { target.size = ranged(child, 8, 256); });
+        table.insert(
+            QStringLiteral("strength"), [&target](const Kdl::Node &child) { target.strength = boundedNumberArgument(child, 0, 1); });
+        table.insert(QStringLiteral("size"), [&target](const Kdl::Node &child) { target.size = boundedNumberArgument(child, 8, 256); });
         table.insert(QStringLiteral("color"), [&target](const Kdl::Node &child) { target.color = decodePaintNode(child); });
     });
 }
@@ -102,11 +103,11 @@ void decodeAmbient(const Kdl::Node &node, OverviewAmbient &look)
             static const AmbientStyle styles[] = {AmbientStyle::Stars, AmbientStyle::Motes};
             target.style = styles[keywordArgument(child, {QStringLiteral("stars"), QStringLiteral("motes")})];
         });
-        table.insert(QStringLiteral("density"), [&target](const Kdl::Node &child) { target.density = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("speed"), [&target](const Kdl::Node &child) { target.speed = ranged(child, 0, 2); });
-        table.insert(QStringLiteral("size"), [&target](const Kdl::Node &child) { target.size = ranged(child, 0.5, 6); });
-        table.insert(QStringLiteral("twinkle"), [&target](const Kdl::Node &child) { target.twinkle = ranged(child, 0, 1); });
-        table.insert(QStringLiteral("opacity"), [&target](const Kdl::Node &child) { target.opacity = ranged(child, 0, 1); });
+        table.insert(QStringLiteral("density"), [&target](const Kdl::Node &child) { target.density = boundedNumberArgument(child, 0, 1); });
+        table.insert(QStringLiteral("speed"), [&target](const Kdl::Node &child) { target.speed = boundedNumberArgument(child, 0, 2); });
+        table.insert(QStringLiteral("size"), [&target](const Kdl::Node &child) { target.size = boundedNumberArgument(child, 0.5, 6); });
+        table.insert(QStringLiteral("twinkle"), [&target](const Kdl::Node &child) { target.twinkle = boundedNumberArgument(child, 0, 1); });
+        table.insert(QStringLiteral("opacity"), [&target](const Kdl::Node &child) { target.opacity = boundedNumberArgument(child, 0, 1); });
         table.insert(QStringLiteral("color"), [&target](const Kdl::Node &child) { target.color = decodePaintNode(child); });
     });
 }
@@ -114,7 +115,7 @@ void decodeAmbient(const Kdl::Node &node, OverviewAmbient &look)
 void decodeCascade(const Kdl::Node &node, OverviewCascade &look)
 {
     decodeToggledBlock(node, look, [](NodeTable &table, OverviewCascade &target) {
-        table.insert(QStringLiteral("spread"), [&target](const Kdl::Node &child) { target.spread = ranged(child, 0, 0.6); });
+        table.insert(QStringLiteral("spread"), [&target](const Kdl::Node &child) { target.spread = boundedNumberArgument(child, 0, 0.6); });
         table.insert(QStringLiteral("origin"), [&target](const Kdl::Node &child) {
             static const CascadeOrigin origins[] = {CascadeOrigin::Pointer, CascadeOrigin::Selection};
             target.origin = origins[keywordArgument(child, {QStringLiteral("pointer"), QStringLiteral("selection")})];

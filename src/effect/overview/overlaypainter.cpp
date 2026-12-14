@@ -158,9 +158,7 @@ void OverlayPainter::shape(const OverlayTarget &target, const OverlayShape &shap
     {
         const KWin::ShaderBinder binder(m_shapeShader.get());
         KWin::GLShader &shader = *m_shapeShader;
-        shader.setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, target.viewport.projectionMatrix());
-        shader.setColorspaceUniforms(
-            KWin::ColorDescription::sRGB, target.renderTarget.colorDescription(), KWin::RenderingIntent::Perceptual);
+        Overlay::setSrgbTarget(shader, target);
         Overlay::setBox(shader, Overlay::toDevice(shape.rect, scale), shape.radius, scale);
         shader.setUniform("segment", 0);
         shader.setUniform("thickness", static_cast<float>(shape.thickness * scale));
@@ -189,9 +187,7 @@ void OverlayPainter::chevron(const OverlayTarget &target, const OverlayChevron &
     {
         const KWin::ShaderBinder binder(m_shapeShader.get());
         KWin::GLShader &shader = *m_shapeShader;
-        shader.setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, target.viewport.projectionMatrix());
-        shader.setColorspaceUniforms(
-            KWin::ColorDescription::sRGB, target.renderTarget.colorDescription(), KWin::RenderingIntent::Perceptual);
+        Overlay::setSrgbTarget(shader, target);
         shader.setUniform("segment", 1);
         shader.setUniform("thickness", static_cast<float>(chevron.thickness * scale));
         shader.setUniform("feather", static_cast<float>(scale));

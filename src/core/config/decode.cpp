@@ -181,6 +181,15 @@ double numberArgument(const Kdl::Node &node, Range range)
     return toNumber(requiredArgument(node, node.name), range);
 }
 
+double boundedNumberArgument(const Kdl::Node &node, double min, double max)
+{
+    const double value = numberArgument(node, AnyNumber);
+    if (value < min || value > max) {
+        fail(node, QStringLiteral("%1 must be between %2 and %3").arg(node.name).arg(min).arg(max));
+    }
+    return value;
+}
+
 double positiveNumberArgument(const Kdl::Node &node, qint64 max)
 {
     expectLeafNode(node);

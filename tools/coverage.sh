@@ -90,7 +90,8 @@ step "merge the C++ profiles"
 llvm-profdata merge -sparse "$OUTPUT"/profiles/*.profraw -o "$OUTPUT/merged.profdata"
 objects=()
 while IFS= read -r binary; do
-    if llvm-readelf --section-headers "$binary" 2>/dev/null | grep -q __llvm_covmap; then
+    sections=$(llvm-readelf --section-headers "$binary" 2>/dev/null || true)
+    if grep -q __llvm_covmap <<<"$sections"; then
         objects+=(-object "$binary")
     fi
 done < <(find "$BUILD_DIR/bin" "$BUILD_DIR/tests" -type f \( -perm -u+x -o -name '*.so' \) | sort)

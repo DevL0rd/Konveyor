@@ -4,6 +4,7 @@
 #include "layout/common/sizechange.h"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <tuple>
 
@@ -13,11 +14,12 @@ namespace Konveyor::Layout
 namespace
 {
 
-const QString HintOrder = QStringLiteral("asdfghjklqwertyuiopzxcvbnm");
+constexpr QStringView HintOrder = u"asdfghjklqwertyuiopzxcvbnm";
 
-const QStringList ReachActions {QStringLiteral("focus-column-left"), QStringLiteral("focus-column-right"),
-    QStringLiteral("focus-window-or-workspace-up"), QStringLiteral("focus-window-or-workspace-down"), QStringLiteral("focus-window-up"),
-    QStringLiteral("focus-window-down"), QStringLiteral("focus-column-first"), QStringLiteral("focus-column-last")};
+constexpr std::array<QLatin1StringView, 8> ReachActions {QLatin1StringView("focus-column-left"), QLatin1StringView("focus-column-right"),
+    QLatin1StringView("focus-window-or-workspace-up"), QLatin1StringView("focus-window-or-workspace-down"),
+    QLatin1StringView("focus-window-up"), QLatin1StringView("focus-window-down"), QLatin1StringView("focus-column-first"),
+    QLatin1StringView("focus-column-last")};
 
 std::optional<WindowId> tileOf(const FocusReach &reach, qsizetype column, qsizetype tile)
 {
@@ -162,7 +164,7 @@ bool focusesWorkspace(const Config::Action &action, int row, const QString &name
     case Config::WorkspaceReferenceKind::Name:
         return !name.isEmpty() && reference->name == name;
     case Config::WorkspaceReferenceKind::Index:
-        return reference->index == static_cast<quint64>(row + 1);
+        return reference->index == static_cast<quint64>(row) + 1;
     case Config::WorkspaceReferenceKind::Id:
         return false;
     }
@@ -199,7 +201,7 @@ std::optional<WindowId> reachedBy(const QString &action, const FocusReach &reach
 QHash<WindowId, QString> reachHints(const QList<Config::Bind> &binds, const FocusReach &reach)
 {
     QHash<WindowId, QString> hints;
-    for (const QString &action : ReachActions) {
+    for (const QLatin1StringView action : ReachActions) {
         const auto bind = std::ranges::find_if(binds, [&action](const Config::Bind &each) {
             return each.trigger == Config::BindTrigger::Key && each.action.name == action && each.action.arguments.isEmpty();
         });

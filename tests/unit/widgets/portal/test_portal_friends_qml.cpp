@@ -19,12 +19,11 @@ QJsonObject friendJson(const QString &id, const QString &name, int state, const 
         {QStringLiteral("chat"), QStringLiteral("steam://friends/message/") + id}};
 }
 
-QString snapshot(const QJsonArray &friends, bool ok = true, const QString &error = {},
-    const QString &errorCode = {})
+QString snapshot(const QJsonArray &friends, bool ok = true, const QString &error = {}, const QString &errorCode = {})
 {
     return QString::fromUtf8(QJsonDocument(QJsonObject {{QStringLiteral("ok"), ok}, {QStringLiteral("error"), error},
                                                {QStringLiteral("error_code"), errorCode}, {QStringLiteral("friends"), friends}})
-                                 .toJson(QJsonDocument::Compact));
+            .toJson(QJsonDocument::Compact));
 }
 
 const QJsonArray crowd {

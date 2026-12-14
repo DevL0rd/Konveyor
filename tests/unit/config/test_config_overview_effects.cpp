@@ -315,12 +315,9 @@ void TestConfigOverviewEffects::hoverSpringDefaultsAndOverrides()
 
 void TestConfigOverviewEffects::shippedConfigIsTheDefaultPreset()
 {
-    QFile file(QStringLiteral(KONVEYOR_SOURCE_DIR "/data/default-config.kdl"));
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    const auto loaded = loadString(QString::fromUtf8(file.readAll()), QStringLiteral("default-config.kdl"));
-    QVERIFY2(loaded.has_value(), qPrintable(loaded ? QString() : loaded.error().toString()));
-    QCOMPARE(loaded->config.overviewEffects, overviewEffectsPreset(OverviewEffectsPreset::Default));
-    QCOMPARE(loaded->config.animations.overviewHover, parsed(QString()).animations.overviewHover);
+    const auto loaded = mustLoadShippedDefault();
+    QCOMPARE(loaded.config.overviewEffects, overviewEffectsPreset(OverviewEffectsPreset::Default));
+    QCOMPARE(loaded.config.animations.overviewHover, parsed(QString()).animations.overviewHover);
 }
 
 QTEST_MAIN(TestConfigOverviewEffects)

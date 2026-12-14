@@ -7,25 +7,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 
 from fakepointer import move
-from kwinsession import active_title, for_window, frames, konveyor, konveyor_action, konveyor_windows, open_client, run_script, wait_for
+from kwinsession import active_title, frames, konveyor, konveyor_action, konveyor_windows, kwin_output, open_client, run_script, screen_spans, wait_for
 from screenshot import capture_workspace, close
 
 GREEN = (0x00, 0xC8, 0x00)
 ROOT = Path(os.environ["KONVEYOR_TEST_ROOT"])
-
-
-def outputs():
-    printed = run_script('for (const o of workspace.screens) { const g = o.geometry; print("MARK|" + o.name + "|" + g.x + "|" + g.width); }')
-    result = {}
-    for line in printed:
-        name, x, width = line.split("|")
-        result[name] = (float(x), float(width))
-    return result
-
-
-def kwin_output(title):
-    printed = run_script(for_window(title, 'print("MARK|" + (w.output ? w.output.name : "none"));'))
-    return printed[0] if printed else None
 
 
 def active_output():
@@ -63,13 +49,13 @@ def all_settled():
 
 def green_columns_on(left, width):
     image = capture_workspace(str(ROOT / "ownership.png"))
-    scale = image.width / max(x + w for x, w in outputs().values())
+    scale = image.width / max(x + w for x, w in screen_spans().values())
     y = int(image.height / 2)
     return sum(1 for x in range(int(left * scale), int((left + width) * scale), 4) if close(image.getpixel((x, y)), GREEN))
 
 
 def check_owned(step, left, problems):
-    home = outputs()[left]
+    home = screen_spans()[left]
     shown = wait_for(lambda: green_columns_on(*home), 10)
     print(f"{step}: B frame={frames().get('B')} engine output={engine_output('B')} KWin output={kwin_output('B')} "
           f"sampled B pixels on {left}={shown}")
@@ -92,7 +78,7 @@ def check_right_untouched(step, left, right, problems):
 
 
 def spill_b_onto(left, right, problems):
-    screens = outputs()
+    screens = screen_spans()
     move(screens[right][0] + 400, 540, settle=False)
     open_client("C", client="colored-client.qml")
     wait_for(lambda: settled("C") and active_title() == "C", 60)
@@ -118,7 +104,7 @@ def spill_b_onto(left, right, problems):
 
 def main():
     problems = []
-    screens = outputs()
+    screens = screen_spans()
     if len(screens) != 2:
         print(f"expected two outputs, found {len(screens)}")
         print("RESULT: FAIL")

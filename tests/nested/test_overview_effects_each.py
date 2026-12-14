@@ -3,18 +3,13 @@
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE / "harness"))
-sys.path.insert(0, str(HERE / "runners"))
-
-KWINRC = "zoomEnabled=true\noverviewEnabled=true\nkonveyor_test_touchpadEnabled=true\n"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "harness"))
 
 
 def main():
-    import overview_config
-    from nested import run_runner
+    from overview_launch import run_overview
 
-    return run_runner(HERE / "runners" / "overview_effects_each.py", timeout=580, extra_kwinrc=KWINRC, global_shortcuts=True, output_count=2, clients=(), config_kdl=overview_config.plain_ring_config())
+    return run_overview("overview_effects_each.py", output_count=2, clients=())
 
 
 if __name__ == "__main__":

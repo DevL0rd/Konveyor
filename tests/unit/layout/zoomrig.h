@@ -68,6 +68,13 @@ struct Rig
 
     void evaluate(std::chrono::milliseconds time) { model.evaluate(at(time), stacks); }
 
+    QPointF openOverviewCamera()
+    {
+        model.zoomTo(ZoomTarget::Overview, at(std::chrono::milliseconds(0)));
+        evaluate(std::chrono::milliseconds(16));
+        return model.frame(Output)->camera;
+    }
+
     double overviewLog() const { return std::log(model.limits()->overview); }
     double floorLog() const { return std::log(model.limits()->floor); }
 };

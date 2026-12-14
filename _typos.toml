@@ -9,3 +9,6 @@ countr = "countr"
 datas = "datas"
 conver = "conver"
 targetted = "targetted"
+
+[default.extend-identifiers]
+EffectTogglableState = "EffectTogglableState"

@@ -26,11 +26,7 @@ struct Client
 
 void present(Client &client)
 {
-    wl_buffer *previous = client.buffer;
-    client.buffer = makeSolidBuffer(client.globals.shm, client.width, client.height, 0xff30a050u);
-    wl_surface_attach(client.surface, client.buffer, 0, 0);
-    wl_surface_damage_buffer(client.surface, 0, 0, client.width, client.height);
-    xdg_surface_set_window_geometry(client.xdgSurface, 0, 0, client.width, client.height);
+    wl_buffer *previous = attachSolidBuffer(client);
     wl_surface_commit(client.surface);
     if (previous) {
         wl_buffer_destroy(previous);
@@ -90,14 +86,7 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "delayed_ack_client: no wayland display or missing globals\n");
         return 3;
     }
-    client.surface = wl_compositor_create_surface(client.globals.compositor);
-    client.xdgSurface = xdg_wm_base_get_xdg_surface(client.globals.shell, client.surface);
-    xdg_surface_add_listener(client.xdgSurface, &xdgSurfaceListener, &client);
-    client.toplevel = xdg_surface_get_toplevel(client.xdgSurface);
-    xdg_toplevel_add_listener(client.toplevel, &toplevelListener, &client);
-    xdg_toplevel_set_app_id(client.toplevel, argv[2]);
-    xdg_toplevel_set_title(client.toplevel, argv[1]);
-    wl_surface_commit(client.surface);
+    openToplevel(client, xdgSurfaceListener, toplevelListener, argv[2], argv[1]);
     while (!client.closed && wl_display_dispatch(client.display) != -1) { }
     return 0;
 }

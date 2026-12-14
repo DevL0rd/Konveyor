@@ -28,6 +28,14 @@ struct NativeWorkspaces
     Layout::WindowId first = 0;
     Layout::WindowId second = 0;
 
+    void verifyRingArrived()
+    {
+        QVERIFY(!fixture.state(first).focusRing.enabled);
+        QVERIFY(fixture.state(second).focusRing.enabled);
+        QCOMPARE(fixture.state(second).focusRing.opacity, 1.0);
+        VERIFY_INVARIANTS(fixture);
+    }
+
     explicit NativeWorkspaces(const Config::Config &config = animatedConfig())
         : fixture(config)
     {
@@ -141,10 +149,7 @@ private Q_SLOTS:
         QCOMPARE(fixture.state(row.first).focusRing.opacity, 1.0);
         fixture.perform(QStringLiteral("focus-workspace-down"));
         fixture.advance(50);
-        QVERIFY(!fixture.state(row.first).focusRing.enabled);
-        QVERIFY(fixture.state(row.second).focusRing.enabled);
-        QCOMPARE(fixture.state(row.second).focusRing.opacity, 1.0);
-        VERIFY_INVARIANTS(fixture);
+        row.verifyRingArrived();
     }
 
     void crossfadeFadesTheLeavingRingOutAndTheArrivingRingIn()
@@ -163,10 +168,7 @@ private Q_SLOTS:
         QVERIFY(arriving.opacity < 1.0);
         QVERIFY(qAbs(leaving.opacity + arriving.opacity - 1.0) < 1e-9);
         fixture.advance(4000);
-        QVERIFY(!fixture.state(row.first).focusRing.enabled);
-        QVERIFY(fixture.state(row.second).focusRing.enabled);
-        QCOMPARE(fixture.state(row.second).focusRing.opacity, 1.0);
-        VERIFY_INVARIANTS(fixture);
+        row.verifyRingArrived();
     }
 
     void delayedKeepsTheRingOnTheLeavingWindowUntilTheMoveEnds()
@@ -181,10 +183,7 @@ private Q_SLOTS:
             QCOMPARE(fixture.state(row.second).focusRing.opacity, 0.0);
         }
         fixture.advance(4000);
-        QVERIFY(!fixture.state(row.first).focusRing.enabled);
-        QVERIFY(fixture.state(row.second).focusRing.enabled);
-        QCOMPARE(fixture.state(row.second).focusRing.opacity, 1.0);
-        VERIFY_INVARIANTS(fixture);
+        row.verifyRingArrived();
     }
 
     void tabIndicatorsFollowTheVisibleNativeDesktop()

@@ -6,15 +6,6 @@ namespace Konveyor::Config
 namespace
 {
 
-double boundedFraction(const Kdl::Node &node, double min, double max)
-{
-    const double value = numberArgument(node, AnyNumber);
-    if (value < min || value > max) {
-        fail(node, QStringLiteral("%1 must be between %2 and %3").arg(node.name).arg(min).arg(max));
-    }
-    return value;
-}
-
 void decodeOverviewKeys(const Kdl::Node &node, Overview &overview, bool &on, bool &off)
 {
     NodeTable table;
@@ -48,8 +39,9 @@ void decodeMinimap(LoadContext &context, const Kdl::Node &node, Minimap &minimap
         minimap.delayMs = static_cast<int>(integerArgument(child, Range {0, 65535}));
         context.minimapDelayAt = child.location;
     });
-    table.insert(QStringLiteral("size"), [&minimap](const Kdl::Node &child) { minimap.size = boundedFraction(child, 0.05, 0.5); });
-    table.insert(QStringLiteral("max-width"), [&minimap](const Kdl::Node &child) { minimap.maxWidth = boundedFraction(child, 0.1, 1.0); });
+    table.insert(QStringLiteral("size"), [&minimap](const Kdl::Node &child) { minimap.size = boundedNumberArgument(child, 0.05, 0.5); });
+    table.insert(
+        QStringLiteral("max-width"), [&minimap](const Kdl::Node &child) { minimap.maxWidth = boundedNumberArgument(child, 0.1, 1.0); });
     table.insert(QStringLiteral("workspaces"), [&minimap](const Kdl::Node &child) {
         static const MinimapWorkspaces choices[] = {MinimapWorkspaces::Current, MinimapWorkspaces::Adjacent, MinimapWorkspaces::All};
         minimap.workspaces
@@ -69,8 +61,8 @@ void decodeZoom(const Kdl::Node &node, Zoom &zoom)
     expectOnlyChildren(node);
     NodeTable table;
     table.insert(QStringLiteral("magnifier"), [&zoom](const Kdl::Node &child) { zoom.magnifier = flagArgument(child); });
-    table.insert(
-        QStringLiteral("touchpad-speed"), [&zoom](const Kdl::Node &child) { zoom.touchpadSpeed = boundedFraction(child, 0.0005, 0.05); });
+    table.insert(QStringLiteral("touchpad-speed"),
+        [&zoom](const Kdl::Node &child) { zoom.touchpadSpeed = boundedNumberArgument(child, 0.0005, 0.05); });
     decodeChildren(node, table);
 }
 

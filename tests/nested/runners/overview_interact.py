@@ -139,8 +139,8 @@ def moved_windows(trace, dragged):
     locals_, titles = kit.trace_context()
     first = {}
     moved = set()
-    for frame in trace:
-        for title, rect in seams.painted(frame, locals_, titles).items():
+    for painted_frame in trace:
+        for title, rect in seams.painted(painted_frame, locals_, titles).items():
             if title == dragged:
                 continue
             start = first.setdefault(title, rect)

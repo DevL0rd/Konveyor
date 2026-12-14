@@ -17,6 +17,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -47,7 +48,7 @@ QVariant jsonToVariant(const QJsonValue &value)
         return value.toString();
     case QJsonValue::Array: {
         QVariantList list;
-        for (const QJsonValue &entry : value.toArray()) {
+        for (const auto &entry : value.toArray()) {
             list.append(jsonToVariant(entry));
         }
         return list;
@@ -81,7 +82,7 @@ std::expected<QVariantMap, QString> nodeFromJson(const QJsonValue &value)
     };
     if (object.contains(QStringLiteral("children"))) {
         QVariantList children;
-        for (const QJsonValue &child : object.value(QStringLiteral("children")).toArray()) {
+        for (const auto &child : object.value(QStringLiteral("children")).toArray()) {
             auto parsed = nodeFromJson(child);
             if (!parsed) {
                 return std::unexpected(parsed.error());
@@ -119,154 +120,150 @@ QString nodeIdentity(const QVariantMap &node, const QString &key)
     return QString();
 }
 
-std::expected<void, QString> applyOperation(ConfigDocument &document, const QJsonObject &operation)
+using Applied = std::expected<void, QString>;
+
+Applied appliedFrom(const EditResult &result)
 {
-    const QString op = operation.value(QStringLiteral("op")).toString();
-    const QString path = operation.value(QStringLiteral("path")).toString();
-
-    if (op == QLatin1String("setValue")) {
-        if (path.isEmpty()) {
-            return std::unexpected(QStringLiteral("setValue needs a path"));
-        }
-        const QVariantList args = jsonToVariant(operation.value(QStringLiteral("args"))).toList();
-        const QVariantMap props = jsonToVariant(operation.value(QStringLiteral("props"))).toMap();
-        const auto result = document.setNode(path, leafNode(path, args, props));
-        if (!result) {
-            return std::unexpected(result.error());
-        }
-        return {};
+    if (!result) {
+        return std::unexpected(result.error());
     }
+    return {};
+}
 
-    if (op == QLatin1String("setFlag")) {
-        if (path.isEmpty()) {
-            return std::unexpected(QStringLiteral("setFlag needs a path"));
-        }
-        if (!operation.value(QStringLiteral("enabled")).isBool()) {
-            return std::unexpected(QStringLiteral("setFlag needs a boolean enabled"));
-        }
-        if (operation.value(QStringLiteral("enabled")).toBool()) {
-            const auto result = document.setNode(path, leafNode(path, {}, {}));
-            if (!result) {
-                return std::unexpected(result.error());
-            }
-            return {};
-        }
-        const auto result = document.remove(path);
-        if (!result) {
-            return std::unexpected(result.error());
-        }
-        return {};
+Applied setValue(ConfigDocument &document, const QJsonObject &operation, const QString &path)
+{
+    const QVariantList args = jsonToVariant(operation.value(QStringLiteral("args"))).toList();
+    const QVariantMap props = jsonToVariant(operation.value(QStringLiteral("props"))).toMap();
+    return appliedFrom(document.setNode(path, leafNode(path, args, props)));
+}
+
+Applied setFlag(ConfigDocument &document, const QJsonObject &operation, const QString &path)
+{
+    if (!operation.value(QStringLiteral("enabled")).isBool()) {
+        return std::unexpected(QStringLiteral("setFlag needs a boolean enabled"));
     }
-
-    if (op == QLatin1String("setToggle")) {
-        if (path.isEmpty()) {
-            return std::unexpected(QStringLiteral("setToggle needs a path"));
-        }
-        const QString on = path + QLatin1String("/on");
-        const QString off = path + QLatin1String("/off");
-        auto result = document.remove(on);
-        if (!result) {
-            return std::unexpected(result.error());
-        }
-        result = document.remove(off);
-        if (!result) {
-            return std::unexpected(result.error());
-        }
-        const QString child = operation.value(QStringLiteral("enabled")).toBool(false) ? on : off;
-        result = document.append(path, leafNode(child, {}, {}));
-        if (!result) {
-            return std::unexpected(result.error());
-        }
-        return {};
+    if (operation.value(QStringLiteral("enabled")).toBool()) {
+        return appliedFrom(document.setNode(path, leafNode(path, {}, {})));
     }
+    return appliedFrom(document.remove(path));
+}
 
-    if (op == QLatin1String("setNode")) {
-        if (path.isEmpty()) {
-            return std::unexpected(QStringLiteral("setNode needs a path"));
+Applied setToggle(ConfigDocument &document, const QJsonObject &operation, const QString &path)
+{
+    const QString on = path + QLatin1String("/on");
+    const QString off = path + QLatin1String("/off");
+    for (const QString &stale : {on, off}) {
+        if (const auto removed = document.remove(stale); !removed) {
+            return appliedFrom(removed);
         }
-        auto node = nodeFromJson(operation.value(QStringLiteral("node")));
+    }
+    const QString child = operation.value(QStringLiteral("enabled")).toBool(false) ? on : off;
+    return appliedFrom(document.append(path, leafNode(child, {}, {})));
+}
+
+Applied setNode(ConfigDocument &document, const QJsonObject &operation, const QString &path)
+{
+    const auto node = nodeFromJson(operation.value(QStringLiteral("node")));
+    if (!node) {
+        return std::unexpected(node.error());
+    }
+    return appliedFrom(document.setNode(path, *node));
+}
+
+Applied removeNode(ConfigDocument &document, const QJsonObject &, const QString &path)
+{
+    return appliedFrom(document.remove(path));
+}
+
+QString collectionTarget(const QVariantList &existing, const QSet<QString> &kept, const QVariantMap &node, const QString &key, int index)
+{
+    if (key == QLatin1String("index")) {
+        return index < existing.size() ? existing.at(index).toMap().value(QStringLiteral("path")).toString() : QString();
+    }
+    const QString identity = nodeIdentity(node, key);
+    for (const QVariant &entry : existing) {
+        const QVariantMap candidate = entry.toMap();
+        const QString candidatePath = candidate.value(QStringLiteral("path")).toString();
+        if (!kept.contains(candidatePath) && nodeIdentity(candidate.value(QStringLiteral("node")).toMap(), key) == identity) {
+            return candidatePath;
+        }
+    }
+    return QString();
+}
+
+Applied removeUnkept(ConfigDocument &document, const QVariantList &existing, const QSet<QString> &kept)
+{
+    for (const QVariant &entry : existing) {
+        const QString path = entry.toMap().value(QStringLiteral("path")).toString();
+        if (kept.contains(path)) {
+            continue;
+        }
+        if (const auto removed = document.remove(path); !removed) {
+            return appliedFrom(removed);
+        }
+    }
+    return {};
+}
+
+Applied setCollection(ConfigDocument &document, const QJsonObject &operation, const QString &)
+{
+    const QString parent = operation.value(QStringLiteral("parent")).toString();
+    const QString name = operation.value(QStringLiteral("name")).toString();
+    const QString key = operation.value(QStringLiteral("key")).toString();
+    if (name.isEmpty() || (key != QLatin1String("name") && key != QLatin1String("args.0") && key != QLatin1String("index"))) {
+        return std::unexpected(QStringLiteral("setCollection needs a name and a supported key"));
+    }
+    const QVariantList existing = name == QLatin1String("*") ? document.allChildPaths(parent) : document.childPaths(parent, name);
+    const QJsonArray nodes = operation.value(QStringLiteral("nodes")).toArray();
+    QSet<QString> kept;
+    for (int i = 0; i < nodes.size(); ++i) {
+        const auto node = nodeFromJson(nodes.at(i));
         if (!node) {
             return std::unexpected(node.error());
         }
-        const auto result = document.setNode(path, *node);
-        if (!result) {
-            return std::unexpected(result.error());
+        const QString target = collectionTarget(existing, kept, *node, key, i);
+        if (target.isEmpty()) {
+            if (const auto appended = document.append(parent, *node); !appended) {
+                return appliedFrom(appended);
+            }
+            continue;
         }
-        return {};
+        if (const auto result = document.setNode(target, *node); !result) {
+            return appliedFrom(result);
+        }
+        kept.insert(target);
     }
+    return removeUnkept(document, existing, kept);
+}
 
-    if (op == QLatin1String("setCollection")) {
-        const QString parent = operation.value(QStringLiteral("parent")).toString();
-        const QString name = operation.value(QStringLiteral("name")).toString();
-        const QString key = operation.value(QStringLiteral("key")).toString();
-        if (name.isEmpty() || (key != QLatin1String("name") && key != QLatin1String("args.0") && key != QLatin1String("index"))) {
-            return std::unexpected(QStringLiteral("setCollection needs a name and a supported key"));
-        }
+struct OperationKind
+{
+    QLatin1StringView name;
+    bool needsPath;
+    Applied (*apply)(ConfigDocument &, const QJsonObject &, const QString &);
+};
 
-        const QVariantList existing = name == QLatin1String("*") ? document.allChildPaths(parent) : document.childPaths(parent, name);
-        QSet<QString> kept;
-        for (int i = 0; i < operation.value(QStringLiteral("nodes")).toArray().size(); ++i) {
-            auto node = nodeFromJson(operation.value(QStringLiteral("nodes")).toArray().at(i));
-            if (!node) {
-                return std::unexpected(node.error());
-            }
-            QString target;
-            if (key == QLatin1String("index")) {
-                if (i < existing.size()) {
-                    target = existing.at(i).toMap().value(QStringLiteral("path")).toString();
-                }
-            } else {
-                const QString identity = nodeIdentity(*node, key);
-                for (const QVariant &entry : existing) {
-                    const QVariantMap candidate = entry.toMap();
-                    const QString candidatePath = candidate.value(QStringLiteral("path")).toString();
-                    if (kept.contains(candidatePath)) {
-                        continue;
-                    }
-                    if (nodeIdentity(candidate.value(QStringLiteral("node")).toMap(), key) == identity) {
-                        target = candidatePath;
-                        break;
-                    }
-                }
-            }
-            if (target.isEmpty()) {
-                const auto appended = document.append(parent, *node);
-                if (!appended) {
-                    return std::unexpected(appended.error());
-                }
-                continue;
-            }
-            const auto result = document.setNode(target, *node);
-            if (!result) {
-                return std::unexpected(result.error());
-            }
-            kept.insert(target);
-        }
-        for (const QVariant &entry : existing) {
-            const QString path = entry.toMap().value(QStringLiteral("path")).toString();
-            if (kept.contains(path)) {
-                continue;
-            }
-            const auto result = document.remove(path);
-            if (!result) {
-                return std::unexpected(result.error());
-            }
-        }
-        return {};
+constexpr std::array<OperationKind, 6> OperationKinds {{
+    {QLatin1StringView("setValue"), true, setValue},
+    {QLatin1StringView("setFlag"), true, setFlag},
+    {QLatin1StringView("setToggle"), true, setToggle},
+    {QLatin1StringView("setNode"), true, setNode},
+    {QLatin1StringView("setCollection"), false, setCollection},
+    {QLatin1StringView("remove"), true, removeNode},
+}};
+
+Applied applyOperation(ConfigDocument &document, const QJsonObject &operation)
+{
+    const QString op = operation.value(QStringLiteral("op")).toString();
+    const QString path = operation.value(QStringLiteral("path")).toString();
+    const auto kind = std::ranges::find(OperationKinds, op, &OperationKind::name);
+    if (kind == OperationKinds.end()) {
+        return std::unexpected(QStringLiteral("unknown config operation: ") + op);
     }
-
-    if (op == QLatin1String("remove")) {
-        if (path.isEmpty()) {
-            return std::unexpected(QStringLiteral("remove needs a path"));
-        }
-        const auto result = document.remove(path);
-        if (!result) {
-            return std::unexpected(result.error());
-        }
-        return {};
+    if (kind->needsPath && path.isEmpty()) {
+        return std::unexpected(op + QStringLiteral(" needs a path"));
     }
-
-    return std::unexpected(QStringLiteral("unknown config operation: ") + op);
+    return kind->apply(document, operation, path);
 }
 
 KSharedConfig::Ptr taskbarConfig()
@@ -302,7 +299,7 @@ std::expected<void, QString> checkTaskbarValue(const KConfigLoader &loader, cons
         return std::unexpected(QStringLiteral("taskbar setting ") + key + QStringLiteral(" must be an integer"));
     }
     if (type == QMetaType::QStringList && value.isArray()) {
-        for (const QJsonValue &entry : value.toArray()) {
+        for (const auto &entry : value.toArray()) {
             if (!entry.isString()) {
                 return std::unexpected(QStringLiteral("taskbar setting ") + key + QStringLiteral(" must be a list of strings"));
             }
@@ -317,7 +314,7 @@ std::expected<void, QString> checkTaskbarValue(const KConfigLoader &loader, cons
 std::expected<QString, QString> applyConfigOperations(const QString &text, const QJsonObject &batch)
 {
     ConfigDocument document(text);
-    for (const QJsonValue &value : batch.value(QStringLiteral("config")).toArray()) {
+    for (const auto &value : batch.value(QStringLiteral("config")).toArray()) {
         if (!value.isObject()) {
             return std::unexpected(QStringLiteral("a config operation must be an object"));
         }
@@ -361,7 +358,7 @@ std::expected<void, QString> applyTaskbarOperations(const QJsonObject &batch)
         const QJsonValue value = it.value();
         if (value.isArray()) {
             QStringList strings;
-            for (const QJsonValue &entry : value.toArray()) {
+            for (const auto &entry : value.toArray()) {
                 strings.append(entry.toString());
             }
             group.writeEntry(it.key(), strings);

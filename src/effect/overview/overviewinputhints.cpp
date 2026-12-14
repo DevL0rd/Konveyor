@@ -129,15 +129,11 @@ bool OverviewInteraction::hintKey(const KWin::KeyboardKeyEvent &event)
 
 void OverviewInteraction::landOnHint(Layout::WindowId id)
 {
-    for (const Layout::WorkspaceStack &stack : host().readEngine().workspaceStacks()) {
-        const std::optional<CanvasPick> pick = m_hits.pickOf(stack.output);
-        if (!pick) {
-            continue;
-        }
-        if (const std::optional<Layout::CanvasWindow> placed = m_hits.placed(*pick, id)) {
-            m_controls.zoomInto({stack.output, placed->row}, id);
-            return;
-        }
+    const bool landed = forWindow(id, [this, id](const Layout::WorkspaceStack &stack, const Layout::CanvasWindow &placed) {
+        m_controls.zoomInto({stack.output, placed.row}, id);
+    });
+    if (landed) {
+        return;
     }
     qCWarning(lcKonveyor) << "konveyor: the hinted window" << id << "is on no workspace any more, so its hint does nothing";
 }

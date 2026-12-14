@@ -61,6 +61,32 @@ QJsonObject entryToJson(const QUuid &window, const QString &output, int workspac
     };
 }
 
+void readRevival(const QJsonObject &object, const QString &output, int workspaceIndex, QHash<qint64, Layout::WorkspaceId> &revivedIds,
+    Layout::RestorePlacement &placement)
+{
+    if (!object.value(QStringLiteral("revivesWorkspace")).toBool()) {
+        return;
+    }
+    const qint64 handedId = object.value(QStringLiteral("workspaceId")).toInteger();
+    if (!revivedIds.contains(handedId)) {
+        revivedIds.insert(handedId, Layout::Workspace::reserveId());
+    }
+    placement.revivesWorkspace = true;
+    placement.workspace = revivedIds.value(handedId);
+    placement.slot = Layout::WorkspaceSlot {output, static_cast<std::size_t>(workspaceIndex)};
+}
+
+void readSavedFloating(const QJsonObject &object, Layout::RestorePlacement &placement)
+{
+    const QJsonArray size = object.value(QStringLiteral("savedFloatingSize")).toArray();
+    if (size.size() == 2) {
+        placement.savedFloatingSize = QSize(size.at(0).toInt(), size.at(1).toInt());
+    }
+    const QJsonArray position = object.value(QStringLiteral("savedFloatingPosition")).toArray();
+    if (position.size() == 2) {
+        placement.savedFloatingPosition = QPointF(position.at(0).toDouble(), position.at(1).toDouble());
+    }
+}
 }
 
 void LayoutHandoff::give(
@@ -81,8 +107,7 @@ void LayoutHandoff::give(
         if (workspace != workspaces.end()) {
             entries.append(entryToJson(hidden.key()->internalId(), workspace->output, workspace->index, *hidden));
         } else if (hidden->revivesWorkspace && hidden->slot) {
-            entries.append(entryToJson(
-                hidden.key()->internalId(), hidden->slot->output, static_cast<int>(hidden->slot->index), *hidden));
+            entries.append(entryToJson(hidden.key()->internalId(), hidden->slot->output, static_cast<int>(hidden->slot->index), *hidden));
         }
     }
     KWin::workspace()->setProperty(handoffProperty, QJsonDocument(entries).toJson(QJsonDocument::Compact));
@@ -100,15 +125,7 @@ LayoutHandoff LayoutHandoff::take()
         Entry entry;
         entry.output = object.value(QStringLiteral("output")).toString();
         entry.workspaceIndex = object.value(QStringLiteral("workspace")).toInt();
-        if (object.value(QStringLiteral("revivesWorkspace")).toBool()) {
-            const qint64 handedId = object.value(QStringLiteral("workspaceId")).toInteger();
-            if (!revivedIds.contains(handedId)) {
-                revivedIds.insert(handedId, Layout::Workspace::reserveId());
-            }
-            entry.placement.revivesWorkspace = true;
-            entry.placement.workspace = revivedIds.value(handedId);
-            entry.placement.slot = Layout::WorkspaceSlot {entry.output, static_cast<std::size_t>(entry.workspaceIndex)};
-        }
+        readRevival(object, entry.output, entry.workspaceIndex, revivedIds, entry.placement);
         entry.placement.isFloating = object.value(QStringLiteral("floating")).toBool();
         entry.placement.coversLockedOutput = object.value(QStringLiteral("coversLockedOutput")).toBool();
         entry.placement.returnsToFloating = object.value(QStringLiteral("returnsToFloating")).toBool();
@@ -116,14 +133,7 @@ LayoutHandoff LayoutHandoff::take()
         if (mode >= static_cast<int>(Layout::WindowMode::Normal) && mode <= static_cast<int>(Layout::WindowMode::Fullscreen)) {
             entry.placement.requestedSizingMode = static_cast<Layout::WindowMode>(mode);
         }
-        const QJsonArray size = object.value(QStringLiteral("savedFloatingSize")).toArray();
-        if (size.size() == 2) {
-            entry.placement.savedFloatingSize = QSize(size.at(0).toInt(), size.at(1).toInt());
-        }
-        const QJsonArray position = object.value(QStringLiteral("savedFloatingPosition")).toArray();
-        if (position.size() == 2) {
-            entry.placement.savedFloatingPosition = QPointF(position.at(0).toDouble(), position.at(1).toDouble());
-        }
+        readSavedFloating(object, entry.placement);
         entry.placement.floatingFrame = rectFromJson(object.value(QStringLiteral("frame")).toArray());
         entry.placement.columnIndex = static_cast<std::size_t>(object.value(QStringLiteral("column")).toInteger());
         if (const QJsonValue tile = object.value(QStringLiteral("tile")); !tile.isNull()) {

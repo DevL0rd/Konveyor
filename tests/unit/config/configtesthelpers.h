@@ -22,6 +22,22 @@ inline LoadResult mustLoad(const QString &text)
     return *result;
 }
 
+inline LoadResult mustLoadShippedDefault()
+{
+    QFile file(QStringLiteral(KONVEYOR_SOURCE_DIR "/data/default-config.kdl"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        QTest::qFail("the shipped default config cannot be opened", __FILE__, __LINE__);
+        return LoadResult {};
+    }
+    const auto result = loadString(QString::fromUtf8(file.readAll()), QStringLiteral("default-config.kdl"));
+    if (!result) {
+        QTest::qFail(
+            qPrintable(QStringLiteral("the shipped default config does not load: ") + result.error().toString()), __FILE__, __LINE__);
+        return LoadResult {};
+    }
+    return *result;
+}
+
 inline Config parsed(const QString &text)
 {
     return mustLoad(text).config;

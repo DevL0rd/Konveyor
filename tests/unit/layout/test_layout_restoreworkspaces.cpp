@@ -36,6 +36,13 @@ QList<Layout::WindowId> addOnWorkspaces(Fixture &fixture, const QList<int> &wind
     return ids;
 }
 
+QList<Layout::WindowId> addOnSecondOutput(Fixture &fixture, const QList<int> &windowsPerWorkspace)
+{
+    fixture.addOutput(QStringLiteral("DP-2"), QRectF(1920, 0, 1920, 1080));
+    fixture.engine().focusOutput(QStringLiteral("DP-2"));
+    return addOnWorkspaces(fixture, windowsPerWorkspace);
+}
+
 QList<Parked> park(Fixture &fixture, const QList<Layout::WindowId> &ids)
 {
     QList<Parked> parked;
@@ -128,9 +135,7 @@ private Q_SLOTS:
     void windowsReturnToTheirOwnOutput()
     {
         Fixture fixture;
-        fixture.addOutput(QStringLiteral("DP-2"), QRectF(1920, 0, 1920, 1080));
-        fixture.engine().focusOutput(QStringLiteral("DP-2"));
-        const QList<Layout::WindowId> ids = addOnWorkspaces(fixture, {1, 1});
+        const QList<Layout::WindowId> ids = addOnSecondOutput(fixture, {1, 1});
         const Places before = places(fixture, ids);
         const QList<Parked> parked = park(fixture, ids);
         fixture.engine().focusOutput(QStringLiteral("DP-1"));
@@ -173,9 +178,7 @@ private Q_SLOTS:
     void aGoneOutputPlacesTheWindowNormally()
     {
         Fixture fixture;
-        fixture.addOutput(QStringLiteral("DP-2"), QRectF(1920, 0, 1920, 1080));
-        fixture.engine().focusOutput(QStringLiteral("DP-2"));
-        const QList<Layout::WindowId> ids = addOnWorkspaces(fixture, {1, 1});
+        const QList<Layout::WindowId> ids = addOnSecondOutput(fixture, {1, 1});
         const QList<Parked> parked = park(fixture, {ids[1]});
         fixture.removeOutput(QStringLiteral("DP-2"));
         bringBack(fixture, parked);
@@ -206,7 +209,8 @@ private Q_SLOTS:
         QList<Parked> parked = park(fixture, ids);
         const Layout::WorkspaceId fresh = Layout::Workspace::reserveId();
         for (Parked &window : parked) {
-            window.placement.workspace = window.placement.slot->index == parked[0].placement.slot->index ? fresh : Layout::Workspace::reserveId();
+            window.placement.workspace
+                = window.placement.slot->index == parked[0].placement.slot->index ? fresh : Layout::Workspace::reserveId();
         }
         bringBack(fixture, parked);
         QCOMPARE(places(fixture, ids), before);

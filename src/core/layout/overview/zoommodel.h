@@ -135,6 +135,8 @@ private:
     void finishRest();
     void restHere();
     void notch(int direction, Anim::Duration now, Anim::Duration inputTime);
+    void notchIn(double base, bool inOverview, double velocity, Anim::Duration now, Anim::Duration inputTime);
+    void notchOut(double base, double velocity, Anim::Duration now, Anim::Duration inputTime);
     void armDetent(int direction, Anim::Duration inputTime);
     bool heldAtOne(int direction, Anim::Duration inputTime);
     void stopAtOne(Anim::Duration now);

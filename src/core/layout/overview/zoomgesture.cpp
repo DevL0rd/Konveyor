@@ -230,21 +230,31 @@ void ZoomModel::notch(int direction, Anim::Duration now, Anim::Duration inputTim
     }
     const double velocity = m_spring ? m_spring->velocityAt(now) : 0.0;
     if (direction > 0) {
-        if (!inOverview) {
-            if (m_settings.magnifier) {
-                m_kdeLog += std::log(m_kdeStep);
-                m_kdeOut.push_back(std::exp(m_kdeLog));
-                m_kdeBusy = true;
-            }
-        } else if (base < uOverview() - ZoomEpsilon) {
+        notchIn(base, inOverview, velocity, now, inputTime);
+    } else {
+        notchOut(base, velocity, now, inputTime);
+    }
+}
+
+void ZoomModel::notchIn(double base, bool inOverview, double velocity, Anim::Duration now, Anim::Duration inputTime)
+{
+    if (inOverview) {
+        if (base < uOverview() - ZoomEpsilon) {
             startSettle(SettleKind::Value, std::min(base + kdeStepLog(), uOverview()), velocity, now);
         } else {
             m_pointerLanding = true;
             armDetent(1, inputTime);
             startSettle(SettleKind::Workspace, 0.0, velocity, now);
         }
-        return;
+    } else if (m_settings.magnifier) {
+        m_kdeLog += std::log(m_kdeStep);
+        m_kdeOut.push_back(std::exp(m_kdeLog));
+        m_kdeBusy = true;
     }
+}
+
+void ZoomModel::notchOut(double base, double velocity, Anim::Duration now, Anim::Duration inputTime)
+{
     if (m_kdeLog > ZoomEpsilon) {
         m_kdeLog = snappedToOne(m_kdeLog - std::log(m_kdeStep));
         m_kdeOut.push_back(std::exp(m_kdeLog));

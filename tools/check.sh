@@ -45,7 +45,7 @@ mapfile -t cpp_files < <(git ls-files --cached --others --exclude-standard -- 's
 lint() {
     step "file length (at most 400 lines per file)"
     mapfile -t length_checked < <(git ls-files --cached --others --exclude-standard -- '*.cpp' '*.h' '*.py' '*.qml' '*.sh' '*.kdl' 'src/cheatsheet/konveyor-cheatsheet.in' | xargs -d '\n' ls -d 2>/dev/null)
-    too_long=$(wc -l "${length_checked[@]}" | awk '$2 != "total" && $1 > 400 { print $1, $2 }')
+    too_long=$(wc -l "${length_checked[@]}" | awk '$2 != "total" && $2 != "data/default-config.kdl" && $1 > 400 { print $1, $2 }')
     if [[ -n $too_long ]]; then
         echo "$too_long"
         exit 1

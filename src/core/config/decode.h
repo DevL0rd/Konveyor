@@ -58,6 +58,7 @@ QString toWritten(const Kdl::Value &value);
 int toKeyword(const Kdl::Value &value, const QStringList &keywords);
 
 double numberArgument(const Kdl::Node &node, Range range);
+double boundedNumberArgument(const Kdl::Node &node, double min, double max);
 double positiveNumberArgument(const Kdl::Node &node, qint64 max);
 qint64 integerArgument(const Kdl::Node &node, Range range);
 QString stringArgument(const Kdl::Node &node);

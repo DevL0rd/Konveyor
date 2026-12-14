@@ -94,6 +94,19 @@ def start_recording():
     seams.record()
 
 
+def wheel_to_floor():
+    from fakepointer import wheel
+
+    previous = None
+    for _ in range(60):
+        wheel(0, 15, ZOOM_MODIFIERS)
+        quiet()
+        current = seams.frames()[-1]["u"]
+        if previous is not None and abs(current - previous) < 0.003:
+            break
+        previous = current
+
+
 def finish_recording():
     quiet()
     trace = seams.frames()

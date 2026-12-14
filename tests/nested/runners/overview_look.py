@@ -272,14 +272,7 @@ def zoom_floor(checks):
     layout = STATE["layout"]
     kit.start_recording()
     move(*kit.CENTER)
-    previous = None
-    for _ in range(60):
-        wheel(0, 15, kit.ZOOM_MODIFIERS)
-        kit.quiet()
-        current = seams.frames()[-1]["u"]
-        if previous is not None and abs(current - previous) < 0.003:
-            break
-        previous = current
+    kit.wheel_to_floor()
     floor = seams.frames()[-1]["u"]
     for _ in range(3):
         wheel(0, 15, kit.ZOOM_MODIFIERS)

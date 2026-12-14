@@ -1,5 +1,8 @@
 #include "overview/overlaydraw.h"
 
+#include "decorations/devicescissor.h"
+
+#include <core/colorspace.h>
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
 #include <opengl/glshader.h>
@@ -56,14 +59,16 @@ QRectF toDevice(const QRectF &logical, double scale)
     return QRectF(logical.topLeft() * scale, logical.size() * scale);
 }
 
+void setSrgbTarget(KWin::GLShader &shader, const OverlayTarget &target)
+{
+    shader.setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, target.viewport.projectionMatrix());
+    shader.setColorspaceUniforms(KWin::ColorDescription::sRGB, target.renderTarget.colorDescription(), KWin::RenderingIntent::Perceptual);
+}
+
 KWin::Region scissorFor(const OverlayTarget &target, const QRectF &logical)
 {
-    const KWin::RenderTarget &renderTarget = target.renderTarget;
-    const QPoint offset = target.viewport.renderOffset();
-    const QSize bufferOffset = renderTarget.transform().map(QSize(offset.x(), offset.y()));
-    const KWin::Rect bounds(QPoint(bufferOffset.width(), bufferOffset.height()), renderTarget.size() - 2 * bufferOffset);
     const KWin::Region device = KWin::Region(target.viewport.mapToDeviceCoordinatesAligned(KWin::RectF(logical))) & target.deviceRegion;
-    return KWin::Region(bounds) & target.viewport.transform().map(device & renderTarget.transformedRect(), renderTarget.transformedSize());
+    return deviceScissor(target.renderTarget, target.viewport, device);
 }
 
 KWin::GLVertexBuffer *quad(const QRectF &device, const QRectF &source, const QMatrix4x4 &content)

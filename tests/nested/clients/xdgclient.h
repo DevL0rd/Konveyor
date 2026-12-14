@@ -85,3 +85,27 @@ inline wl_buffer *makeSolidBuffer(wl_shm *shm, int width, int height, uint32_t c
     close(descriptor);
     return buffer;
 }
+
+template<typename Client> wl_buffer *attachSolidBuffer(Client &client)
+{
+    wl_buffer *previous = client.buffer;
+    client.buffer = makeSolidBuffer(client.globals.shm, client.width, client.height, 0xff30a050u);
+    wl_surface_attach(client.surface, client.buffer, 0, 0);
+    wl_surface_damage_buffer(client.surface, 0, 0, client.width, client.height);
+    xdg_surface_set_window_geometry(client.xdgSurface, 0, 0, client.width, client.height);
+    return previous;
+}
+
+template<typename Client>
+void openToplevel(Client &client, const xdg_surface_listener &surfaceListener, const xdg_toplevel_listener &toplevelListener,
+    const char *appId, const char *title)
+{
+    client.surface = wl_compositor_create_surface(client.globals.compositor);
+    client.xdgSurface = xdg_wm_base_get_xdg_surface(client.globals.shell, client.surface);
+    xdg_surface_add_listener(client.xdgSurface, &surfaceListener, &client);
+    client.toplevel = xdg_surface_get_toplevel(client.xdgSurface);
+    xdg_toplevel_add_listener(client.toplevel, &toplevelListener, &client);
+    xdg_toplevel_set_app_id(client.toplevel, appId);
+    xdg_toplevel_set_title(client.toplevel, title);
+    wl_surface_commit(client.surface);
+}

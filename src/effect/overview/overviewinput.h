@@ -109,6 +109,7 @@ private:
     void handleKey(Qt::Key key, bool repeat);
     void escape();
     void moveSelection(Layout::Direction direction);
+    bool forWindow(Layout::WindowId id, const std::function<void(const Layout::WorkspaceStack &, const Layout::CanvasWindow &)> &use);
     void zoomAroundSelection(int direction);
     void landOnSelection();
     void click(const OverviewHit &hit);

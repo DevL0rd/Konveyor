@@ -33,11 +33,11 @@ private Q_SLOTS:
         for (const QStringList &arguments : {QStringList {}, QStringList {QStringLiteral("--help")}}) {
             const ProgramResult result = konveyor(arguments);
             QCOMPARE(result.exitCode, 0);
-            for (const QString &word : {QStringLiteral("msg [--json] <request>"), QStringLiteral("validate [-c <path>]"),
-                     QStringLiteral("restore-shortcuts"), QStringLiteral("windows"), QStringLiteral("workspaces"),
-                     QStringLiteral("outputs"), QStringLiteral("focused-window"), QStringLiteral("focused-output"), QStringLiteral("binds"),
-                     QStringLiteral("action <name> [args]"), QStringLiteral("load-config-file"), QStringLiteral("version"),
-                     QStringLiteral("config set")}) {
+            for (const QString &word :
+                {QStringLiteral("msg [--json] <request>"), QStringLiteral("validate [-c <path>]"), QStringLiteral("restore-shortcuts"),
+                    QStringLiteral("windows"), QStringLiteral("workspaces"), QStringLiteral("outputs"), QStringLiteral("focused-window"),
+                    QStringLiteral("focused-output"), QStringLiteral("binds"), QStringLiteral("action <name> [args]"),
+                    QStringLiteral("load-config-file"), QStringLiteral("version"), QStringLiteral("config set")}) {
                 QVERIFY2(result.out.contains(word), qPrintable(word));
             }
         }
@@ -131,9 +131,8 @@ private Q_SLOTS:
         QVERIFY(writeFile(operations,
             R"({"config":[{"op":"setValue","path":"layout/gaps","args":[8]},{"op":"setFlag","path":"disable-minimize","enabled":true}]})"));
 
-        const ProgramResult result = konveyor(
-            {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"), QStringLiteral("--operations"), operations,
-                QStringLiteral("--file"), config});
+        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
+            QStringLiteral("--operations"), operations, QStringLiteral("--file"), config});
         QCOMPARE(result.exitCode, 0);
         QCOMPARE(result.err, QString());
         QFile file(config);
@@ -176,8 +175,8 @@ private Q_SLOTS:
     void configSetReportsAnUnreadableOperationsFile()
     {
         const QString missing = m_session->dir(QStringLiteral("home")) + QStringLiteral("/missing.json");
-        const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
-            QStringLiteral("--operations"), missing});
+        const ProgramResult result = konveyor(
+            {QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"), QStringLiteral("--operations"), missing});
         QCOMPARE(result.exitCode, 1);
         QVERIFY(result.err.contains(QStringLiteral("cannot read %1").arg(missing)));
     }
@@ -187,8 +186,7 @@ private Q_SLOTS:
         const QString config = m_session->dir(QStringLiteral("home")) + QStringLiteral("/mixed.kdl");
         QVERIFY(writeFile(config, "layout {\n    gaps 16\n}\n"));
         const QString operations = m_session->dir(QStringLiteral("home")) + QStringLiteral("/mixed-ops.json");
-        QVERIFY(writeFile(operations,
-            R"({"config":[{"op":"setValue","path":"layout/gaps","args":[8]}],"taskbar":{"noSuchKey":1}})"));
+        QVERIFY(writeFile(operations, R"({"config":[{"op":"setValue","path":"layout/gaps","args":[8]}],"taskbar":{"noSuchKey":1}})"));
         const ProgramResult result = konveyor({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("--no-dbus"),
             QStringLiteral("--operations"), operations, QStringLiteral("--file"), config});
         QCOMPARE(result.exitCode, 1);

@@ -2,6 +2,7 @@
 
 #include "config/log.h"
 #include "decorations/bordershaders.h"
+#include "decorations/devicescissor.h"
 
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
@@ -43,16 +44,6 @@ void applyBlend(Config::BorderBlend blend)
         glBlendFunc(GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA);
         break;
     }
-}
-
-KWin::Region scissorRegion(const BorderLayerPainter::Target &target)
-{
-    const KWin::RenderTarget &renderTarget = target.renderTarget;
-    const QPoint offset = target.viewport.renderOffset();
-    const QSize bufferOffset = renderTarget.transform().map(QSize(offset.x(), offset.y()));
-    const KWin::Rect bounds(QPoint(bufferOffset.width(), bufferOffset.height()), renderTarget.size() - 2 * bufferOffset);
-    return KWin::Region(bounds)
-        & target.viewport.transform().map(target.deviceRegion & renderTarget.transformedRect(), renderTarget.transformedSize());
 }
 
 void uploadAndRender(const std::vector<Render::BorderVertex> &vertices, const KWin::Region &scissor)
@@ -146,7 +137,7 @@ bool BorderLayerPainter::loadReactive()
 
 void BorderLayerPainter::draw(const Target &target, const Render::BorderLayerShape &shape, const QList<Layer> &layers)
 {
-    const KWin::Region scissor = scissorRegion(target);
+    const KWin::Region scissor = deviceScissor(target.renderTarget, target.viewport, target.deviceRegion);
     if (scissor.isEmpty() || !load()) {
         return;
     }

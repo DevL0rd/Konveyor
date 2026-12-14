@@ -121,7 +121,7 @@ stdenv.mkDerivation {
     mv "$PLUGINDIR/konveyor_effect.so" "$PLUGINDIR/${pluginId}.so"
     mv "$PLUGINDIR/process_monitor_telemetry.so" "$PLUGINDIR/${telemetryPluginId}.so"
 
-    rm -f "$WIDGETS_DIR/install.sh" "$WIDGETS_DIR/uninstall.sh" "$WIDGETS_DIR/lib.sh"
+    rm -f "$WIDGETS_DIR/install.sh" "$WIDGETS_DIR/uninstall.sh" "$WIDGETS_DIR/lib.sh" "$WIDGETS_DIR/foreignkeys.sh"
 
     mkdir -p "$out/share/konveyor"
     printf '%s\n' ${pluginId} > "$out/share/konveyor/plugin-id"

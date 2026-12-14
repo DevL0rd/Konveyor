@@ -1,5 +1,3 @@
-import os
-import subprocess
 import time
 
 import numpy as np
@@ -8,9 +6,7 @@ import overview_kit as kit
 import overview_pixels as pix
 import overview_scene as scene
 import seams
-from fakepointer import move, wheel
-from kwinsession import CLIENTS, wait_for
-from sessionguard import popen
+from fakepointer import move
 
 PRESETS = ("none", "subtle", "default", "showy")
 FAST_SPRING = "stiffness=700 epsilon"
@@ -22,15 +18,7 @@ NOISE = 3.0
 
 
 def start_detail_wallpapers(checks):
-    screens = kit.outputs()
-    log = open(os.environ["KONVEYOR_KWIN_LOG"], "a")
-    processes = []
-    for name, (x, y, width, height) in screens.items():
-        move(x + width / 2, y + height / 2)
-        processes.append(popen(["qml6", str(CLIENTS / "detail-wallpaper-client.qml")], stdout=log, stderr=subprocess.STDOUT))
-        checks.expect(wait_for(lambda: name in scene.desktop_outputs(), 60), f"the detailed wallpaper of {name} opens on {name}")
-    move(*kit.CENTER)
-    checks.expect(wait_for(lambda: scene.wallpaper_visible(screens), 60), "a wallpaper is drawn on every output")
+    processes = scene.start_wallpapers(checks, "detail-wallpaper-client.qml", "detailed wallpaper")
     time.sleep(1.0)
     return processes
 
@@ -58,14 +46,7 @@ def at_floor(name):
     kit.open_overview()
     move(*kit.CENTER)
     kit.start_recording()
-    previous = None
-    for _ in range(60):
-        wheel(0, 15, kit.ZOOM_MODIFIERS)
-        kit.quiet()
-        current = seams.frames()[-1]["u"]
-        if previous is not None and abs(current - previous) < 0.003:
-            break
-        previous = current
+    kit.wheel_to_floor()
     kit.finish_recording()
     return shot(name)
 

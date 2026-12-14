@@ -1,6 +1,7 @@
 #include "overview/overlayart.h"
 
 #include "config/log.h"
+#include "overview/paintedtexture.h"
 
 #include <effect/effecthandler.h>
 #include <opengl/gltexture.h>
@@ -201,22 +202,11 @@ KWin::GLTexture *OverlayArt::cached(const QString &key, const QSize &pixels, dou
         qCWarning(lcKonveyor) << "konveyor: overlay art has no size for" << key;
         return nullptr;
     }
-    QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
-    image.setDevicePixelRatio(scale);
-    image.fill(Qt::transparent);
-    {
-        QPainter painter(&image);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setRenderHint(QPainter::TextAntialiasing);
-        paint(painter);
-    }
-    std::unique_ptr<KWin::GLTexture> texture = KWin::GLTexture::upload(image);
+    std::unique_ptr<KWin::GLTexture> texture = uploadPainted(pixels, scale, paint);
     if (!texture) {
         qCWarning(lcKonveyor) << "konveyor: an overlay art texture upload failed for" << key;
         return nullptr;
     }
-    texture->setFilter(GL_LINEAR);
-    texture->setWrapMode(GL_CLAMP_TO_EDGE);
     return m_textures.insert_or_assign(key, std::move(texture)).first->second.get();
 }
 

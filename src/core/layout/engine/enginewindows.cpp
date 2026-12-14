@@ -274,8 +274,7 @@ void Engine::updateWindowProperties(WindowId id, const WindowProperties &propert
     window.markRulesDirty();
     if (Workspace *workspace = d->workspaceOf(id)) {
         if (window.isOpenPlacementPending()) {
-            const auto openFloating
-                = resolveWindowRules(d->config.windowRules, contextFor(properties, false), d->atStartup()).openFloating;
+            const auto openFloating = resolveWindowRules(d->config.windowRules, contextFor(properties, false), d->atStartup()).openFloating;
             if (openFloating && *openFloating != workspace->isFloating(id)) {
                 workspace->placeWindowFloating(id, *openFloating);
                 d->tileOf(id)->window().setOpenPlacementPending(true);
@@ -363,52 +362,6 @@ bool Engine::Private::focusWindow(WindowId id)
         return true;
     }
     return std::ranges::any_of(orphanWorkspaces, [id](Workspace &workspace) { return workspace.activateWindow(id); });
-}
-
-void Engine::setLayoutFocused(bool focused)
-{
-    if (d->layoutFocused != focused) {
-        d->layoutFocused = focused;
-        d->refresh();
-    }
-}
-
-void Engine::setWindowFullscreen(WindowId id, bool fullscreen)
-{
-    qCInfo(lcKonveyor) << "konveyor: layout fullscreen for window" << id << "=" << fullscreen
-                       << "known =" << (d->workspaceOf(id) != nullptr);
-    if (fullscreen) {
-        d->dropDraggedWindow(id);
-    }
-    if (Workspace *workspace = d->workspaceOf(id)) {
-        Tile *tile = workspace->tileFor(id);
-        const bool keepPresentation = !fullscreen && !workspace->isFloating(id) && !tile->returnsToFloating
-            && tile->window().requestedMode() == WindowMode::Fullscreen && d->isLockedToOutputSize(id);
-        if (keepPresentation) {
-            d->presentOverOutput(id);
-        } else {
-            workspace->setFullscreen(id, fullscreen);
-        }
-        d->refresh();
-    }
-}
-
-void Engine::toggleWindowFillWidth(WindowId id)
-{
-    qCInfo(lcKonveyor) << "konveyor: toggling fill width for window" << id;
-    d->focusWindow(id);
-    if (Workspace *workspace = d->workspaceOf(id)) {
-        workspace->toggleFillWidth(id);
-        d->refresh();
-    }
-}
-
-void Engine::setWindowUrgent(WindowId id, bool urgent)
-{
-    if (Tile *tile = d->tileOf(id)) {
-        tile->window().setUrgent(urgent);
-        d->refresh();
-    }
 }
 
 }

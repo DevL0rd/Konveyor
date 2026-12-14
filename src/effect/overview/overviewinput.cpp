@@ -181,22 +181,31 @@ void OverviewInteraction::moveSelection(Layout::Direction direction)
     }
 }
 
-void OverviewInteraction::zoomAroundSelection(int direction)
+bool OverviewInteraction::forWindow(
+    Layout::WindowId id, const std::function<void(const Layout::WorkspaceStack &, const Layout::CanvasWindow &)> &use)
 {
-    if (!m_selected) {
-        return;
-    }
     for (const Layout::WorkspaceStack &stack : host().readEngine().workspaceStacks()) {
         const std::optional<CanvasPick> pick = m_hits.pickOf(stack.output);
         if (!pick) {
             continue;
         }
-        if (const std::optional<Layout::CanvasWindow> placed = m_hits.placed(*pick, *m_selected)) {
-            m_follow.reset();
-            m_controls.zoomStep(direction, Layout::ZoomFocus {stack.output, placed->screen.center()});
-            return;
+        if (const std::optional<Layout::CanvasWindow> placed = m_hits.placed(*pick, id)) {
+            use(stack, *placed);
+            return true;
         }
     }
+    return false;
+}
+
+void OverviewInteraction::zoomAroundSelection(int direction)
+{
+    if (!m_selected) {
+        return;
+    }
+    forWindow(*m_selected, [this, direction](const Layout::WorkspaceStack &stack, const Layout::CanvasWindow &placed) {
+        m_follow.reset();
+        m_controls.zoomStep(direction, Layout::ZoomFocus {stack.output, placed.screen.center()});
+    });
 }
 
 void OverviewInteraction::landOnSelection()
@@ -205,19 +214,14 @@ void OverviewInteraction::landOnSelection()
         m_controls.closeToReturn();
         return;
     }
-    for (const Layout::WorkspaceStack &stack : host().readEngine().workspaceStacks()) {
-        const std::optional<CanvasPick> pick = m_hits.pickOf(stack.output);
-        if (!pick) {
-            continue;
-        }
-        if (const std::optional<Layout::CanvasWindow> placed = m_hits.placed(*pick, *m_selected)) {
-            m_controls.zoomInto({stack.output, placed->row}, m_selected);
-            return;
-        }
+    const bool landed = forWindow(*m_selected, [this](const Layout::WorkspaceStack &stack, const Layout::CanvasWindow &placed) {
+        m_controls.zoomInto({stack.output, placed.row}, m_selected);
+    });
+    if (!landed) {
+        qCWarning(lcKonveyor) << "konveyor: the selected window" << *m_selected
+                              << "is on no workspace, so the overview closes to its return target";
+        m_controls.closeToReturn();
     }
-    qCWarning(lcKonveyor) << "konveyor: the selected window" << *m_selected
-                          << "is on no workspace, so the overview closes to its return target";
-    m_controls.closeToReturn();
 }
 
 void OverviewInteraction::hover(const QPointF &position)

@@ -9,7 +9,8 @@ version="${1:-}"
 directory="$(cd "${2:-.}" && pwd)"
 cd "$(dirname "$0")/.."
 
-if git submodule status --recursive | grep -q '^[-+U]'; then
+submodules=$(git submodule status --recursive)
+if grep -q '^[-+U]' <<<"$submodules"; then
     echo "error: the submodules aren't checked out at their recorded commits; run: git submodule update --init --recursive" >&2
     exit 1
 fi

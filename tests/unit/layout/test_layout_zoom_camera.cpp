@@ -137,9 +137,7 @@ private Q_SLOTS:
     void panningMovesTheCameraByTheDeltaOverTheZoomAndMomentumStaysInBounds()
     {
         Rig rig(instant(), {makeWide()});
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        rig.evaluate(16ms);
-        const QPointF before = rig.model.frame(Output)->camera;
+        const QPointF before = rig.openOverviewCamera();
         const double zoom = rig.model.limits()->overview;
         rig.model.pan(Output, QPointF(100, 0), rig.at(20ms));
         rig.evaluate(24ms);
@@ -293,9 +291,7 @@ private Q_SLOTS:
     void aDraggedWindowHoldsTheCameraWhileTheRowsChangeUnderIt()
     {
         Rig rig(instant(), {makeWide()});
-        rig.model.zoomTo(ZoomTarget::Overview, rig.at(0ms));
-        rig.evaluate(16ms);
-        const QPointF before = rig.model.frame(Output)->camera;
+        const QPointF before = rig.openOverviewCamera();
         QList<StackWindow> &row = rig.stacks.first().workspaces[1].windows;
         const StackWindow lifted = row.takeLast();
         rig.stacks.first().dragged = StackDrag {1, lifted};

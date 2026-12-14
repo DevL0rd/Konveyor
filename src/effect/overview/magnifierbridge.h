@@ -3,9 +3,12 @@
 #include "anim/duration.h"
 #include "layout/overview/zoomtypes.h"
 
+#include <QByteArray>
 #include <QPointer>
 
 #include <optional>
+
+class QMetaObject;
 
 namespace KWin
 {
@@ -14,6 +17,8 @@ class Effect;
 
 namespace Konveyor
 {
+
+bool hasMethodNamed(const QMetaObject *meta, const QByteArray &name);
 
 class MagnifierBridge
 {

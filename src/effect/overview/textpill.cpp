@@ -1,6 +1,7 @@
 #include "overview/textpill.h"
 
 #include "config/log.h"
+#include "overview/paintedtexture.h"
 
 #include <effect/effecthandler.h>
 #include <opengl/gltexture.h>
@@ -64,13 +65,7 @@ KWin::GLTexture *TextPill::texture(double scale)
         qCWarning(lcKonveyor) << "konveyor: a text pill has no size for" << m_look.text;
         return nullptr;
     }
-    QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
-    image.setDevicePixelRatio(scale);
-    image.fill(Qt::transparent);
-    {
-        QPainter painter(&image);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setRenderHint(QPainter::TextAntialiasing);
+    std::unique_ptr<KWin::GLTexture> texture = uploadPainted(pixels, scale, [this](QPainter &painter) {
         const QRectF rect(QPointF(), m_size);
         const double radius = m_size.height() / 2.0;
         painter.setPen(Qt::NoPen);
@@ -79,14 +74,11 @@ KWin::GLTexture *TextPill::texture(double scale)
         painter.setFont(pillFont());
         painter.setPen(m_look.foreground);
         painter.drawText(rect, Qt::AlignCenter, m_look.text);
-    }
-    std::unique_ptr<KWin::GLTexture> texture = KWin::GLTexture::upload(image);
+    });
     if (!texture) {
         qCWarning(lcKonveyor) << "konveyor: a text pill texture upload failed for" << m_look.text;
         return nullptr;
     }
-    texture->setFilter(GL_LINEAR);
-    texture->setWrapMode(GL_CLAMP_TO_EDGE);
     return m_textures.insert_or_assign(scale, std::move(texture)).first->second.get();
 }
 
