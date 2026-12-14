@@ -360,7 +360,7 @@ set_tests_properties(test_border_style_material PROPERTIES LABELS "unit;settings
 add_executable(test_taskbar_settings unit/settings/test_taskbar_settings.cpp ${PROJECT_SOURCE_DIR}/src/settings/store/taskbarsettings.cpp)
 qt_add_resources(test_taskbar_settings taskbar_schema PREFIX /konveyor BASE ${PROJECT_SOURCE_DIR}/src/settings/store
     FILES ${PROJECT_SOURCE_DIR}/src/settings/store/taskbar.kcfg)
-target_include_directories(test_taskbar_settings PRIVATE ${PROJECT_SOURCE_DIR}/src/settings)
+target_include_directories(test_taskbar_settings PRIVATE ${PROJECT_SOURCE_DIR}/src/settings ${PROJECT_SOURCE_DIR}/src/core)
 target_link_libraries(test_taskbar_settings PRIVATE KF6::ConfigGui KF6::ConfigQml Qt6::Qml Qt6::Test)
 target_compile_options(test_taskbar_settings PRIVATE -Wall -Wextra)
 add_test(NAME test_taskbar_settings COMMAND test_taskbar_settings)

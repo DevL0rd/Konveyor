@@ -1,5 +1,6 @@
 #include "shortcutconflicts.h"
 
+#include "config/configflush.h"
 #include "kglobalaccelinterface.h"
 
 #include <KConfigGroup>
@@ -181,7 +182,7 @@ void ShortcutConflicts::save(const QList<ReleasedShortcut> &released)
         entry.writeEntry("ActionFriendlyName", shortcut.actionFriendlyName);
         entry.writeEntry("Keys", keysToStrings(shortcut.keys));
     }
-    config->syncNow();
+    Konveyor::Config::flushConfig(*config);
 }
 
 void ShortcutConflicts::merge(QList<ReleasedShortcut> &into, const QList<ReleasedShortcut> &extra)

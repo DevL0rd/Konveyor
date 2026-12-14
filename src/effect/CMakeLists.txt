@@ -1,6 +1,6 @@
 find_package(KWin 6.7 REQUIRED COMPONENTS kwineffects)
 find_package(KDecoration3 REQUIRED)
-find_package(KF6 6.33 REQUIRED COMPONENTS CoreAddons GlobalAccel Config ColorScheme Notifications I18n)
+find_package(KF6 REQUIRED COMPONENTS CoreAddons GlobalAccel Config ColorScheme Notifications I18n)
 find_package(XCB REQUIRED COMPONENTS XCB ICCCM)
 kcoreaddons_add_plugin(konveyor_effect INSTALL_NAMESPACE "kwin/effects/plugins")
 

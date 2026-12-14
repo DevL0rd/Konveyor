@@ -1,6 +1,8 @@
-find_package(KF6 6.33 REQUIRED COMPONENTS CoreAddons Service Config)
+find_package(KF6 REQUIRED COMPONENTS CoreAddons Service Config)
 find_package(Qt6 REQUIRED COMPONENTS Quick GuiPrivate DBus ShaderTools)
 include(ECMQmlModule)
+
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 add_library(konveyor_settings_model STATIC
     document/apprules.cpp

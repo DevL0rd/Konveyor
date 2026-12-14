@@ -1,5 +1,7 @@
 #include "store/taskbarsettings.h"
 
+#include "config/configflush.h"
+
 #include <KConfigGroup>
 #include <KConfigLoader>
 #include <KConfigPropertyMap>
@@ -64,7 +66,7 @@ void TaskbarSettings::reset(const QString &key)
 {
     if (KConfigSkeletonItem *item = m_loader->findItemByName(key)) {
         m_config->group(item->group()).deleteEntry(item->key());
-        m_config->syncNow();
+        Konveyor::Config::flushConfig(*m_config);
         reload();
     }
 }

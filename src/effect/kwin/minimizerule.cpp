@@ -1,5 +1,7 @@
 #include "kwin/minimizerule.h"
 
+#include "config/configflush.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -65,7 +67,7 @@ void MinimizeRule::apply(bool blockMinimize)
         general.writeEntry("count", rules.size());
     }
     general.writeEntry(listKey, rules);
-    config->syncNow();
+    Konveyor::Config::flushConfig(*config);
     reloadKWinRules();
 }
 

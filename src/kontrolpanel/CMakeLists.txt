@@ -1,5 +1,5 @@
 find_package(Qt6 REQUIRED COMPONENTS Qml Quick Widgets)
-find_package(KF6 6.33 REQUIRED COMPONENTS I18n WindowSystem Config GlobalAccel)
+find_package(KF6 REQUIRED COMPONENTS I18n WindowSystem Config GlobalAccel)
 find_package(Plasma REQUIRED)
 
 add_library(konveyor_kontrolpanel STATIC kontrolpanelservice.cpp)

@@ -1,5 +1,6 @@
 #include "document/configoperations.h"
 
+#include "config/configflush.h"
 #include "document/configdocument.h"
 
 #include <KConfigGroup>
@@ -368,7 +369,7 @@ std::expected<void, QString> applyTaskbarOperations(const QJsonObject &batch)
             group.writeEntry(it.key(), static_cast<int>(value.toDouble()));
         }
     }
-    if (!config->syncNow()) {
+    if (!Konveyor::Config::flushConfig(*config)) {
         return std::unexpected(QStringLiteral("Could not write %1").arg(config->name()));
     }
     return {};
