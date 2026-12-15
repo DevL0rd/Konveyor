@@ -70,13 +70,6 @@ QSet<KWin::EffectWindow *> WorkspaceTransitions::windowsToHold() const
 void WorkspaceTransitions::holdLeavingWindows()
 {
     VisibilityHolds *holds = m_renderer.holds();
-    if (!holds) {
-        if (!std::exchange(m_reportedMissingHolds, true)) {
-            qCCritical(lcKonveyor) << "konveyor: a workspace transition cannot keep the other workspace painted: the renderer provides no "
-                                      "visibility holds";
-        }
-        return;
-    }
     holds->set(HoldOwner::Transition, windowsToHold());
     m_holding = true;
 }
@@ -87,9 +80,7 @@ void WorkspaceTransitions::releaseHolds()
         return;
     }
     m_holding = false;
-    if (VisibilityHolds *holds = m_renderer.holds()) {
-        holds->release(HoldOwner::Transition);
-    }
+    m_renderer.holds()->release(HoldOwner::Transition);
 }
 
 void WorkspaceTransitions::claim()

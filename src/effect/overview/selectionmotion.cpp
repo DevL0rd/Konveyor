@@ -120,7 +120,7 @@ bool SelectionMotion::lifting(Layout::WindowId id) const
 
 std::optional<double> SelectionMotion::glide() const
 {
-    if (!m_glide || !m_from) {
+    if (!m_glide) {
         return std::nullopt;
     }
     return m_glide->value();

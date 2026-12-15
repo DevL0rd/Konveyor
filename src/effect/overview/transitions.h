@@ -30,7 +30,6 @@ private:
 
     CanvasRenderer &m_renderer;
     bool m_holding = false;
-    bool m_reportedMissingHolds = false;
 };
 
 }

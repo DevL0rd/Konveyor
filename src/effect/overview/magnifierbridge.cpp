@@ -70,9 +70,6 @@ bool MagnifierBridge::isActive() const
 
 std::optional<Layout::KdeState> MagnifierBridge::read(Anim::Duration framePeriod)
 {
-    if (!isUsable()) {
-        return std::nullopt;
-    }
     const std::optional<double> step = number("zoomFactor");
     const std::optional<double> target = number("targetZoom");
     if (!step || !target) {
