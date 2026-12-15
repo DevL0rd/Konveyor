@@ -82,7 +82,7 @@ bool GestureFilter::touchDown(KWin::TouchDownEvent *event)
         m_touchGestureTaken = false;
         m_handlers.touchSequenceStarted();
     }
-    if (KWin::input()->touch()->touchPointCount() == 2 && m_handlers.multiTouchChanged) {
+    if (KWin::input()->touch()->touchPointCount() == 2) {
         m_handlers.multiTouchChanged(true);
     }
     const qint64 timestamp = millisecondsOf(event->time);
@@ -110,9 +110,7 @@ bool GestureFilter::touchUp(KWin::TouchUpEvent *event)
     const bool consumed = (m_observer && m_observer->touchUp(event->id, timestamp)) || m_handlers.touchUp(event->id, timestamp);
     if (KWin::input()->touch()->touchPointCount() == 0) {
         m_touchGestureTaken = false;
-        if (m_handlers.multiTouchChanged) {
-            m_handlers.multiTouchChanged(false);
-        }
+        m_handlers.multiTouchChanged(false);
     }
     return consumed;
 }
@@ -127,9 +125,7 @@ bool GestureFilter::touchCancel()
         m_observer->touchCancel();
     }
     m_handlers.touchCancel();
-    if (m_handlers.multiTouchChanged) {
-        m_handlers.multiTouchChanged(false);
-    }
+    m_handlers.multiTouchChanged(false);
     return false;
 }
 

@@ -67,9 +67,6 @@ bool removeMonitorWindow(MonitorWindowMap &windows, KWin::Window *window, const 
 void KonveyorEffect::observeMonitorOverlay(KWin::Window *window)
 {
     static const QRegularExpression pattern(QStringLiteral("^Konveyor Monitor (Overlay|Panel) (\\d+) ([0-2])$"));
-    if (!window) {
-        return;
-    }
     const QRegularExpressionMatch match = pattern.match(window->caption());
     if (match.hasMatch()) {
         const bool panel = match.captured(1) == QLatin1String("Panel");

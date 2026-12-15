@@ -191,7 +191,7 @@ void KonveyorEffect::endPeek()
         setKeptVisible(faded, false);
     }
     peek.fade = fadeTo(d->clock, peek.fade, 1.0);
-    if (peek.slide && peek.asideFrame) {
+    if (peek.slide) {
         peek.slideFrom = slidePosition(peek, peek.asideFrame->topLeft());
         peek.slide = Anim::Animation(d->clock, 0.0, 1.0, 0.0, d->config.config().animations.windowMovement);
     }
@@ -229,7 +229,7 @@ void KonveyorEffect::trackPeekPointer(const QPointF &position)
 
 void KonveyorEffect::placePeekedWindow(QList<Layout::WindowState> &states) const
 {
-    if (!d->peek || !d->peek->asideFrame || !d->peek->slide || !d->peek->kept) {
+    if (!d->peek || !d->peek->slide || !d->peek->kept) {
         return;
     }
     const std::optional<Layout::WindowId> id = d->windows.idOf(d->peek->kept);
@@ -256,15 +256,15 @@ bool KonveyorEffect::stepPeek()
         return false;
     }
     DesktopPeek &peek = *d->peek;
-    const double alpha = peek.fade ? peek.fade->value() : 1.0;
+    const double alpha = peek.fade->value();
     const PeekedWindow *minimapLayer = !peek.kept && d->metaHold.isMinimapShown() && !peek.faded.isEmpty() ? &peek.faded.back() : nullptr;
     for (PeekedWindow &faded : peek.faded) {
         setDragFade(faded.window, alpha);
-        if (peek.fade && peek.fade->isFinished() && !peek.restoring) {
+        if (peek.fade->isFinished() && !peek.restoring) {
             setKeptVisible(faded, &faded == minimapLayer);
         }
     }
-    const bool fading = peek.fade && !peek.fade->isFinished();
+    const bool fading = !peek.fade->isFinished();
     const bool sliding = peek.slide && !peek.slide->isFinished();
     if (peek.restoring && !fading && !sliding) {
         finishPeek();
