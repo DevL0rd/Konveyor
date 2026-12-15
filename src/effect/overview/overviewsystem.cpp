@@ -300,13 +300,14 @@ QJsonDocument OverviewSystem::status() const
         {QStringLiteral("kde_zoom"), kdeZoomUsable()},
         {QStringLiteral("kde_overview"), KWin::effects->findEffect(QStringLiteral("overview")) != nullptr},
         {QStringLiteral("opengl"), KWin::effects->isOpenGLCompositing()},
-        {QStringLiteral("zoom_paused"), m_magnifier->paused()},
     });
 }
 
 QJsonDocument OverviewSystem::zoomTrace() const
 {
-    return m_renderer->trace();
+    QJsonObject trace = m_renderer->trace().object();
+    trace.insert(QStringLiteral("zoom_paused"), m_magnifier->paused());
+    return QJsonDocument(trace);
 }
 
 QString OverviewSystem::debugAction(const QJsonObject &action)

@@ -8,6 +8,8 @@
 #include <wayland_server.h>
 #include <workspace.h>
 
+#include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace Konveyor
@@ -81,7 +83,7 @@ Layout::KdeState ZoomController::kdeState()
     if (!m_bridge.isUsable()) {
         return {1.0, false, 1.0, Anim::Duration::zero()};
     }
-    if (const std::optional<Layout::KdeState> state = m_bridge.read(m_framePeriod)) {
+    if (const std::optional<Layout::KdeState> state = m_bridge.read(std::max(m_framePeriod, m_paintTime))) {
         return *state;
     }
     applySettings();
@@ -118,6 +120,7 @@ void ZoomController::advanceTime(Anim::Duration zoomTime)
         if (m_pauseAt && m_raw >= *m_pauseAt) {
             m_pausedTotal += m_raw - *m_pauseAt;
             m_raw = *std::exchange(m_pauseAt, std::nullopt);
+            m_pauseAnchor = zoomTime;
             m_pauseDue = true;
         }
     }
@@ -126,6 +129,7 @@ void ZoomController::advanceTime(Anim::Duration zoomTime)
 
 void ZoomController::prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Duration zoomTime)
 {
+    m_paintStart = std::chrono::steady_clock::now();
     if (!m_enabled) {
         return;
     }
@@ -152,6 +156,7 @@ void ZoomController::prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Durati
 
 void ZoomController::postPaintScreen()
 {
+    m_paintTime = std::chrono::steady_clock::now() - m_paintStart;
     if (std::exchange(m_nextFrame, false)) {
         KWin::effects->addRepaintFull();
     }

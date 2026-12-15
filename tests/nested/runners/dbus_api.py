@@ -77,7 +77,7 @@ def overview_queries(checks):
         all(isinstance(status[key], bool) for key in ("enabled", "hints_shown", "kde_overview", "kde_zoom", "opengl")),
         f"OverviewStatus answers its flags with booleans ({status})",
     )
-    checks.equal(json.loads(konveyor("ZoomTrace")), {"recording": False, "frames": []}, "ZoomTrace before recording is empty")
+    checks.equal(json.loads(konveyor("ZoomTrace")), {"recording": False, "frames": [], "zoom_paused": False}, "ZoomTrace before recording is empty and the zoom runs")
     checks.equal(zoom_trace_debug(True), "", "the zoom-trace debug action starts recording")
     activate("A")
     activate("B")

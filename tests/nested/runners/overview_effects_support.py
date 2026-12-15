@@ -161,7 +161,7 @@ def pause_at(delay):
 def pause_after(seconds, launch):
     seams.pause_after(seconds)
     launch()
-    if not wait_for(lambda: kit.status()["zoom_paused"], 30):
+    if not wait_for(seams.zoom_paused, 30):
         raise RuntimeError(f"the zoom did not pause {seconds} s after the overview request")
 
 

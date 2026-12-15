@@ -8,6 +8,7 @@
 #include "overview/magnifierbridge.h"
 #include "overview/overviewpart.h"
 
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -124,6 +125,8 @@ private:
     std::unique_ptr<KdeOverviewRedirect> m_redirect;
     std::deque<Command> m_commands;
     Anim::Duration m_framePeriod {};
+    std::chrono::steady_clock::time_point m_paintStart;
+    Anim::Duration m_paintTime {};
     Anim::Duration m_pausedTotal {};
     std::optional<Anim::Duration> m_pauseAnchor;
     std::optional<Anim::Duration> m_pauseDelay;
