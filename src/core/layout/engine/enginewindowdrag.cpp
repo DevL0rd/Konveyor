@@ -43,7 +43,7 @@ bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer, const WindowDr
     const Tile *tile = workspace->tileFor(id);
     const auto tilePos = workspace->tileRenderPosition(id);
     const std::optional<RestorePlacement> origin = placementOf(id);
-    if (!tile || !tilePos || !origin) {
+    if (!tilePos || !origin) {
         return false;
     }
 
@@ -71,21 +71,12 @@ bool Engine::beginWindowDrag(WindowId id, const QPointF &pointer, const WindowDr
     return true;
 }
 
-bool Engine::Private::liftDraggedTile()
+void Engine::Private::liftDraggedTile()
 {
     WindowDrag &move = *windowDrag;
     Workspace *workspace = workspaceOf(move.window);
-    if (!workspace) {
-        windowDrag.reset();
-        return false;
-    }
     workspace->setFullscreen(move.window, false);
     workspace->setMaximized(move.window, false);
-    workspace = workspaceOf(move.window);
-    if (!workspace) {
-        windowDrag.reset();
-        return false;
-    }
 
     DetachedTile removed = workspace->removeTile(move.window);
     removed.tile.stopSlides();
@@ -94,14 +85,11 @@ bool Engine::Private::liftDraggedTile()
     move.fillsWidth = removed.fillsWidth;
     move.isFloating = removed.isFloating;
     move.tile = std::move(removed.tile);
-    return true;
 }
 
 void Engine::Private::beginInteractiveMoving(const QString &output)
 {
-    if (!liftDraggedTile()) {
-        return;
-    }
+    liftDraggedTile();
     WindowDrag &move = *windowDrag;
     if (!move.isFloating) {
         move.tile->fadeOpacity(1.0, DraggedWindowOpacity, options->animations.windowMovement);
@@ -156,11 +144,7 @@ void Engine::Private::pullDraggedTile(QPointF delta, const QString &output)
     move.pointerDelta += delta;
     const double squared = QPointF::dotProduct(move.pointerDelta, move.pointerDelta);
     const double factor = DragDetachResistance.band(squared / DragDetachDistanceSq);
-    if (Workspace *workspace = workspaceOf(move.window)) {
-        if (Tile *tile = workspace->tileFor(move.window)) {
-            tile->dragOffset = move.pointerDelta * factor;
-        }
-    }
+    workspaceOf(move.window)->tileFor(move.window)->dragOffset = move.pointerDelta * factor;
     if (move.isFloating || squared >= DragDetachDistanceSq) {
         beginInteractiveMoving(output);
     }

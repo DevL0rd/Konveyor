@@ -199,23 +199,16 @@ void Monitor::moveColumnToWorkspace(std::size_t idx, bool activate)
     const quint64 columnId = active->id();
     QPointF oldRenderPos = m_workspaces[sourceIndex].scrolling().columnRenderPosition(columnId).value_or(QPointF());
     auto column = m_workspaces[sourceIndex].removeActiveColumn();
-    if (!column) {
-        return;
-    }
     oldRenderPos.ry() += workspaceHeightWithGap() * (static_cast<double>(sourceIndex) - static_cast<double>(newIndex));
 
     const Config::AnimationParams config = activate ? m_options->animations.workspaceSwitch : m_options->animations.windowMovement;
     const WorkspaceId newId = m_workspaces[newIndex].id();
     addColumn(newIndex, std::move(*column), activate, config);
 
-    const auto finalIndex = indexOfWorkspace(newId);
-    if (!finalIndex) {
-        return;
-    }
-    ColumnStrip &scrolling = m_workspaces[*finalIndex].scrolling();
+    ColumnStrip &scrolling = m_workspaces[*indexOfWorkspace(newId)].scrolling();
     Column *moved = scrolling.columnById(columnId);
     const auto newPos = scrolling.columnRenderPosition(columnId);
-    if (moved && newPos) {
+    if (newPos) {
         moved->slideFromWith(oldRenderPos - *newPos, config);
     }
 }

@@ -105,9 +105,6 @@ void Engine::Private::moveWindowToMonitor(
         return;
     }
     Workspace *workspace = workspaceOf(*id);
-    if (!workspace) {
-        return;
-    }
     if (workspace->tileFor(*id)->coversLockedOutput) {
         workspace->setFullscreen(*id, false);
     }
@@ -130,7 +127,7 @@ void Engine::Private::moveWindowToMonitor(
 
 void Engine::Private::moveColumnToMonitor(std::size_t monitorIndex, bool activate, std::optional<std::size_t> workspaceIndex)
 {
-    if (monitorIndex >= monitors.size() || monitorIndex == activeMonitorIndex || monitors.empty()) {
+    if (monitorIndex >= monitors.size() || monitorIndex == activeMonitorIndex) {
         return;
     }
     const std::size_t sourceIndex = std::min(activeMonitorIndex, monitors.size() - 1);
@@ -161,7 +158,7 @@ void Engine::Private::moveColumnToMonitor(std::size_t monitorIndex, bool activat
 
 void Engine::Private::moveWorkspaceToMonitor(std::size_t monitorIndex)
 {
-    if (monitorIndex >= monitors.size() || monitorIndex == activeMonitorIndex || monitors.empty()) {
+    if (monitorIndex >= monitors.size() || monitorIndex == activeMonitorIndex) {
         return;
     }
     const std::size_t sourceIndex = std::min(activeMonitorIndex, monitors.size() - 1);
@@ -210,7 +207,7 @@ void Engine::Private::revealWindowOnMonitor(std::size_t monitorIndex, WindowId w
 
 void Engine::Private::moveAllWindowsToMonitor(std::size_t monitorIndex)
 {
-    if (monitorIndex >= monitors.size() || monitors.empty()) {
+    if (monitorIndex >= monitors.size()) {
         return;
     }
 

@@ -92,9 +92,7 @@ void Engine::Private::finishCanvasDrag(WindowDrag move)
     const QList<std::pair<WorkspaceId, ViewHold>> holds {
         {source->id(), source->holdView()}, {targetId, monitor->workspaces()[*before].holdView()}};
     windowDrag = std::move(move);
-    if (!liftDraggedTile()) {
-        return;
-    }
+    liftDraggedTile();
     const std::size_t index = *monitor->indexOfWorkspace(targetId);
     const DropSlot position = anchor ? monitor->workspaces()[index].canvasSlot(*anchor) : DropSlot {DropSlot::Kind::Floating, 0, 0};
     placeDroppedTile(*monitor, index, position, workspaceRenderOffsets(*monitor)[index], false);

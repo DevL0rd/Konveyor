@@ -12,7 +12,7 @@ bool Engine::Private::isLockedToOutputSize(WindowId id)
 {
     const Tile *tile = tileOf(id);
     const Monitor *monitor = monitorOf(id);
-    if (!tile || !monitor) {
+    if (!monitor) {
         return false;
     }
     const WindowProperties &properties = tile->window().properties();
@@ -29,9 +29,6 @@ void Engine::Private::presentOverOutput(WindowId id)
 {
     Workspace *workspace = workspaceOf(id);
     const Monitor *monitor = monitorOf(id);
-    if (!workspace || !monitor) {
-        return;
-    }
     qCInfo(lcKonveyor) << "konveyor: window" << id << "is locked to the size of" << monitor->outputName()
                        << "so it covers it in its column";
     workspace->setFullscreen(id, true);

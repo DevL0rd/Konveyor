@@ -155,8 +155,8 @@ QRectF Engine::Private::floatingFrameOf(const Workspace &workspace, WindowId id)
 void Engine::Private::restoreFloatingFrame(WindowId id, const QRectF &frame)
 {
     Workspace *workspace = workspaceOf(id);
-    const Tile *tile = workspace ? workspace->tileFor(id) : nullptr;
-    if (tile && workspace->isFloating(id)) {
+    const Tile *tile = workspace->tileFor(id);
+    if (workspace->isFloating(id)) {
         workspace->setFloatingFrame(id, frame.topLeft() - tile->windowOffset(), frame.size());
     }
 }

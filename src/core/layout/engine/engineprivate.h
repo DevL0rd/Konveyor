@@ -189,7 +189,7 @@ struct Engine::Private
 
     void beginInteractiveMoving(const QString &output);
     void pullDraggedTile(QPointF delta, const QString &output);
-    bool liftDraggedTile();
+    void liftDraggedTile();
     void finishCanvasDrag(WindowDrag move);
     void placeDroppedTile(Monitor &monitor, std::size_t workspaceIndex, const DropSlot &position, double workspaceY, bool activate);
     void stopEdgeScroll();

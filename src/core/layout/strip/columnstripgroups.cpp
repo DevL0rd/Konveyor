@@ -8,13 +8,9 @@ namespace Konveyor::Layout
 namespace
 {
 
-std::optional<std::size_t> indexOfColumn(const std::vector<Column> &columns, quint64 id)
+std::size_t indexOfColumn(const std::vector<Column> &columns, quint64 id)
 {
-    const auto it = std::ranges::find(columns, id, &Column::id);
-    if (it == columns.end()) {
-        return std::nullopt;
-    }
-    return static_cast<std::size_t>(it - columns.begin());
+    return static_cast<std::size_t>(std::ranges::find(columns, id, &Column::id) - columns.begin());
 }
 
 }
@@ -58,14 +54,14 @@ void ColumnStrip::addToAppStack(const std::vector<std::size_t> &appColumns, Tile
 
     std::size_t total = 0;
     for (const quint64 id : ids) {
-        total += m_columns[*indexOfColumn(m_columns, id)].tiles.size();
+        total += m_columns[indexOfColumn(m_columns, id)].tiles.size();
     }
     for (std::size_t i = 0; i + 1 < ids.size(); ++i) {
         const std::size_t target = total / ids.size() + (i < total % ids.size() ? 1 : 0);
-        while (m_columns[*indexOfColumn(m_columns, ids[i])].tiles.size() > target) {
-            const std::size_t from = *indexOfColumn(m_columns, ids[i]);
+        while (m_columns[indexOfColumn(m_columns, ids[i])].tiles.size() > target) {
+            const std::size_t from = indexOfColumn(m_columns, ids[i]);
             DetachedTile moved = detachTileAt(from, m_columns[from].tiles.size() - 1, std::nullopt);
-            insertIntoColumn(*indexOfColumn(m_columns, ids[i + 1]), 0, std::move(moved.tile), false);
+            insertIntoColumn(indexOfColumn(m_columns, ids[i + 1]), 0, std::move(moved.tile), false);
         }
     }
 

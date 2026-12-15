@@ -192,9 +192,6 @@ Workspace *Engine::Private::workspaceForPlacement(const NewWindowPlan &plan)
 void Engine::Private::finishPlacement(WindowId id, const NewWindowPlan &plan, const std::optional<RestorePlacement> &restore)
 {
     Workspace *placed = workspaceOf(id);
-    if (!placed) {
-        return;
-    }
     if (restore) {
         restorePresentation(*placed, id, *restore);
     }
@@ -205,9 +202,7 @@ void Engine::Private::finishPlacement(WindowId id, const NewWindowPlan &plan, co
         placed->setMaximized(id, true);
     }
     if (!restore) {
-        if (Tile *tile = tileOf(id)) {
-            tile->window().setOpenPlacementPending(true);
-        }
+        tileOf(id)->window().setOpenPlacementPending(true);
     }
     placed->animateOpening(id);
     if (resolveActivation(plan.activate, false) && plan.monitorIndex < monitors.size()) {
@@ -318,7 +313,7 @@ void Engine::setFloatingFrame(WindowId id, const QRectF &frame)
     }
     Workspace &workspace = monitor->workspaces()[*index];
     const Tile *tile = workspace.tileFor(id);
-    if (!tile || !workspace.isFloating(id)) {
+    if (!workspace.isFloating(id)) {
         return;
     }
     const QPointF origin = d->originOf(monitor->outputName()) + QPointF(0.0, d->workspaceRenderOffsets(*monitor)[*index]);
@@ -331,7 +326,7 @@ void Engine::moveFloatingWindowToOutput(WindowId id, const QString &output)
     const auto target = d->monitorIndexByName(output);
     const auto source = d->monitorIndexOf(id);
     Workspace *workspace = d->workspaceOf(id);
-    if (!target || !source || *target == *source || !workspace || !workspace->isFloating(id)) {
+    if (!target || !source || *target == *source || !workspace->isFloating(id)) {
         return;
     }
     d->moveWindowToMonitor(id, *target, true, std::nullopt);
