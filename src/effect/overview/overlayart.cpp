@@ -198,10 +198,6 @@ KWin::GLTexture *OverlayArt::cached(const QString &key, const QSize &pixels, dou
     if (found != m_textures.end()) {
         return found->second.get();
     }
-    if (pixels.isEmpty()) {
-        qCWarning(lcKonveyor) << "konveyor: overlay art has no size for" << key;
-        return nullptr;
-    }
     std::unique_ptr<KWin::GLTexture> texture = uploadPainted(pixels, scale, paint);
     if (!texture) {
         qCWarning(lcKonveyor) << "konveyor: an overlay art texture upload failed for" << key;

@@ -61,10 +61,6 @@ KWin::GLTexture *TextPill::texture(double scale)
         return found->second.get();
     }
     const QSize pixels(static_cast<int>(std::ceil(m_size.width() * scale)), static_cast<int>(std::ceil(m_size.height() * scale)));
-    if (pixels.isEmpty()) {
-        qCWarning(lcKonveyor) << "konveyor: a text pill has no size for" << m_look.text;
-        return nullptr;
-    }
     std::unique_ptr<KWin::GLTexture> texture = uploadPainted(pixels, scale, [this](QPainter &painter) {
         const QRectF rect(QPointF(), m_size);
         const double radius = m_size.height() / 2.0;
