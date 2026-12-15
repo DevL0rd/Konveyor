@@ -22,6 +22,7 @@ Item {
     readonly property var activeWorkspace: workspaces.find(workspace => workspace.is_active) || null
     readonly property var taskWorkspaces: onlyThisScreen ? (activeWorkspace ? [activeWorkspace] : [])
         : konveyor.workspaces.filter(workspace => workspace.is_active).sort((a, b) => outputX(a.output) - outputX(b.output))
+    readonly property var resolvedPins: TaskOrder.resolvedPins(pins, tasks.preferred)
     readonly property var labels: TaskOrder.shortcutLabels(konveyor.binds)
     readonly property bool merge: groupMode === 1 || (groupMode === 0 && activeWorkspace !== null && activeWorkspace.group_app_windows !== "off")
     readonly property var allWindows: items.reduce((all, entry) => all.concat(entry.windows), [])
@@ -85,7 +86,7 @@ Item {
             windowsById: byId,
             rows: visible.rows,
             parkedAfter: visible.parkedAfter,
-            pins: pins,
+            pins: resolvedPins,
             launchers: tasks.launchers,
             merge: merge
         })
@@ -120,7 +121,7 @@ Item {
         for (const id in pending) {
             const index = columns.findIndex(column => column.length === 1 && String(column[0]) === id)
             if (index >= 0 && appKeys[index]) {
-                const target = TaskOrder.pinPlacement(appKeys, index, pins)
+                const target = TaskOrder.pinPlacement(appKeys, index, resolvedPins)
                 if (target > 0 && !(opening && opening.appKey === appKeys[index]))
                     konveyor.moveColumn(Number(id), target)
             } else if (Date.now() - pending[id] < 3000) {
@@ -217,8 +218,12 @@ Item {
             tasks.launch(entry.appKey)
     }
 
+    function editPins(next) {
+        pinsEdited(TaskOrder.storedPins(next, pins, tasks.preferred))
+    }
+
     function togglePin(entry) {
-        const next = pins.slice()
+        const next = resolvedPins.slice()
         const at = next.indexOf(entry.appKey)
         if (at >= 0) {
             next.splice(at, 1)
@@ -227,7 +232,7 @@ Item {
             const before = TaskOrder.pinOrder(items.slice(0, position), next)
             next.splice(before.length > 0 ? next.indexOf(before[before.length - 1]) + 1 : 0, 0, entry.appKey)
         }
-        pinsEdited(next)
+        editPins(next)
     }
 
     function menuContext(entry, window, rules) {
@@ -312,11 +317,11 @@ Item {
         const moves = TaskOrder.planMoves(TaskOrder.columnIds(items), TaskOrder.columnIds(ordered))
         for (const move of moves)
             konveyor.moveColumn(move.id, move.index)
-        const reordered = TaskOrder.pinOrder(ordered, pins)
-        const untouched = pins.filter(pin => reordered.indexOf(pin) < 0)
+        const reordered = TaskOrder.pinOrder(ordered, resolvedPins)
+        const untouched = resolvedPins.filter(pin => reordered.indexOf(pin) < 0)
         const nextPins = reordered.concat(untouched)
-        if (nextPins.join("\n") !== pins.join("\n"))
-            pinsEdited(nextPins)
+        if (nextPins.join("\n") !== resolvedPins.join("\n"))
+            editPins(nextPins)
         return moves.length
     }
 
@@ -329,7 +334,7 @@ Item {
         switchTo(TaskOrder.steppedWorkspace(workspaces, delta))
     }
 
-    onPinsChanged: rebuild()
+    onResolvedPinsChanged: rebuild()
     onMergeChanged: rebuild()
     onTaskWorkspacesChanged: rebuild()
     onShowFloatingChanged: rebuild()

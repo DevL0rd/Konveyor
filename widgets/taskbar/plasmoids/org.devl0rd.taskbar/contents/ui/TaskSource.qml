@@ -1,5 +1,6 @@
 import QtQuick
 import org.kde.taskmanager as TaskManager
+import "TaskOrder.js" as TaskOrder
 
 QtObject {
     id: source
@@ -10,6 +11,7 @@ QtObject {
     property bool onlyThisScreen: true
     property var windows: []
     property var launchers: ({})
+    property var preferred: ({})
 
     signal changed()
 
@@ -31,6 +33,17 @@ QtObject {
         windows = list
         launchers = found
         changed()
+    }
+
+    function resolvePreferred() {
+        const found = {}
+        for (let i = 0; i < preferredPins.count; ++i) {
+            const pin = preferredPins.objectAt(i)
+            if (pin && pin.target)
+                found[pin.modelData] = pin.target
+        }
+        if (JSON.stringify(found) !== JSON.stringify(preferred))
+            preferred = found
     }
 
     function modelIndex(index) {
@@ -90,6 +103,15 @@ QtObject {
         filterByScreen: source.filterLikePlasma && source.onlyThisScreen
         filterByVirtualDesktop: source.filterLikePlasma
         filterNotMinimized: false
+    }
+
+    readonly property Instantiator preferredPins: Instantiator {
+        model: TaskOrder.preferredPins(source.pins)
+        delegate: PreferredPin {
+            onTargetChanged: Qt.callLater(source.resolvePreferred)
+        }
+        onObjectAdded: Qt.callLater(source.resolvePreferred)
+        onObjectRemoved: Qt.callLater(source.resolvePreferred)
     }
 
     readonly property Instantiator rows: Instantiator {
