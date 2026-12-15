@@ -20,6 +20,7 @@ ZoomController::ZoomController(OverviewHost &host)
     , m_redirect(std::make_unique<KdeOverviewRedirect>(host.effect,
           KdeRedirectHooks {
               [this] { requestOverview(Layout::OverviewRequest::Toggle); },
+              [this] { requestOverview(Layout::OverviewRequest::Open); },
               [this](KWin::ElectricBorder border) { return reservesHotCorner(border); },
               [this] {
                   m_bridge.refresh();
@@ -114,6 +115,11 @@ void ZoomController::advanceTime(Anim::Duration zoomTime)
             m_pauseAnchor.reset();
         }
         m_raw = zoomTime - m_pausedTotal;
+        if (m_pauseAt && m_raw >= *m_pauseAt) {
+            m_pausedTotal += m_raw - *m_pauseAt;
+            m_raw = *std::exchange(m_pauseAt, std::nullopt);
+            m_pauseDue = true;
+        }
     }
     m_clock.clear();
 }
@@ -140,6 +146,7 @@ void ZoomController::prePaintScreen(KWin::ScreenPrePaintData &data, Anim::Durati
     if (hadCommands || m_model.isActive()) {
         evaluate(now);
     }
+    m_paused = std::exchange(m_pauseDue, false);
     m_nextFrame = hadCommands || settling() || m_model.animating() || m_kdeSent || m_pendingOpen;
 }
 
@@ -237,6 +244,9 @@ void ZoomController::runGesture(const Command &command, Anim::Duration now)
 void ZoomController::runRequest(const Command &command, Anim::Duration now)
 {
     using Kind = Command::Kind;
+    if (m_pauseDelay) {
+        m_pauseAt = m_raw + *std::exchange(m_pauseDelay, std::nullopt);
+    }
     m_landWindow = command.kind == Kind::Close ? command.window : std::nullopt;
     if (!focusRequest(command)) {
         return;
@@ -373,14 +383,6 @@ void ZoomController::teardown(bool compositorQuitting)
     }
     hardReset();
     m_redirect->setEnabled(false);
-}
-
-QString ZoomController::setPaused(bool paused)
-{
-    if (std::exchange(m_paused, paused) != paused) {
-        KWin::effects->addRepaintFull();
-    }
-    return QString();
 }
 
 }

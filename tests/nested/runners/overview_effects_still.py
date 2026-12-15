@@ -37,6 +37,10 @@ def frames_over(seconds):
     return trace
 
 
+def frames_keep_coming():
+    return len(frames_over(REST_SECONDS)) >= REST_SECONDS * FRAMES_PER_SECOND_FLOOR
+
+
 def settle_open(preset, *lines):
     kit.set_effects(preset, *lines)
     kit.open_overview()
@@ -100,14 +104,14 @@ def showy_animates_and_holds_still(checks):
     kit.quiet()
     still_at_rest(checks, "showy with reduce-motion", False)
     kit.replace_in_config("    reduce-motion", "    // reduce-motion")
-    checks.expect(wait_for(lambda: len(frames_over(0.5)) > 5, 15, 0.3), "switching reduce-motion off restarts the frames")
+    checks.expect(wait_for(frames_keep_coming, 15, 0.3), "switching reduce-motion off restarts the frames")
     upower = start_upower("ac")
     still_at_rest(checks, "showy on mains power", True)
     control("Set", True)
     kit.quiet()
     still_at_rest(checks, "showy on battery", False)
     control("Set", False)
-    checks.expect(wait_for(lambda: len(frames_over(0.5)) > 5, 15, 0.3), "mains power restarts the frames")
+    checks.expect(wait_for(frames_keep_coming, 15, 0.3), "mains power restarts the frames")
     stop_upower(upower)
     kit.reset_to_workspace()
 

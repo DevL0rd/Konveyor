@@ -300,6 +300,7 @@ QJsonDocument OverviewSystem::status() const
         {QStringLiteral("kde_zoom"), kdeZoomUsable()},
         {QStringLiteral("kde_overview"), KWin::effects->findEffect(QStringLiteral("overview")) != nullptr},
         {QStringLiteral("opengl"), KWin::effects->isOpenGLCompositing()},
+        {QStringLiteral("zoom_paused"), m_magnifier->paused()},
     });
 }
 
@@ -319,6 +320,14 @@ QString OverviewSystem::debugAction(const QJsonObject &action)
         return m_renderer->setTrace(on.toBool());
     }
     if (name == QLatin1String("zoom-pause")) {
+        const QJsonValue after = action.value(QStringLiteral("after"));
+        if (!after.isUndefined()) {
+            if (!after.isDouble() || after.toDouble() < 0.0 || !on.isUndefined()) {
+                return QStringLiteral(
+                    "zoom-pause \"after\" takes a number of seconds of zoom time after the next overview request, without \"on\"");
+            }
+            return m_magnifier->pauseAfter(Anim::durationFromSeconds(after.toDouble()));
+        }
         if (!on.isBool() && !on.isUndefined()) {
             return QStringLiteral("zoom-pause takes an optional boolean \"on\", where leaving it out pauses");
         }

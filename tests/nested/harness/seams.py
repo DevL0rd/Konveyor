@@ -29,6 +29,10 @@ def pause(on=True):
     debug("zoom-pause", on=on)
 
 
+def pause_after(seconds):
+    debug("zoom-pause", after=seconds)
+
+
 def frames():
     return json.loads(konveyor("ZoomTrace"))["frames"]
 

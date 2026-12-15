@@ -148,6 +148,7 @@ class NestedSession:
         env["KONVEYOR_OUTSIDE_DIRS"] = ":".join(dict.fromkeys(filter(None, (os.environ.get("HOME"), os.environ.get("XDG_RUNTIME_DIR"), f"/run/user/{os.getuid()}"))))
         env["XDG_CONFIG_DIRS"] = "/etc/xdg"
         env["QT_WAYLAND_DISABLE_WINDOWDECORATION"] = "1"
+        env["QT_WAYLAND_FRAME_CALLBACK_TIMEOUT"] = "0"
         if self.data_dirs:
             env["XDG_DATA_DIRS"] = self.data_dirs
         env["KONVEYOR_TEST_ROOT"] = str(self.root)

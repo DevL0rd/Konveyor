@@ -153,6 +153,23 @@ void ZoomController::requestOverview(Layout::OverviewRequest request)
     enqueue(command);
 }
 
+QString ZoomController::setPaused(bool paused)
+{
+    m_pauseDelay.reset();
+    m_pauseAt.reset();
+    if (std::exchange(m_paused, paused) != paused) {
+        KWin::effects->addRepaintFull();
+    }
+    return QString();
+}
+
+QString ZoomController::pauseAfter(Anim::Duration delay)
+{
+    m_pauseDelay = delay;
+    m_pauseAt.reset();
+    return {};
+}
+
 bool ZoomController::reservesHotCorner(KWin::ElectricBorder border) const
 {
     const auto flag = cornerFlag(border);

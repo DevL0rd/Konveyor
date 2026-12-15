@@ -68,6 +68,10 @@ def debug_actions(checks):
     checks.equal(action({"debug": "zoom-trace", "on": "yes"}), 'zoom-trace needs a boolean "on"', "and a flag that is not a boolean")
     checks.equal(action({"debug": "zoom-pause", "on": "yes"}), 'zoom-pause takes an optional boolean "on", where leaving it out pauses',
                  "the zoom-pause debug action refuses a flag that is not a boolean")
+    refusal = 'zoom-pause "after" takes a number of seconds of zoom time after the next overview request, without "on"'
+    checks.equal(action({"debug": "zoom-pause", "after": "soon"}), refusal, "the zoom-pause debug action refuses a delay that is not a number")
+    checks.equal(action({"debug": "zoom-pause", "after": -1}), refusal, "and a negative delay")
+    checks.equal(action({"debug": "zoom-pause", "after": 0.2, "on": True}), refusal, "and a delay together with a flag")
     checks.equal(action({"debug": "no-such-debug"}), 'unknown debug action "no-such-debug"', "an unknown debug action is named in the refusal")
     checks.equal(action({"debug": "zoom-pause"}), "", "zoom-pause without a flag pauses")
     checks.equal(action({"debug": "zoom-pause", "on": False}), "", "and zoom-pause off resumes")

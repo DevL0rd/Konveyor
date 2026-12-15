@@ -51,7 +51,7 @@ def overview_unavailable(checks):
             "",
             f"{name} without KDE's Overview effect is not an error",
         )
-    checks.equal(overview_state(), False, "the overview stays closed")
+    checks.expect(wait_for(lambda: not overview_state(), 30), "the overview ends closed once its closing animation is over")
     checks.equal(konveyor_action("close-overview"), "", "closing it again")
 
 

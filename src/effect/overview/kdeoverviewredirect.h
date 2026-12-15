@@ -27,6 +27,7 @@ namespace Konveyor
 struct KdeRedirectHooks
 {
     std::function<void()> toggle;
+    std::function<void()> open;
     std::function<bool(KWin::ElectricBorder)> hostReserves;
     std::function<void()> effectsChanged;
 };
@@ -58,7 +59,6 @@ private:
     void takeTouchBorders(const QList<int> &configured);
     void takeElectricBorders(const QList<int> &configured);
     void statusChanged(KWin::EffectTogglableState::Status status);
-    void gestureProgressChanged();
 
     KWin::Effect &m_host;
     KdeRedirectHooks m_hooks;
@@ -74,7 +74,6 @@ private:
     QSet<int> m_touchTaken;
     bool m_enabled = false;
     bool m_redirecting = false;
-    bool m_gestureTaken = false;
     bool m_reportedMissing = false;
 };
 

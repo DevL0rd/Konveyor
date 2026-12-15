@@ -112,8 +112,7 @@ def sample_open(label, delays, launch):
     samples = []
     for delay in delays:
         kit.start_recording()
-        launch()
-        fx.pause_at(delay)
+        fx.pause_after(delay, launch)
         samples.append(fx.sample_paused(f"{label}-{delay}"))
         kit.finish_recording()
         kit.settle_overview(True)
@@ -126,8 +125,7 @@ def sample_close(label, delays):
     for delay in delays:
         kit.open_overview()
         kit.start_recording()
-        konveyor_action("close-overview")
-        fx.pause_at(delay)
+        fx.pause_after(delay, lambda: konveyor_action("close-overview"))
         samples.append(fx.sample_paused(f"{label}-{delay}"))
         kit.finish_recording()
         kit.settle_overview(False)

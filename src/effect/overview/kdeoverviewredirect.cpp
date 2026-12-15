@@ -159,7 +159,6 @@ void KdeOverviewRedirect::bind()
         return;
     }
     m_connections.append(connect(m_state, &KWin::EffectTogglableState::statusChanged, this, &KdeOverviewRedirect::statusChanged));
-    m_connections.append(connect(m_state, &KWin::EffectTogglableState::inProgressChanged, this, [this] { gestureProgressChanged(); }));
     takeEdges();
 }
 
@@ -172,7 +171,6 @@ void KdeOverviewRedirect::unbind()
     m_connections.clear();
     m_state.clear();
     m_overview.clear();
-    m_gestureTaken = false;
 }
 
 void KdeOverviewRedirect::refreshEdges()
@@ -269,13 +267,6 @@ bool KdeOverviewRedirect::borderActivated(KWin::ElectricBorder border)
     return true;
 }
 
-void KdeOverviewRedirect::gestureProgressChanged()
-{
-    if (m_state && !m_state->inProgress()) {
-        m_gestureTaken = false;
-    }
-}
-
 void KdeOverviewRedirect::statusChanged(KWin::EffectTogglableState::Status status)
 {
     using Status = KWin::EffectTogglableState::Status;
@@ -288,9 +279,9 @@ void KdeOverviewRedirect::statusChanged(KWin::EffectTogglableState::Status statu
         scene->setRunning(false);
     }
     m_redirecting = false;
-    const bool repeatedGestureUpdate = status == Status::Activating && m_gestureTaken;
-    m_gestureTaken = m_gestureTaken || status == Status::Activating;
-    if (!repeatedGestureUpdate) {
+    if (status == Status::Activating) {
+        m_hooks.open();
+    } else {
         m_hooks.toggle();
     }
     QMetaObject::invokeMethod(this, &KdeOverviewRedirect::refreshEdges, Qt::QueuedConnection);

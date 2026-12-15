@@ -37,6 +37,8 @@ public:
     bool swipeEnd();
     bool axis(const KWin::PointerAxisEvent *event);
     QString setPaused(bool paused);
+    QString pauseAfter(Anim::Duration delay);
+    bool paused() const { return m_paused; }
 
     bool borderActivated(KWin::ElectricBorder border);
     void openOverviewOn(const Layout::ReturnWorkspace &target, std::optional<Layout::WindowId> window);
@@ -124,6 +126,9 @@ private:
     Anim::Duration m_framePeriod {};
     Anim::Duration m_pausedTotal {};
     std::optional<Anim::Duration> m_pauseAnchor;
+    std::optional<Anim::Duration> m_pauseDelay;
+    std::optional<Anim::Duration> m_pauseAt;
+    bool m_pauseDue = false;
     QString m_focusOutput;
     bool m_enabled = false;
     bool m_paused = false;

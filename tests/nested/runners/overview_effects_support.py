@@ -7,6 +7,7 @@ import overview_pixels as pix
 import overview_scene as scene
 import seams
 from fakepointer import move
+from kwinsession import wait_for
 
 PRESETS = ("none", "subtle", "default", "showy")
 FAST_SPRING = "stiffness=700 epsilon"
@@ -155,6 +156,13 @@ def pause_at(delay):
     time.sleep(delay)
     seams.pause(True)
     time.sleep(0.4)
+
+
+def pause_after(seconds, launch):
+    seams.pause_after(seconds)
+    launch()
+    if not wait_for(lambda: kit.status()["zoom_paused"], 30):
+        raise RuntimeError(f"the zoom did not pause {seconds} s after the overview request")
 
 
 def sample_paused(name):
