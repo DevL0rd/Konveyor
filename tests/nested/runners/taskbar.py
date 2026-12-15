@@ -5,6 +5,8 @@ import sys
 import time
 from pathlib import Path
 
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -267,6 +269,22 @@ def settings_reach_the_widget(checks):
     checks.expect(wait_for(three_icons, 10), "and turning it back on shows them again")
 
 
+def preferred_pins_show_and_launch_their_app(checks):
+    data, icon, launched = Path(os.environ["XDG_DATA_HOME"]) / "applications", ROOT / "files.png", ROOT / "files-launched"
+    data.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (64, 64), (0, 220, 0)).save(icon)
+    (data / "konveyor-test-files.desktop").write_text(
+        f"[Desktop Entry]\nType=Application\nName=Test Files\nExec=touch {launched}\nIcon={icon}\nMimeType=inode/directory;\n")
+    (Path(os.environ["XDG_CONFIG_HOME"]) / "mimeapps.list").write_text("[Default Applications]\ninode/directory=konveyor-test-files.desktop\n")
+    TASKBARRC.write_text("[General]\ngroupMode=2\nlaunchers=preferred://filemanager\n")
+    checks.expect(wait_for(lambda: len(icon_centers()) == 4, 30, 1), f"a preferred:// pin shows the default app's icon ({icon_centers()})")
+    click(*icon_centers()[0])
+    checks.expect(wait_for(launched.exists, 10), "clicking it launches the default app")
+    TASKBARRC.write_text("[General]\ngroupMode=2\n")
+    checks.expect(wait_for(three_icons, 10), "and removing it leaves the windows")
+    time.sleep(1)
+
+
 def middle_click_closes(checks):
     order = column_titles()
     x, y = three_icons()[1]
@@ -282,7 +300,7 @@ def middle_click_closes(checks):
 def main():
     Checks().run(panel_loads, icons_follow_columns, konveyor_moves_reorder_icons, dragging_icons_moves_columns,
                  clicking_the_active_icon_minimizes, workspaces_switch, workspace_pills_switch, shared_column, shortcut_badges, menu_actions,
-                 settings_reach_the_widget, middle_click_closes)
+                 settings_reach_the_widget, preferred_pins_show_and_launch_their_app, middle_click_closes)
 
 
 if __name__ == "__main__":

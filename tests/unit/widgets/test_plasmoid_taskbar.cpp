@@ -232,6 +232,22 @@ private Q_SLOTS:
         QCOMPARE(call("movedPin", {pins, 0, -1}), pins);
     }
 
+    void preferredPinsMatchTheirAppAndStayStored()
+    {
+        const QString files = QStringLiteral("preferred://filemanager");
+        const QString dolphin = QStringLiteral("applications:org.kde.dolphin.desktop");
+        const QString unknown = QStringLiteral("preferred://unknown");
+        const QJsonObject preferred {{files, dolphin}};
+        const QJsonArray pins {QStringLiteral("a"), files, unknown};
+        const QJsonArray resolved {QStringLiteral("a"), dolphin, unknown};
+        QCOMPARE(call("preferredPins", {QJsonValue(pins)}), (QJsonArray {files, unknown}));
+        QCOMPARE(call("resolvedPins", {pins, preferred}), resolved);
+        QCOMPARE(call("resolvedPins", {QJsonArray {files, dolphin}, preferred}), (QJsonArray {dolphin}));
+        QCOMPARE(call("storedPins", {resolved, pins, preferred}), pins);
+        QCOMPARE(
+            call("storedPins", {QJsonArray {dolphin, QStringLiteral("b")}, pins, preferred}), (QJsonArray {files, QStringLiteral("b")}));
+    }
+
     void minimizedWindowsKeepTheirSlot()
     {
         const QJsonArray rows {row("u1", "a"), row("u2", "b"), row("m1", "c"), row("m2", "d"), row("m3", "e")};

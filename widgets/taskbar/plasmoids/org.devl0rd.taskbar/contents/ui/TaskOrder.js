@@ -196,6 +196,19 @@ function reorder(entries, from, to) {
     return moved
 }
 
+function preferredPins(pins) {
+    return pins.filter(pin => String(pin).startsWith("preferred://"))
+}
+
+function resolvedPins(pins, preferred) {
+    const resolved = pins.map(pin => preferred[pin] || pin)
+    return resolved.filter((pin, index) => resolved.indexOf(pin) === index)
+}
+
+function storedPins(resolved, pins, preferred) {
+    return resolved.map(pin => pins.find(stored => (preferred[stored] || stored) === pin) || pin)
+}
+
 function pinOrder(entries, pins) {
     const order = []
     for (const entry of entries)
