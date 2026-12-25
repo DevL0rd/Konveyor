@@ -172,11 +172,11 @@ animations {
 void TestSettingsValues::layoutDefaults()
 {
     const QVariantMap values = layoutValues(Config::Layout());
-    QCOMPARE(values.size(), 28);
+    QCOMPARE(values.size(), 29);
     QCOMPARE(values.value(QStringLiteral("center-focused-column")).toString(), QStringLiteral("never"));
     QCOMPARE(values.value(QStringLiteral("new-column-position")).toString(), QStringLiteral("right"));
     for (const char *key : {"always-expand-single-column", "always-center-single-column", "wrap-columns", "float-child-windows",
-             "remember-window-sizes", "remember-window-positions"}) {
+             "remember-window-sizes", "remember-window-positions", "restore-windows-at-login"}) {
         QCOMPARE(values.value(QString::fromLatin1(key)).toBool(), false);
     }
     QCOMPARE(values.value(QStringLiteral("empty-workspace-above-first")).toBool(), false);
@@ -203,6 +203,7 @@ layout {
     empty-workspace-above-first
     remember-window-sizes
     remember-window-positions true
+    restore-windows-at-login
     group-app-windows "stack"
     max-rows-per-column 5
     new-window-placement "stack"
@@ -224,10 +225,10 @@ layout {
     QCOMPARE(values.value(QStringLiteral("gaps")).toDouble(), 7.0);
     QCOMPARE(values.value(QStringLiteral("center-focused-column")).toString(), QStringLiteral("on-overflow"));
     QCOMPARE(values.value(QStringLiteral("new-column-position")).toString(), QStringLiteral("left"));
-    for (const QString &key :
-        {QStringLiteral("always-center-single-column"), QStringLiteral("wrap-columns"), QStringLiteral("always-expand-single-column"),
-            QStringLiteral("empty-workspace-above-first"), QStringLiteral("remember-window-sizes"),
-            QStringLiteral("remember-window-positions"), QStringLiteral("float-child-windows"), QStringLiteral("wrap-workspaces")}) {
+    for (const QString &key : {QStringLiteral("always-center-single-column"), QStringLiteral("wrap-columns"),
+             QStringLiteral("always-expand-single-column"), QStringLiteral("empty-workspace-above-first"),
+             QStringLiteral("remember-window-sizes"), QStringLiteral("remember-window-positions"),
+             QStringLiteral("restore-windows-at-login"), QStringLiteral("float-child-windows"), QStringLiteral("wrap-workspaces")}) {
         QVERIFY2(values.value(key).toBool(), qPrintable(key));
     }
     QCOMPARE(values.value(QStringLiteral("group-app-windows")).toString(), QStringLiteral("stack"));

@@ -69,6 +69,7 @@ QJsonObject windowToJson(const WindowIdentity &identity, const Layout::WindowSta
     object[QStringLiteral("is_focused")] = state.isFocused;
     object[QStringLiteral("is_floating")] = state.isFloating;
     object[QStringLiteral("is_urgent")] = state.isUrgent;
+    object[QStringLiteral("is_restored")] = state.isRestored;
     object[QStringLiteral("layout")] = windowLayoutToJson(state);
     return object;
 }

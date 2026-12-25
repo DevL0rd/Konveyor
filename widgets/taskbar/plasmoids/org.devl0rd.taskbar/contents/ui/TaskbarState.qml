@@ -97,9 +97,9 @@ Item {
         const ids = konveyor.windows.map(window => window.id)
         if (known !== null) {
             const added = Object.assign({}, pending)
-            for (const id of ids)
-                if (!known[id])
-                    added[id] = Date.now()
+            for (const window of konveyor.windows)
+                if (!known[window.id] && !window.is_restored)
+                    added[window.id] = Date.now()
             pending = added
         }
         known = TaskOrder.keyed(ids, id => id)

@@ -246,6 +246,20 @@ ColumnLayout {
                 onSwitched: on => LayoutKeys.writeFlag(SettingsStore, root.scopePath, root.overrideMode, "remember-window-positions", on, false)
             }
         }
+
+        ScopedRow {
+            scope: root
+            key: "restore-windows-at-login"
+            visible: !root.overrideMode
+            label: "Restore windows at login"
+            description: "Put the windows that reopen at login back on the monitor, workspace and column they had when you logged out."
+            iconName: "system-log-out"
+
+            ScopedSwitch {
+                isOn: root.values["restore-windows-at-login"] === true
+                onSwitched: on => LayoutKeys.writeFlag(SettingsStore, root.scopePath, root.overrideMode, "restore-windows-at-login", on, false)
+            }
+        }
     }
 
     Component {

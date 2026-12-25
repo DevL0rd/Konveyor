@@ -27,6 +27,7 @@ KonveyorEffect::KonveyorEffect()
 {
     d = std::make_unique<Private>(makeHooks(), [this](const Config::Bind &bind) {
         ++d->bindCount;
+        sessionContinues();
         d->lastBindKey = Config::bindKeyLabel(bind);
         d->lastBindAction = bind.action.name;
         if (Config::bindActsOnPointerOutput(bind, d->config.config().input)) {
@@ -72,6 +73,7 @@ KonveyorEffect::KonveyorEffect()
     d->handoff = LayoutHandoff::take();
     d->windows.start([this](KWin::Window *first, KWin::Window *second) { return d->handoff.comesBefore(first, second); });
     takeHandedOverHiddenPlacements();
+    startLayoutRestore();
     d->focusRequest.reset();
     followActiveWindow();
     d->plasmaShell.start();
@@ -218,6 +220,7 @@ void KonveyorEffect::flush()
         d->animationTimer.start();
     }
     d->overview->flushed();
+    scheduleLayoutSave();
 }
 
 void KonveyorEffect::acknowledgeSettledModeChanges(const QList<Layout::WindowState> &states)
@@ -309,6 +312,7 @@ void KonveyorEffect::applyConfig(const Config::Config &config)
     d->decorations.setAudioBeatThreshold(static_cast<float>(config.audioBeatThreshold));
     d->inputSignals->setReduceMotion(config.animations.reduceMotion || !config.animations.enabled);
     changeEngine().setConfig(config);
+    applyLayoutRestoreSetting(config.layout.restoreWindowsAtLogin);
     d->gestures.setConfig(config.gestures);
     d->windows.reevaluate();
     d->shortcuts.setBinds(config.binds);

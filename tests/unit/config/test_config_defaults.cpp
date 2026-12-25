@@ -57,6 +57,7 @@ void TestConfigDefaults::defaultLayoutValues()
     QCOMPARE(proportionOf(*layout.defaultColumnWidth), 0.5);
     QCOMPARE(layout.rememberWindowSizes, false);
     QCOMPARE(layout.rememberWindowPositions, false);
+    QCOMPARE(layout.restoreWindowsAtLogin, false);
     QCOMPARE(layout.groupAppWindows, GroupAppWindows::Beside);
     QCOMPARE(layout.maxRowsPerColumn, 3);
     QCOMPARE(layout.newWindowPlacement, NewWindowPlacement::Column);

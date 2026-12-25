@@ -40,6 +40,7 @@ void TestConfigLayout::parsesEveryLayoutSetting()
             empty-workspace-above-first true
             remember-window-sizes
             remember-window-positions
+            restore-windows-at-login
             group-app-windows "off"
             max-rows-per-column 5
             new-window-placement "stack"
@@ -62,6 +63,7 @@ void TestConfigLayout::parsesEveryLayoutSetting()
     QCOMPARE(layout.wrapWorkspaces, true);
     QCOMPARE(layout.rememberWindowSizes, true);
     QCOMPARE(layout.rememberWindowPositions, true);
+    QCOMPARE(layout.restoreWindowsAtLogin, true);
     QCOMPARE(layout.groupAppWindows, GroupAppWindows::Off);
     QCOMPARE(layout.maxRowsPerColumn, 5);
     QCOMPARE(layout.newWindowPlacement, NewWindowPlacement::Stack);

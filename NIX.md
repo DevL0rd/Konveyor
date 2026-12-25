@@ -234,6 +234,7 @@ All leaves are `null` unless set. In the tables, `enum: a | b` means a string re
 | `presetWindowHeights` | list of size | Preset window heights. |
 | `defaultColumnWidth` | size | Default width; `{ }` leaves it unset. |
 | `rememberWindowSizes` / `rememberWindowPositions` | bool | Remember per-window geometry. |
+| `restoreWindowsAtLogin` | bool | Put the windows that reopen at login back where they were at logout. |
 | `groupAppWindows` | enum: off \| beside \| stack | Group windows of the same app. |
 | `maxRowsPerColumn` | int | Maximum rows per column. |
 | `newWindowPlacement` | enum: column \| stack | Where new windows open. |

@@ -90,6 +90,7 @@ QVariantMap layoutValues(const Config::Layout &layout)
         {QStringLiteral("wrap-workspaces"), layout.wrapWorkspaces},
         {QStringLiteral("remember-window-sizes"), layout.rememberWindowSizes},
         {QStringLiteral("remember-window-positions"), layout.rememberWindowPositions},
+        {QStringLiteral("restore-windows-at-login"), layout.restoreWindowsAtLogin},
         {QStringLiteral("group-app-windows"), groupModes.at(static_cast<qsizetype>(layout.groupAppWindows))},
         {QStringLiteral("max-rows-per-column"), layout.maxRowsPerColumn},
         {QStringLiteral("new-window-placement"),

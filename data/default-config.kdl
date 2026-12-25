@@ -32,6 +32,9 @@ layout {
     remember-window-sizes false
     remember-window-positions false
 
+    // Put the windows that reopen at login back on the monitor, workspace and column they had at logout.
+    restore-windows-at-login false
+
     // When an app already has a window on the workspace, open the new one next to it: "beside" gives it its own
     // column right of the app's columns, "stack" adds it as a row under them, "off" opens it beside the focused
     // column. Window rules can choose per app.

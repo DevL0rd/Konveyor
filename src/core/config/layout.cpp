@@ -80,6 +80,8 @@ void addLayoutSizingHandlers(NodeTable &table, LayoutPart &part)
         QStringLiteral("remember-window-sizes"), [&part](const Kdl::Node &node) { part.rememberWindowSizes = flagArgument(node); });
     table.insert(
         QStringLiteral("remember-window-positions"), [&part](const Kdl::Node &node) { part.rememberWindowPositions = flagArgument(node); });
+    table.insert(
+        QStringLiteral("restore-windows-at-login"), [&part](const Kdl::Node &node) { part.restoreWindowsAtLogin = flagArgument(node); });
     table.insert(QStringLiteral("group-app-windows"),
         [&part](const Kdl::Node &node) { part.groupAppWindows = static_cast<GroupAppWindows>(keywordArgument(node, groupModes())); });
     table.insert(QStringLiteral("max-rows-per-column"),

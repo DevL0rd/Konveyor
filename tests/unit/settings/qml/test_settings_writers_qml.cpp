@@ -75,6 +75,7 @@ void TestSettingsWritersQml::writeFlagEveryFlag_data()
         {QString(), QStringLiteral("wrap-columns"), false},
         {QString(), QStringLiteral("remember-window-sizes"), false},
         {QString(), QStringLiteral("remember-window-positions"), false},
+        {QString(), QStringLiteral("restore-windows-at-login"), false},
         {QStringLiteral("tab-indicator"), QStringLiteral("hide-when-single-tab"), false},
         {QStringLiteral("tab-indicator"), QStringLiteral("place-within-column"), false},
     };
@@ -82,7 +83,9 @@ void TestSettingsWritersQml::writeFlagEveryFlag_data()
         for (const bool overrideMode : {false, true}) {
             for (const bool on : {false, true}) {
                 for (const bool shipped : {false, true}) {
-                    if (overrideMode && (key.startsWith(QLatin1String("remember")) || key == QLatin1String("float-child-windows"))) {
+                    const bool globalOnly = key.startsWith(QLatin1String("remember")) || key == QLatin1String("restore-windows-at-login")
+                        || key == QLatin1String("float-child-windows");
+                    if (overrideMode && globalOnly) {
                         continue;
                     }
                     QTest::addRow("%s %s %s %s", qPrintable(key), overrideMode ? "override" : "global", on ? "on" : "off",
@@ -145,7 +148,7 @@ void TestSettingsWritersQml::flagDefaultsMatchRuntime()
             ++checked;
         }
     }
-    QCOMPARE(checked, 6);
+    QCOMPARE(checked, 7);
     const QVariantMap tab = runtime.value(QStringLiteral("tab-indicator")).toMap();
     QCOMPARE(tab.value(QStringLiteral("hide-when-single-tab")).toBool(), false);
     QCOMPARE(tab.value(QStringLiteral("place-within-column")).toBool(), false);

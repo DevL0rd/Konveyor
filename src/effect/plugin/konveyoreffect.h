@@ -60,6 +60,9 @@ public:
         int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
     bool blocksDirectScanout() const override;
 
+private Q_SLOTS:
+    void systemShuttingDown(bool starting);
+
 private:
     void installInputFilter();
     void installGestureFilters();
@@ -146,6 +149,13 @@ private:
     void onWindowAdded(Layout::WindowId id, KWin::Window *window);
     void rememberHiddenPlacement(KWin::Window *window, const Layout::RestorePlacement &placement);
     void takeHandedOverHiddenPlacements();
+    void startLayoutRestore();
+    void watchForSessionEnd();
+    void sessionIsEnding();
+    void sessionContinues();
+    void scheduleLayoutSave();
+    void saveLayout();
+    void applyLayoutRestoreSetting(bool enabled);
     void adoptOntoKdeDesktop(Layout::WindowId id, KWin::Window *window);
     void showOnAllDesktopsByRule(Layout::WindowId id, KWin::Window *window);
     bool placedBefore(KWin::Window *first, KWin::Window *second) const;
