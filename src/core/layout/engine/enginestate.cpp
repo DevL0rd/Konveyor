@@ -274,6 +274,7 @@ void Engine::Private::appendWorkspaceStates(
     for (const ConstTileRef &ref : workspace.placedTiles(true)) {
         const Tile &tile = *ref.tile;
         WindowState state = buildWindowState(tile, workspace, context, ref.pos, targets.value(tile.id(), ref.pos), ring);
+        state.isRestored = restoreSlotOf(tile.id()) != nullptr;
         state.visible = context.visible && ref.visible;
         const TileIndex index = indices.value(tile.id());
         state.columnIndex = index.column;

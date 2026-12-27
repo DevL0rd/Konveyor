@@ -117,6 +117,9 @@ void mergeLayoutSizing(Layout &base, const LayoutPart &part)
     if (part.rememberWindowPositions) {
         base.rememberWindowPositions = *part.rememberWindowPositions;
     }
+    if (part.restoreWindowsAtLogin) {
+        base.restoreWindowsAtLogin = *part.restoreWindowsAtLogin;
+    }
     if (part.floatChildWindows) {
         base.floatChildWindows = *part.floatChildWindows;
     }

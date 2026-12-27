@@ -133,6 +133,7 @@ struct WindowState
     bool isUrgent = false;
     bool onAllDesktops = false;
     bool wantsAllDesktops = false;
+    bool isRestored = false;
     WindowMode sizingMode = WindowMode::Normal;
     WindowMode requestedSizingMode = WindowMode::Normal;
     bool isWindowedFullscreen = false;
@@ -391,6 +392,7 @@ public:
 
 private:
     friend struct ConsistencyCheck;
+    friend struct LayoutSession;
 
     std::unique_ptr<Private> d;
 };

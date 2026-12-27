@@ -30,6 +30,8 @@ public:
         const QHash<KWin::Window *, Layout::RestorePlacement> &hiddenPlacements);
     static LayoutHandoff take();
 
+    bool wasGiven() const { return m_wasGiven; }
+
     bool comesBefore(KWin::Window *first, KWin::Window *second) const;
     std::optional<HandedOverPlacement> takePlacement(KWin::Window *window, const Layout::Engine &engine);
 
@@ -42,6 +44,7 @@ private:
     };
 
     QHash<QUuid, Entry> m_entries;
+    bool m_wasGiven = false;
 };
 
 }

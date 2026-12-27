@@ -251,6 +251,7 @@ let
     defaultColumnWidth = opt "Default column width; use {} to let the app choose." sizeType;
     rememberWindowSizes = boolOpt "Remember window sizes.";
     rememberWindowPositions = boolOpt "Remember window positions.";
+    restoreWindowsAtLogin = boolOpt "Restore the places of the windows that reopen at login.";
     groupAppWindows = enumOpt [ "off" "beside" "stack" ] "Group windows of the same app.";
     maxRowsPerColumn = intOpt "Maximum rows per column.";
     newWindowPlacement = enumOpt [ "column" "stack" ] "Where new windows open.";
@@ -568,6 +569,7 @@ let
     "focus-follows-mouse" "warp-mouse-to-focus" "workspace-auto-back-and-forth" "focus-keys-follow-mouse"
     "always-expand-single-column" "always-center-single-column" "empty-workspace-above-first"
     "horizontal-desktops" "wrap-workspaces" "wrap-columns" "remember-window-sizes" "remember-window-positions"
+    "restore-windows-at-login"
     "float-child-windows" "reduce-motion" "natural-swipe" "long-press-to-move" "hide-desktop-widgets"
     "fill-panels-on-maximize" "disable-minimize" "prevent-fullscreen-minimize" "prevent-fullscreen-exit"
     "top-left" "top-right" "bottom-left" "bottom-right"

@@ -1,6 +1,7 @@
 #include "plugin/layouthandoff.h"
 
 #include "kwin/windowregistry.h"
+#include "layout/engine/savedlayout.h"
 #include "layout/workspace/workspace.h"
 
 #include <window.h>
@@ -21,44 +22,15 @@ namespace
 
 constexpr const char *handoffProperty = "konveyorLayoutHandoff";
 
-QJsonArray rectToJson(const QRectF &rect)
-{
-    return {rect.x(), rect.y(), rect.width(), rect.height()};
-}
-
-QRectF rectFromJson(const QJsonArray &array)
-{
-    return {array.at(0).toDouble(), array.at(1).toDouble(), array.at(2).toDouble(), array.at(3).toDouble()};
-}
-
 QJsonObject entryToJson(const QUuid &window, const QString &output, int workspaceIndex, const Layout::RestorePlacement &placement)
 {
-    return {
-        {QStringLiteral("window"), window.toString()},
-        {QStringLiteral("output"), output},
-        {QStringLiteral("workspace"), workspaceIndex},
-        {QStringLiteral("workspaceId"), static_cast<qint64>(placement.workspace)},
-        {QStringLiteral("revivesWorkspace"), placement.revivesWorkspace},
-        {QStringLiteral("floating"), placement.isFloating},
-        {QStringLiteral("coversLockedOutput"), placement.coversLockedOutput},
-        {QStringLiteral("returnsToFloating"), placement.returnsToFloating},
-        {QStringLiteral("sizingMode"), static_cast<int>(placement.requestedSizingMode)},
-        {QStringLiteral("savedFloatingSize"),
-            placement.savedFloatingSize
-                ? QJsonValue(QJsonArray {placement.savedFloatingSize->width(), placement.savedFloatingSize->height()})
-                : QJsonValue()},
-        {QStringLiteral("savedFloatingPosition"),
-            placement.savedFloatingPosition
-                ? QJsonValue(QJsonArray {placement.savedFloatingPosition->x(), placement.savedFloatingPosition->y()})
-                : QJsonValue()},
-        {QStringLiteral("frame"), rectToJson(placement.floatingFrame)},
-        {QStringLiteral("column"), static_cast<qint64>(placement.columnIndex)},
-        {QStringLiteral("tile"), placement.tileIndex ? QJsonValue(static_cast<qint64>(*placement.tileIndex)) : QJsonValue()},
-        {QStringLiteral("proportion"), placement.width.isProportion},
-        {QStringLiteral("width"), placement.width.value},
-        {QStringLiteral("fillsWidth"), placement.fillsWidth},
-        {QStringLiteral("columnDisplay"), placement.columnDisplay ? QJsonValue(static_cast<int>(*placement.columnDisplay)) : QJsonValue()},
-    };
+    QJsonObject json = Layout::placementToJson(placement);
+    json[QStringLiteral("window")] = window.toString();
+    json[QStringLiteral("output")] = output;
+    json[QStringLiteral("workspace")] = workspaceIndex;
+    json[QStringLiteral("workspaceId")] = static_cast<qint64>(placement.workspace);
+    json[QStringLiteral("revivesWorkspace")] = placement.revivesWorkspace;
+    return json;
 }
 
 void readRevival(const QJsonObject &object, const QString &output, int workspaceIndex, QHash<qint64, Layout::WorkspaceId> &revivedIds,
@@ -76,17 +48,6 @@ void readRevival(const QJsonObject &object, const QString &output, int workspace
     placement.slot = Layout::WorkspaceSlot {output, static_cast<std::size_t>(workspaceIndex)};
 }
 
-void readSavedFloating(const QJsonObject &object, Layout::RestorePlacement &placement)
-{
-    const QJsonArray size = object.value(QStringLiteral("savedFloatingSize")).toArray();
-    if (size.size() == 2) {
-        placement.savedFloatingSize = QSize(size.at(0).toInt(), size.at(1).toInt());
-    }
-    const QJsonArray position = object.value(QStringLiteral("savedFloatingPosition")).toArray();
-    if (position.size() == 2) {
-        placement.savedFloatingPosition = QPointF(position.at(0).toDouble(), position.at(1).toDouble());
-    }
-}
 }
 
 void LayoutHandoff::give(
@@ -118,6 +79,7 @@ LayoutHandoff LayoutHandoff::take()
     const QByteArray json = KWin::workspace()->property(handoffProperty).toByteArray();
     KWin::workspace()->setProperty(handoffProperty, QVariant());
     LayoutHandoff handoff;
+    handoff.m_wasGiven = !json.isNull();
     const QJsonArray entries = QJsonDocument::fromJson(json).array();
     QHash<qint64, Layout::WorkspaceId> revivedIds;
     for (const auto &value : entries) {
@@ -125,26 +87,8 @@ LayoutHandoff LayoutHandoff::take()
         Entry entry;
         entry.output = object.value(QStringLiteral("output")).toString();
         entry.workspaceIndex = object.value(QStringLiteral("workspace")).toInt();
+        entry.placement = Layout::placementFromJson(object);
         readRevival(object, entry.output, entry.workspaceIndex, revivedIds, entry.placement);
-        entry.placement.isFloating = object.value(QStringLiteral("floating")).toBool();
-        entry.placement.coversLockedOutput = object.value(QStringLiteral("coversLockedOutput")).toBool();
-        entry.placement.returnsToFloating = object.value(QStringLiteral("returnsToFloating")).toBool();
-        const int mode = object.value(QStringLiteral("sizingMode")).toInt();
-        if (mode >= static_cast<int>(Layout::WindowMode::Normal) && mode <= static_cast<int>(Layout::WindowMode::Fullscreen)) {
-            entry.placement.requestedSizingMode = static_cast<Layout::WindowMode>(mode);
-        }
-        readSavedFloating(object, entry.placement);
-        entry.placement.floatingFrame = rectFromJson(object.value(QStringLiteral("frame")).toArray());
-        entry.placement.columnIndex = static_cast<std::size_t>(object.value(QStringLiteral("column")).toInteger());
-        if (const QJsonValue tile = object.value(QStringLiteral("tile")); !tile.isNull()) {
-            entry.placement.tileIndex = static_cast<std::size_t>(tile.toInteger());
-        }
-        entry.placement.width = {object.value(QStringLiteral("proportion")).toBool(), object.value(QStringLiteral("width")).toDouble()};
-        entry.placement.fillsWidth = object.value(QStringLiteral("fillsWidth")).toBool();
-        const QJsonValue display = object.value(QStringLiteral("columnDisplay"));
-        if (display == static_cast<int>(Config::ColumnDisplay::Normal) || display == static_cast<int>(Config::ColumnDisplay::Tabbed)) {
-            entry.placement.columnDisplay = static_cast<Config::ColumnDisplay>(display.toInt());
-        }
         handoff.m_entries.insert(QUuid::fromString(object.value(QStringLiteral("window")).toString()), entry);
     }
     return handoff;

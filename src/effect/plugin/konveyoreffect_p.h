@@ -25,6 +25,7 @@
 #include "plugin/configmanager.h"
 #include "plugin/layouthandoff.h"
 #include "plugin/notifications.h"
+#include "plugin/statefile.h"
 #include "plugin/windowmemorystore.h"
 
 #include "anim/animation.h"
@@ -49,8 +50,10 @@
 #include <chrono>
 #include <utility>
 
+#include <QDBusServiceWatcher>
 #include <QDir>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
@@ -62,6 +65,7 @@ namespace Konveyor
 
 inline constexpr int animationIntervalMs = 8;
 inline constexpr int memorySaveDelayMs = 1000;
+inline constexpr int layoutSaveDelayMs = 3000;
 inline constexpr int interactivePhaseStart = 0;
 inline constexpr int interactivePhaseStep = 1;
 inline constexpr int interactivePhaseEnd = 2;
@@ -160,6 +164,7 @@ struct KonveyorEffect::Private
     QTimer flushTimer;
     QTimer animationTimer;
     QTimer memorySaveTimer;
+    QTimer layoutSaveTimer;
     QTimer startupRulesTimer;
     QTimer pointerFocusTimer;
     QTimer edgeHoverTimer;
@@ -169,6 +174,11 @@ struct KonveyorEffect::Private
     std::optional<DesktopPeek> peek;
     QPointer<KWin::Window> pointerFocusCandidate;
     WindowMemoryStore memoryStore;
+    StateFile layoutFile {QStringLiteral("saved-layout.json")};
+    QJsonObject savedLayout;
+    QDBusServiceWatcher logoutWatcher;
+    bool sessionEnding = false;
+    bool restoresWindows = false;
     LayoutHandoff handoff;
     bool animating = false;
     QSet<KWin::ElectricBorder> reservedCorners;

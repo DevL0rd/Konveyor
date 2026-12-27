@@ -318,10 +318,11 @@ void KonveyorEffect::onWindowAdded(Layout::WindowId id, KWin::Window *window)
     const std::optional<Layout::RestorePlacement> placement
         = restore == d->hiddenPlacements.constEnd() ? std::nullopt : std::optional(*restore);
     d->hiddenPlacements.remove(window);
+    sessionContinuesWith(window);
     if (const std::optional<HandedOverPlacement> handed = d->handoff.takePlacement(window, readEngine())) {
         qCInfo(lcKonveyor) << "konveyor: window" << id << window->resourceClass() << "takes a handed-over placement on" << handed->output;
         changeEngine().addWindow(id, d->windows.propertiesOf(window), handed->output, Layout::ActivationPolicy::NoFocus, handed->placement);
-    } else {
+    } else if (placement || !restoreFromLastSession(id, window)) {
         changeEngine().addWindow(id, d->windows.propertiesOf(window), outputNameOf(window), Layout::ActivationPolicy::Smart, placement);
         if (!placement && d->windows.isAdopting()) {
             adoptOntoKdeDesktop(id, window);

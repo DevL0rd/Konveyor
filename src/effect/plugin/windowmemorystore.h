@@ -1,8 +1,7 @@
 #pragma once
 
 #include "layout/engine/windowmemory.h"
-
-#include <QString>
+#include "plugin/statefile.h"
 
 namespace Konveyor
 {
@@ -16,7 +15,7 @@ public:
     void save(const Layout::WindowMemory &memory) const;
 
 private:
-    QString m_path;
+    StateFile m_file;
 };
 
 }

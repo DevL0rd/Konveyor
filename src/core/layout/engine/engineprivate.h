@@ -1,5 +1,6 @@
 #pragma once
 
+#include "layout/engine/savedlayout.h"
 #include "layout/monitor/monitor.h"
 
 #include <QHash>
@@ -73,6 +74,14 @@ struct WorkspaceRenderContext
     bool visible = true;
 };
 
+struct RestoreSlot
+{
+    SavedWindow saved;
+    std::optional<WindowId> window;
+};
+
+using RestoredWorkspaces = QHash<std::pair<QString, int>, WorkspaceId>;
+
 struct Engine::Private
 {
     Private(Anim::Clock &clock, Hooks hooks);
@@ -102,6 +111,8 @@ struct Engine::Private
     Anim::Duration startupTime;
     bool rulesAtStartup = true;
     WindowMemory windowMemory;
+    QList<RestoreSlot> restoreSlots;
+    RestoredWorkspaces restoredWorkspaces;
 
     bool atStartup() const;
     OutputArea areaFor(const OutputInfo &info) const;
@@ -169,6 +180,14 @@ struct Engine::Private
     QRectF floatingFrameOf(const Workspace &workspace, WindowId id) const;
     void restoreFloatingFrame(WindowId id, const QRectF &frame);
     bool isLockedToOutputSize(WindowId id);
+    bool isRestoring() const;
+    const RestoreSlot *restoreSlotOf(WindowId id) const;
+    RestoreSlot *freeRestoreSlot(const WindowProperties &properties);
+    RestoreSlot *betterRestoreSlot(const RestoreSlot &current, const WindowProperties &properties);
+    WorkspaceId restoreWorkspace(Monitor &monitor, const SavedWindow &saved);
+    const RestoreSlot *restoredNeighbour(const Tile &tile, const RestoreSlot &slot) const;
+    void restoreColumn(RestorePlacement &placement, const Workspace &workspace, const RestoreSlot &slot) const;
+    RestorePlacement restorePlacement(const RestoreSlot &slot, const QString &preferredOutput, QString &output);
     void presentOverOutput(WindowId id);
 
     std::optional<std::size_t> monitorInDirection(const QString &direction) const;

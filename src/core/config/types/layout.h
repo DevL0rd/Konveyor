@@ -35,6 +35,7 @@ struct Layout
     std::optional<PresetSize> defaultColumnWidth = Proportion {0.5};
     bool rememberWindowSizes = false;
     bool rememberWindowPositions = false;
+    bool restoreWindowsAtLogin = false;
     GroupAppWindows groupAppWindows = GroupAppWindows::Beside;
     int maxRowsPerColumn = 3;
     NewWindowPlacement newWindowPlacement = NewWindowPlacement::Column;
@@ -68,6 +69,7 @@ struct LayoutPart
     std::optional<std::optional<PresetSize>> defaultColumnWidth;
     std::optional<bool> rememberWindowSizes;
     std::optional<bool> rememberWindowPositions;
+    std::optional<bool> restoreWindowsAtLogin;
     std::optional<GroupAppWindows> groupAppWindows;
     std::optional<int> maxRowsPerColumn;
     std::optional<NewWindowPlacement> newWindowPlacement;

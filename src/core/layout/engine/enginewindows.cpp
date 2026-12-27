@@ -286,6 +286,7 @@ void Engine::updateWindowProperties(WindowId id, const WindowProperties &propert
         d->presentOverOutput(id);
     }
     d->refresh();
+    LayoutSession::windowRetitled(*this, id, properties);
 }
 
 void Engine::windowSizeCommitted(WindowId id, const QSizeF &frameSize)

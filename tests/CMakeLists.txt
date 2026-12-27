@@ -334,7 +334,8 @@ foreach(name test_config_manager test_config_manager_edits)
     set_tests_properties(${name} PROPERTIES LABELS "unit;plugin" ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/konveyor-test-bus")
 endforeach()
 
-add_executable(test_window_memory_store unit/plugin/test_window_memory_store.cpp ${PROJECT_SOURCE_DIR}/src/effect/plugin/windowmemorystore.cpp)
+add_executable(test_window_memory_store unit/plugin/test_window_memory_store.cpp ${PROJECT_SOURCE_DIR}/src/effect/plugin/windowmemorystore.cpp
+    ${PROJECT_SOURCE_DIR}/src/effect/plugin/statefile.cpp)
 target_include_directories(test_window_memory_store PRIVATE ${PROJECT_SOURCE_DIR}/src/effect)
 target_link_libraries(test_window_memory_store PRIVATE konveyor_layout Qt6::Test)
 target_compile_options(test_window_memory_store PRIVATE -Wall -Wextra)

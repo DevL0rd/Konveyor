@@ -195,6 +195,8 @@ void TestSettingsControlsQml::controls_data()
             "layout { remember-window-sizes; }\n"});
     addControl("remember positions",
         {"LayoutPage", "Remember floating window positions", "switched", "[true]", "layout/remember-window-positions", R"({"args":[]})"});
+    addControl("restore windows",
+        {"LayoutPage", "Restore windows at login", "switched", "[true]", "layout/restore-windows-at-login", R"({"args":[]})"});
     addControl("reset gaps", {"LayoutPage", "Gaps", "resetRequested", "[]", "layout/gaps", R"({"args":[16]})", "layout { gaps 3; }\n"});
     addControl("reset expand",
         {"LayoutPage", "Expand a lone window", "resetRequested", "[]", "layout/always-expand-single-column", R"({"args":[false]})",

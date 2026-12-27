@@ -218,6 +218,22 @@ layout {
 
 When reducing the count or collecting workspaces from a disconnected monitor, extra unnamed workspaces combine into a remaining workspace, preserving their windows, tiled columns, and floating windows. Named workspaces are always kept: the number of names on a monitor is its minimum count, even when that exceeds the requested count. Reconnecting a monitor restores named workspaces to their configured home; combined unnamed workspaces stay together.
 
+## Restoring windows at login
+
+With `restore-windows-at-login` in `layout`, the windows that reopen at login go back to the monitor, workspace, column, row, width and floating position they had when you logged out. Settings → Layout → **Restore windows at login** turns it on. It is off by default and global.
+
+Konveyor only places windows; it does not start apps. KDE reopens them when System Settings → Session → Desktop Session is set to restore the previous session, and apps you start yourself in the first minute after login are placed too. A window that was not open at logout opens where new windows normally do, and so does every window after that first minute.
+
+A window is recognised by its app and title. When an app has several windows and their titles are not known yet when they open, as with a browser that restores its tabs a moment later, they take the saved places in order and swap into the right ones once their titles appear. Dialogs and child windows are not restored. If a window's monitor is not connected, it opens on the same workspace number of the monitor it appeared on.
+
+The layout is kept in `~/.local/state/konveyor/saved-layout.json` and stops updating as soon as a logout or shutdown begins, so windows closing on the way out do not empty it. Turning the option off deletes the file.
+
+```kdl
+layout {
+    restore-windows-at-login
+}
+```
+
 ## Mouse, wheel and touchpad binds
 
 Besides keys, binds take `MouseLeft`, `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`, `WheelScrollUp`/`Down`/`Left`/`Right` and `TouchpadScrollUp`/`Down`/`Left`/`Right`, with or without modifiers. KWin's own wheel shortcuts come first: Meta+Ctrl with the vertical wheel zooms (the Zoom effect) and Meta+Alt with it switches desktops, so a bind on one of those only runs once that KWin shortcut is changed or turned off. `ISO_Level3_Shift` (AltGr) and `ISO_Level5_Shift` work as modifiers and as `mod-key`; KDE's shortcut system cannot hold them, so Konveyor catches those binds itself.

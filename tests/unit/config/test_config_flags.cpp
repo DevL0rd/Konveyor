@@ -33,6 +33,7 @@ const FlagCase kFlags[] = {
     {"layout { %1; }", "always-expand-single-column", [](const Config &c) { return c.layout.alwaysExpandSingleColumn; }, false},
     {"layout { %1; }", "remember-window-sizes", [](const Config &c) { return c.layout.rememberWindowSizes; }, false},
     {"layout { %1; }", "remember-window-positions", [](const Config &c) { return c.layout.rememberWindowPositions; }, false},
+    {"layout { %1; }", "restore-windows-at-login", [](const Config &c) { return c.layout.restoreWindowsAtLogin; }, false},
     {"layout { %1; }", "float-child-windows", [](const Config &c) { return c.layout.floatChildWindows; }, false},
     {"layout { %1; }", "horizontal-desktops", [](const Config &c) { return c.layout.horizontalDesktops; }, false},
     {"layout { %1; }", "wrap-workspaces", [](const Config &c) { return c.layout.wrapWorkspaces; }, false},

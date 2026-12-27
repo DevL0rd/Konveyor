@@ -47,6 +47,7 @@ constexpr LayoutNode kLayoutNodes[] = {
     {"insert-hint { off; }", Monitors},
     {"remember-window-sizes", Nowhere},
     {"remember-window-positions", Nowhere},
+    {"restore-windows-at-login", Nowhere},
     {"float-child-windows", Nowhere},
     {"fixed-workspace-count 4", Nowhere},
     {"horizontal-desktops", Nowhere},

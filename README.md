@@ -215,7 +215,7 @@ The swipes, pinch and taps work on touchpads and touchscreens alike. Pick other 
     </td>
     <td valign="top">
       <h4>💾 Remembers your windows</h4>
-      Reopen apps at the width they had last time and floating windows where you left them. Minimized windows come back to the same spot.
+      Reopen apps at the width they had last time and floating windows where you left them. Minimized windows come back to the same spot, and the windows that reopen at login can return to their monitor, workspace and column.
     </td>
   </tr>
 </table>
