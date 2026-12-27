@@ -1,7 +1,6 @@
 #include "plugin/konveyoreffect_p.h"
 
 #include "config/log.h"
-#include "layout/engine/savedlayout.h"
 
 #include <keyboard_input.h>
 #include <virtualdesktops.h>
@@ -319,16 +318,11 @@ void KonveyorEffect::onWindowAdded(Layout::WindowId id, KWin::Window *window)
     const std::optional<Layout::RestorePlacement> placement
         = restore == d->hiddenPlacements.constEnd() ? std::nullopt : std::optional(*restore);
     d->hiddenPlacements.remove(window);
-    if (!window->isDialog() && !window->transientFor()) {
-        sessionContinues();
-    }
+    sessionContinuesWith(window);
     if (const std::optional<HandedOverPlacement> handed = d->handoff.takePlacement(window, readEngine())) {
         qCInfo(lcKonveyor) << "konveyor: window" << id << window->resourceClass() << "takes a handed-over placement on" << handed->output;
         changeEngine().addWindow(id, d->windows.propertiesOf(window), handed->output, Layout::ActivationPolicy::NoFocus, handed->placement);
-    } else if (!placement && !d->windows.isAdopting()
-        && Layout::LayoutSession::addWindow(changeEngine(), id, d->windows.propertiesOf(window), outputNameOf(window))) {
-        showOnAllDesktopsByRule(id, window);
-    } else {
+    } else if (placement || !restoreFromLastSession(id, window)) {
         changeEngine().addWindow(id, d->windows.propertiesOf(window), outputNameOf(window), Layout::ActivationPolicy::Smart, placement);
         if (!placement && d->windows.isAdopting()) {
             adoptOntoKdeDesktop(id, window);

@@ -80,6 +80,8 @@ struct RestoreSlot
     std::optional<WindowId> window;
 };
 
+using RestoredWorkspaces = QHash<std::pair<QString, int>, WorkspaceId>;
+
 struct Engine::Private
 {
     Private(Anim::Clock &clock, Hooks hooks);
@@ -110,7 +112,7 @@ struct Engine::Private
     bool rulesAtStartup = true;
     WindowMemory windowMemory;
     QList<RestoreSlot> restoreSlots;
-    QHash<std::pair<QString, int>, WorkspaceId> restoredWorkspaces;
+    RestoredWorkspaces restoredWorkspaces;
 
     bool atStartup() const;
     OutputArea areaFor(const OutputInfo &info) const;
@@ -183,6 +185,7 @@ struct Engine::Private
     RestoreSlot *freeRestoreSlot(const WindowProperties &properties);
     RestoreSlot *betterRestoreSlot(const RestoreSlot &current, const WindowProperties &properties);
     WorkspaceId restoreWorkspace(Monitor &monitor, const SavedWindow &saved);
+    const RestoreSlot *restoredNeighbour(const Tile &tile, const RestoreSlot &slot) const;
     void restoreColumn(RestorePlacement &placement, const Workspace &workspace, const RestoreSlot &slot) const;
     RestorePlacement restorePlacement(const RestoreSlot &slot, const QString &preferredOutput, QString &output);
     void presentOverOutput(WindowId id);

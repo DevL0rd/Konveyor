@@ -25,6 +25,58 @@ struct MovedWindow
     const RestoreSlot *slot = nullptr;
 };
 
+struct FreeWorkspaces
+{
+    std::size_t begin = 0;
+    std::size_t end = 0;
+    QSet<WorkspaceId> taken;
+};
+
+FreeWorkspaces freeWorkspaces(const Monitor &monitor, const RestoredWorkspaces &restored, const SavedWindow &saved)
+{
+    FreeWorkspaces free {0, monitor.workspaces().size(), {}};
+    for (auto other = restored.constBegin(); other != restored.constEnd(); ++other) {
+        free.taken.insert(other.value());
+        const auto index = monitor.indexOfWorkspace(other.value());
+        if (!index || other.key().first != saved.output) {
+            continue;
+        }
+        if (other.key().second < saved.workspaceIndex) {
+            free.begin = std::max(free.begin, *index + 1);
+        } else {
+            free.end = std::min(free.end, *index);
+        }
+    }
+    return free;
+}
+
+std::optional<std::size_t> nearestFreeWorkspace(const std::vector<Workspace> &workspaces, const FreeWorkspaces &free, std::size_t wanted)
+{
+    const auto distance = [wanted](std::size_t index) { return index > wanted ? index - wanted : wanted - index; };
+    std::optional<std::size_t> nearest;
+    for (std::size_t idx = free.begin; idx < free.end; ++idx) {
+        if (free.taken.contains(workspaces[idx].id()) || !workspaces[idx].name().isEmpty()) {
+            continue;
+        }
+        if (!nearest || distance(idx) < distance(*nearest)) {
+            nearest = idx;
+        }
+    }
+    return nearest;
+}
+
+void saveTile(SavedLayout &layout, const Engine &engine, const Tile &tile, SavedWindow place)
+{
+    const WindowProperties &properties = tile.window().properties();
+    if (properties.appId.isEmpty() || properties.parent || properties.isDialog) {
+        return;
+    }
+    place.appId = properties.appId;
+    place.title = properties.title;
+    place.placement = *engine.placementOf(tile.id());
+    layout.windows.append(place);
+}
+
 }
 
 bool Engine::Private::isRestoring() const
@@ -83,50 +135,28 @@ WorkspaceId Engine::Private::restoreWorkspace(Monitor &monitor, const SavedWindo
         return *known;
     }
 
-    std::size_t begin = 0;
-    std::size_t end = workspaces.size();
-    QSet<WorkspaceId> taken;
-    for (auto other = restoredWorkspaces.constBegin(); other != restoredWorkspaces.constEnd(); ++other) {
-        taken.insert(other.value());
-        const auto index = monitor.indexOfWorkspace(other.value());
-        if (!index || other.key().first != saved.output) {
-            continue;
-        }
-        if (other.key().second < saved.workspaceIndex) {
-            begin = std::max(begin, *index + 1);
-        } else {
-            end = std::min(end, *index);
-        }
-    }
-
+    const FreeWorkspaces free = freeWorkspaces(monitor, restoredWorkspaces, saved);
     const std::size_t wanted = static_cast<std::size_t>(saved.workspaceIndex - 1);
-    std::optional<std::size_t> chosen;
-    for (std::size_t idx = begin; idx < end; ++idx) {
-        if (taken.contains(workspaces[idx].id()) || !workspaces[idx].name().isEmpty()) {
-            continue;
-        }
-        const auto distance = [wanted](std::size_t index) { return index > wanted ? index - wanted : wanted - index; };
-        if (!chosen || distance(idx) < distance(*chosen)) {
-            chosen = idx;
-        }
-    }
-
+    const std::optional<std::size_t> chosen = nearestFreeWorkspace(workspaces, free, wanted);
     WorkspaceId id = chosen ? workspaces[*chosen].id() : Workspace::reserveId();
-    if (!chosen && !monitor.reviveWorkspace(id, end)) {
+    if (!chosen && !monitor.reviveWorkspace(id, free.end)) {
         id = workspaces[std::min(wanted, workspaces.size() - 1)].id();
     }
     restoredWorkspaces.insert(key, id);
     return id;
 }
 
+const RestoreSlot *Engine::Private::restoredNeighbour(const Tile &tile, const RestoreSlot &slot) const
+{
+    const RestoreSlot *other = restoreSlotOf(tile.id());
+    return other && other != &slot && onSameWorkspace(other->saved, slot.saved) ? other : nullptr;
+}
+
 void Engine::Private::restoreColumn(RestorePlacement &placement, const Workspace &workspace, const RestoreSlot &slot) const
 {
     const std::vector<Column> &columns = workspace.scrolling().columns();
     const std::size_t savedColumn = slot.saved.placement.columnIndex;
-    const auto neighbour = [&](const Tile &tile) {
-        const RestoreSlot *other = restoreSlotOf(tile.id());
-        return other && other != &slot && onSameWorkspace(other->saved, slot.saved) ? other : nullptr;
-    };
+    const auto neighbour = [&](const Tile &tile) { return restoredNeighbour(tile, slot); };
     std::optional<std::size_t> after;
     std::optional<std::size_t> before;
     for (std::size_t idx = 0; idx < columns.size(); ++idx) {
@@ -182,12 +212,8 @@ SavedLayout LayoutSession::capture(const Engine &engine)
         for (std::size_t idx = 0; idx < workspaces.size(); ++idx) {
             const Workspace &workspace = workspaces[idx];
             const auto save = [&](const Tile &tile) {
-                const WindowProperties &properties = tile.window().properties();
-                if (properties.appId.isEmpty() || properties.parent || properties.isDialog) {
-                    return;
-                }
-                layout.windows.append({properties.appId, properties.title, monitor.outputName(), static_cast<int>(idx) + 1,
-                    workspace.name(), engine.d->focused == tile.id(), *engine.placementOf(tile.id())});
+                saveTile(layout, engine, tile,
+                    {{}, {}, monitor.outputName(), static_cast<int>(idx) + 1, workspace.name(), engine.d->focused == tile.id(), {}});
             };
             for (const Column &column : workspace.scrolling().columns()) {
                 std::ranges::for_each(column.tiles, save);

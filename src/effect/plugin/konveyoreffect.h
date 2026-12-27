@@ -153,6 +153,8 @@ private:
     void watchForSessionEnd();
     void sessionIsEnding();
     void sessionContinues();
+    void sessionContinuesWith(const KWin::Window *window);
+    bool restoreFromLastSession(Layout::WindowId id, KWin::Window *window);
     void scheduleLayoutSave();
     void saveLayout();
     void applyLayoutRestoreSetting(bool enabled);

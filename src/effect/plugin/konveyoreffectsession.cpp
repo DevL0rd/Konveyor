@@ -61,6 +61,23 @@ void KonveyorEffect::sessionContinues()
     d->sessionEnding = false;
 }
 
+void KonveyorEffect::sessionContinuesWith(const KWin::Window *window)
+{
+    if (!window->isDialog() && !window->transientFor()) {
+        sessionContinues();
+    }
+}
+
+bool KonveyorEffect::restoreFromLastSession(Layout::WindowId id, KWin::Window *window)
+{
+    if (d->windows.isAdopting()
+        || !Layout::LayoutSession::addWindow(changeEngine(), id, d->windows.propertiesOf(window), outputNameOf(window))) {
+        return false;
+    }
+    showOnAllDesktopsByRule(id, window);
+    return true;
+}
+
 void KonveyorEffect::scheduleLayoutSave()
 {
     if (d->config.config().layout.restoreWindowsAtLogin && !d->layoutSaveTimer.isActive()) {
