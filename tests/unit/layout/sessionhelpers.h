@@ -49,6 +49,19 @@ struct Session
         const Layout::WindowState state = fixture.state(windows.value(name));
         return QStringLiteral("%1:%2:%3").arg(state.workspaceIndex).arg(state.columnIndex).arg(state.tileIndex);
     }
+
+    QStringList openAndLocate(const QStringList &order)
+    {
+        for (const QString &app : order) {
+            open(app);
+        }
+        QStringList places;
+        for (const QString &app : order) {
+            places.append(app + QLatin1Char(' ') + where(app));
+        }
+        places.sort();
+        return places;
+    }
 };
 
 inline void moveToWorkspace(Fixture &fixture, Layout::WindowId window, const QString &workspace)

@@ -28,13 +28,9 @@ private Q_SLOTS:
 
         Session session(savedOf(before));
         QVERIFY(restoring(session));
-        for (const QString &app : order) {
-            session.open(app);
-        }
-        QCOMPARE(session.where(QStringLiteral("a")), QStringLiteral("1:0:0"));
-        QCOMPARE(session.where(QStringLiteral("b")), QStringLiteral("1:1:0"));
-        QCOMPARE(session.where(QStringLiteral("c")), QStringLiteral("2:0:0"));
-        QCOMPARE(session.where(QStringLiteral("d")), QStringLiteral("2:1:0"));
+        const QStringList places {
+            QStringLiteral("a 1:0:0"), QStringLiteral("b 1:1:0"), QStringLiteral("c 2:0:0"), QStringLiteral("d 2:1:0")};
+        QCOMPARE(session.openAndLocate(order), places);
         QVERIFY(!restoring(session));
         VERIFY_INVARIANTS(session.fixture);
     }
@@ -59,13 +55,9 @@ private Q_SLOTS:
         before.perform(QStringLiteral("consume-or-expel-window-left"));
 
         Session session(savedOf(before));
-        for (const QString &app : order) {
-            session.open(app);
-        }
-        QCOMPARE(session.where(QStringLiteral("a")), QStringLiteral("1:0:0"));
-        QCOMPARE(session.where(QStringLiteral("b")), QStringLiteral("1:1:0"));
-        QCOMPARE(session.where(QStringLiteral("c")), QStringLiteral("1:1:1"));
-        QCOMPARE(session.where(QStringLiteral("d")), QStringLiteral("1:1:2"));
+        const QStringList places {
+            QStringLiteral("a 1:0:0"), QStringLiteral("b 1:1:0"), QStringLiteral("c 1:1:1"), QStringLiteral("d 1:1:2")};
+        QCOMPARE(session.openAndLocate(order), places);
         VERIFY_INVARIANTS(session.fixture);
     }
 
