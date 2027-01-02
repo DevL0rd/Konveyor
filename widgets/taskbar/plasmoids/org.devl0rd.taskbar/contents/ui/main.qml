@@ -191,5 +191,12 @@ PlasmoidItem {
                 }
             }
         }
+
+        Item {
+            Layout.row: root.vertical ? 3 : 0
+            Layout.column: root.vertical ? 0 : 3
+            Layout.fillWidth: !root.vertical
+            Layout.fillHeight: root.vertical
+        }
     }
 }

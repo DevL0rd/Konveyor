@@ -23,6 +23,10 @@ panel.location = "bottom";
 panel.height = 48;
 panel.addWidget("org.devl0rd.taskbar");
 """
+WIDTHS = """
+var panel = panels().find(each => each.widgets("org.devl0rd.taskbar").length > 0);
+print(JSON.stringify([panel.widgets("org.devl0rd.taskbar")[0].geometry.width, screenGeometry(panel.screen).width]));
+"""
 TASKBARRC = Path(os.environ["XDG_CONFIG_HOME"]) / "konveyor" / "taskbarrc"
 
 
@@ -112,6 +116,13 @@ def panel_loads(checks):
     checks.expect(wait_for(three_icons, 60, 1), f"the taskbar shows one icon per column ({icon_centers()})")
     checks.expect(wait_for(lambda: three_icons() == three_icons(), 20, 0.5), "the panel settles")
     checks.equal(load_errors("org.devl0rd.taskbar"), [], "the taskbar loads in a panel without QML errors")
+
+
+def taskbar_takes_the_spare_width(checks):
+    taskbar, screen = json.loads(plasma(WIDTHS))
+    checks.expect(taskbar > screen * 0.9, f"the taskbar fills a panel without spacers ({taskbar} of {screen})")
+    icons = [x for x, _ in three_icons()]
+    checks.expect(icons[-1] < screen / 2, f"and its icons stay at the start ({icons})")
 
 
 def click_until(x, y, done):
@@ -280,7 +291,7 @@ def middle_click_closes(checks):
 
 
 def main():
-    Checks().run(panel_loads, icons_follow_columns, konveyor_moves_reorder_icons, dragging_icons_moves_columns,
+    Checks().run(panel_loads, taskbar_takes_the_spare_width, icons_follow_columns, konveyor_moves_reorder_icons, dragging_icons_moves_columns,
                  clicking_the_active_icon_minimizes, workspaces_switch, workspace_pills_switch, shared_column, shortcut_badges, menu_actions,
                  settings_reach_the_widget, middle_click_closes)
 
